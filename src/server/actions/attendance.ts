@@ -118,7 +118,9 @@ export async function markStudentAttendance(data: {
       // Email/SMS to admin (non-blocking)
       notifyAbsence({
         recipientEmail: admin.email,
-        recipientPhone: admin.phone,
+        // No SMS to admins: they already get the in-app alert and email, and SMS costs credit.
+        // SMS credit is kept for parents.
+        recipientPhone: null,
         studentName,
         status: statusLabel,
         date: data.date,
