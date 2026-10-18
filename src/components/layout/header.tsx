@@ -88,6 +88,8 @@ export function Header({ user, schoolName = "Glory Schools" }: HeaderProps) {
             <Link
               key={item.href}
               href={item.href}
+              target={item.external ? "_blank" : undefined}
+              rel={item.external ? "noopener noreferrer" : undefined}
               className={cn(
                 "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium",
                 isActive
@@ -131,6 +133,8 @@ export function Header({ user, schoolName = "Glory Schools" }: HeaderProps) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    target={item.external ? "_blank" : undefined}
+                    rel={item.external ? "noopener noreferrer" : undefined}
                     onClick={() => setOpen(false)}
                     className={cn(
                       "flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium",
