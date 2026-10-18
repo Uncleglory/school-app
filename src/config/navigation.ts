@@ -17,14 +17,23 @@ import {
   Library,
   Trophy,
   MessageSquare,
+  Globe,
 } from "lucide-react";
 import { Role } from "@prisma/client";
+
+// Public school website. Change this one value (or set
+// NEXT_PUBLIC_SCHOOL_WEBSITE_URL) when the site moves to a custom domain.
+export const SCHOOL_WEBSITE_URL =
+  process.env.NEXT_PUBLIC_SCHOOL_WEBSITE_URL ||
+  "https://glory-schools-okuku.netlify.app";
 
 export type NavItem = {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   roles: Role[];
+  // Opens in a new tab instead of navigating inside the app.
+  external?: boolean;
 };
 
 // Students and parents only see Materials and Notifications for now.
@@ -131,6 +140,13 @@ export const navItems: NavItem[] = [
     title: "Notifications",
     href: "/dashboard/notifications",
     icon: Bell,
+    roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"],
+  },
+  {
+    title: "School Website",
+    href: SCHOOL_WEBSITE_URL,
+    icon: Globe,
+    external: true,
     roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"],
   },
   {
