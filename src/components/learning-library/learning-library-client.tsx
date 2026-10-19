@@ -214,7 +214,7 @@ export function LearningLibraryClient({
       if (!cancelled) setMessage("Could not load library materials. Please try again.");
     });
     return () => { cancelled = true; };
-  }, [section, classFilter, typeFilter, subjectKey, topic, fSubject]);
+  }, [section, classFilter, typeFilter, subjectKey, topic, fSubject, initialBrowseData]);
 
   async function loadMoreTopicItems() {
     if (!subjectKey || !topic || topicLoading || !browseData.topicHasMore) return;
