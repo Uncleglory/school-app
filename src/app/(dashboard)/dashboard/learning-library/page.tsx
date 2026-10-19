@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { getLearningLibrary } from "@/server/actions/learning-library";
+import { getLearningLibraryBrowseData } from "@/server/actions/learning-library";
 import { getClasses } from "@/server/actions/attendance";
 import { getSubjects } from "@/server/actions/exams";
 import { LearningLibraryClient } from "@/components/learning-library/learning-library-client";
@@ -15,8 +15,8 @@ export default async function LearningLibraryPage() {
   // Only staff and students use this page for now
   if (!isStaff && role !== "STUDENT") redirect("/dashboard/materials");
 
-  const [{ items, studentClass }, classes, subjects] = await Promise.all([
-    getLearningLibrary(),
+  const [initialBrowseData, classes, subjects] = await Promise.all([
+    getLearningLibraryBrowseData({}),
     isStaff ? getClasses() : Promise.resolve([]),
     isStaff ? getSubjects() : Promise.resolve([]),
   ]);
@@ -29,17 +29,17 @@ export default async function LearningLibraryPage() {
           {isStaff
             ? "Videos, notes, stories, worksheets and past questions, organised by section (Lower Classes, Primary, Junior Secondary, Senior Secondary), then subject and topic."
             : studentClass
-              ? `Learning materials for ${studentClass}.`
+              ? `Learning materials for ${initialBrowseData.studentClass}.`
               : "Learning materials for your class."}
         </p>
       </div>
       <LearningLibraryClient
-        items={JSON.parse(JSON.stringify(items))}
+        initialBrowseData={JSON.parse(JSON.stringify(initialBrowseData))}
         classes={classes.map((c) => ({ id: c.id, name: c.name }))}
         subjects={subjects.map((s) => ({ id: s.id, name: s.name }))}
         userRole={role}
         userId={session.user.id}
-        studentClass={studentClass}
+        studentClass={initialBrowseData.studentClass}
       />
     </div>
   );
