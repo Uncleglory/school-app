@@ -92,6 +92,52 @@ export async function getLearningLibrary() {
   throw new Error("Unauthorized");
 }
 
+export async function searchLearningLibrary(input: {
+  query: string;
+  section?: string;
+  classId?: string;
+  type?: string;
+  offset?: number;
+}) {
+  const query = input.query.trim().slice(0, 120).toLowerCase();
+  const offset = Math.max(0, Math.floor(input.offset ?? 0));
+  const pageSize = 25;
+  if (!query) return { items: [], total: 0, hasMore: false };
+
+  // getLearningLibrary enforces the current user's role and assignment scope.
+  // Search only runs against that authorized set; it never broadens permissions.
+  const { items } = await getLearningLibrary();
+  const sectionOf = (className: string) => {
+    const n = className.toLowerCase().replace(/[èé]/g, "e").replace(/[^a-z0-9]/g, "");
+    if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
+    if (/(primary|pry)[1-5]/.test(n)) return "primary";
+    if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
+    if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
+    return null;
+  };
+  const seen = new Set<string>();
+  const matches = items.filter((item) => {
+    if (input.section && item.class && sectionOf(item.class.name) !== input.section) return false;
+    if (input.classId && item.class && item.class.id !== input.classId) return false;
+    if (input.type && item.type !== input.type) return false;
+    const haystack = [item.title, item.topic, item.description ?? "", item.sourceName ?? "", item.subject?.name ?? "General"]
+      .join(" ").toLowerCase();
+    if (!haystack.includes(query)) return false;
+    if (!input.classId) {
+      const key = `${item.title}|${item.url}|${item.subject?.id ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    return true;
+  });
+
+  return {
+    items: matches.slice(offset, offset + pageSize),
+    total: matches.length,
+    hasMore: offset + pageSize < matches.length,
+  };
+}
+
 export async function createLibraryItem(data: {
   title: string;
   description?: string;

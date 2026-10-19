@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import {
   createLibraryItem,
   deleteLibraryItem,
+  searchLearningLibrary,
 } from "@/server/actions/learning-library";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -143,6 +144,11 @@ export function LearningLibraryClient({
   const [topic, setTopic] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<ItemType | "">("");
   const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<LibraryItem[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const [searchOffset, setSearchOffset] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [message, setMessage] = useState("");
 
   // Add form
@@ -219,15 +225,67 @@ export function LearningLibraryClient({
   const query = search.trim().toLowerCase();
   const searching = query.length > 0;
 
-  const searchResults = useMemo(() => {
-    if (!searching) return [];
-    return filtered.filter((i) =>
-      [i.title, i.topic, i.description || "", i.sourceName || "", subjectNameOf(i)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [filtered, query, searching]);
+  useEffect(() => {
+    if (!searching) {
+      setSearchLoading(false);
+      setSearchResults([]);
+      setSearchTotal(0);
+      setSearchHasMore(false);
+      setSearchOffset(0);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const result = await searchLearningLibrary({
+          query,
+          section,
+          classId: classFilter,
+          type: typeFilter,
+          offset: 0,
+        });
+        if (!cancelled) {
+          setSearchResults(result.items as LibraryItem[]);
+          setSearchTotal(result.total);
+          setSearchHasMore(result.hasMore);
+          setSearchOffset(result.items.length);
+        }
+      } catch {
+        if (!cancelled) setMessage("Search could not be completed. Please try again.");
+      } finally {
+        if (!cancelled) setSearchLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, section, classFilter, typeFilter, searching]);
+
+  async function loadMoreSearchResults() {
+    if (!searching || searchLoading || !searchHasMore) return;
+    setSearchLoading(true);
+    try {
+      const result = await searchLearningLibrary({
+        query,
+        section,
+        classId: classFilter,
+        type: typeFilter,
+        offset: searchOffset,
+      });
+      setSearchResults((current) => [...current, ...(result.items as LibraryItem[])]);
+      setSearchTotal(result.total);
+      setSearchHasMore(result.hasMore);
+      setSearchOffset((current) => current + result.items.length);
+    } catch {
+      setMessage("Could not load more search results. Please try again.");
+    } finally {
+      setSearchLoading(false);
+    }
+  }
 
   // Level 1: subjects
   const subjectTiles = useMemo(() => {
@@ -703,9 +761,21 @@ export function LearningLibraryClient({
       {!nothingYet && searching && (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            {searchResults.length} result{searchResults.length === 1 ? "" : "s"}
+            {searchLoading && searchResults.length === 0
+              ? "Searching…"
+              : `Showing ${searchResults.length} of ${searchTotal} result${searchTotal === 1 ? "" : "s"}`}
           </p>
           {searchResults.map((i) => renderItem(i))}
+          {!searchLoading && searchResults.length === 0 && (
+            <p className="text-sm text-muted-foreground">No materials match your search.</p>
+          )}
+          {searchHasMore && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" onClick={loadMoreSearchResults} disabled={searchLoading}>
+                {searchLoading ? "Loading…" : "Load more results"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
