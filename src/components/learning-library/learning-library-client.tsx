@@ -189,6 +189,11 @@ export function LearningLibraryClient({
   const topicItems = browseData.items;
   const topicSuggestions = browseData.topicSuggestions;
 
+  // Keep the compact server snapshot in sync after router.refresh() (for example, after add/delete).
+  useEffect(() => {
+    setBrowseData(initialBrowseData);
+  }, [initialBrowseData]);
+
   useEffect(() => {
     if (skipInitialBrowseFetch.current) {
       skipInitialBrowseFetch.current = false;
