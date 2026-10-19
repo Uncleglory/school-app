@@ -38,6 +38,8 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<Student | null>(null);
   const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
+  // Only admin and school manager may see parent contact details in the list
+  const canSeeParentContact = ["ADMIN", "MANAGER"].includes(userRole);
 
   // Classes in natural order (GS1, GS2 ... GS10), so they never look mixed up
   const sortedClasses = [...classes].sort((a, b) =>
@@ -62,7 +64,11 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
     const matches =
       s.firstName.toLowerCase().includes(q) ||
       s.lastName.toLowerCase().includes(q) ||
-      s.admissionNo.toLowerCase().includes(q);
+      s.admissionNo.toLowerCase().includes(q) ||
+      (canSeeParentContact && (
+        (s.parentName ?? "").toLowerCase().includes(q) ||
+        (s.parentPhone ?? "").toLowerCase().includes(q)
+      ));
     // While searching, look through everyone; otherwise stay inside the class
     return search ? matches : inClass;
   }).sort((a, b) =>
@@ -192,7 +198,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         <div className="relative max-w-sm flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search name or admission no..."
+            placeholder={canSeeParentContact ? "Search name, admission no, parent..." : "Search name or admission no..."}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -417,6 +423,12 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
                   <th className="pb-2 font-medium">Name</th>
                   <th className="pb-2 font-medium">Class</th>
                   <th className="pb-2 font-medium">Gender</th>
+                  {canSeeParentContact && (
+                    <>
+                      <th className="pb-2 font-medium">Parent</th>
+                      <th className="pb-2 font-medium">Parent Phone</th>
+                    </>
+                  )}
                   <th className="pb-2 font-medium">Status</th>
                   {canManage && <th className="pb-2 font-medium text-right">Actions</th>}
                 </tr>
@@ -428,6 +440,12 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
                     <td className="py-3 font-medium">{s.lastName} {s.firstName}</td>
                     <td className="py-3 text-muted-foreground">{s.class?.name || "—"}</td>
                     <td className="py-3 capitalize">{s.gender.toLowerCase()}</td>
+                    {canSeeParentContact && (
+                      <>
+                        <td className="py-3 text-muted-foreground">{s.parentName || "—"}</td>
+                        <td className="py-3 font-mono text-xs">{s.parentPhone || "—"}</td>
+                      </>
+                    )}
                     <td className="py-3">
                       <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", statusColor[s.status])}>
                         {s.status}
