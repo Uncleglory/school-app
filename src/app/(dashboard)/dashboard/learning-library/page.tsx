@@ -28,7 +28,7 @@ export default async function LearningLibraryPage() {
         <p className="text-muted-foreground">
           {isStaff
             ? "Videos, notes, stories, worksheets and past questions, organised by section (Lower Classes, Primary, Junior Secondary, Senior Secondary), then subject and topic."
-            : studentClass
+            : initialBrowseData.studentClass
               ? `Learning materials for ${initialBrowseData.studentClass}.`
               : "Learning materials for your class."}
         </p>
