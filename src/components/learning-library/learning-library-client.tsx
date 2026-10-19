@@ -104,7 +104,7 @@ type Section = "early" | "primary" | "junior" | "senior";
 
 const SECTIONS: { value: Section; label: string; hint: string }[] = [
   { value: "early", label: "Lower Classes", hint: "Crèche, KG, Nursery" },
-  { value: "primary", label: "Primary", hint: "Primary 1 to 5" },
+  { value: "primary", label: "Primary", hint: "Primary 1 to 6" },
   { value: "junior", label: "Junior Secondary", hint: "JS 1 to 3" },
   { value: "senior", label: "Senior Secondary", hint: "SS 1 to 3" },
 ];
@@ -116,7 +116,7 @@ function sectionOf(className: string): Section | null {
     .replace(/[èé]/g, "e")
     .replace(/[^a-z0-9]/g, "");
   if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
-  if (/(primary|pry)[1-5]/.test(n)) return "primary";
+  if (/(primary|pry)[1-6]/.test(n)) return "primary";
   if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
   if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
   return null;
