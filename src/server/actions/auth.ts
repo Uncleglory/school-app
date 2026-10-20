@@ -33,8 +33,20 @@ export async function loginAction(
     if (error instanceof AuthError) {
       switch (error.type) {
         case "CredentialsSignin":
-          return { error: "Invalid login details" };
+          return {
+            error:
+              "Wrong email/admission number or password. Please check and try again.",
+          };
+        case "CallbackRouteError":
+          // The login itself crashed (for example the database could not be
+          // reached). This is NOT the user's fault, so say so clearly.
+          console.error("[login] system error during sign-in", error.cause);
+          return {
+            error:
+              "The school system is having a problem right now. Your password is probably fine. Please try again in a few minutes, and tell the school admin if it keeps happening.",
+          };
         default:
+          console.error("[login] unexpected auth error", error.type);
           return { error: "Something went wrong. Please try again." };
       }
     }
