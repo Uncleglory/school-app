@@ -18,7 +18,7 @@ export default async function DashboardLayout({
   const settings = await getSchoolSettings();
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div data-dashboard-shell className="flex min-h-screen bg-background">
       <Sidebar role={session.user.role} schoolName={settings.name} />
       <div className="flex flex-1 flex-col min-w-0">
         <Header user={session.user} schoolName={settings.name} />
