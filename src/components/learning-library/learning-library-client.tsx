@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import {
   createLibraryItem,
   deleteLibraryItem,
+  searchLearningLibrary,
+  getLearningLibraryBrowseData,
 } from "@/server/actions/learning-library";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,8 +59,20 @@ type LibraryItem = {
   addedBy: { firstName: string; lastName: string };
 };
 
-interface Props {
+type BrowseData = {
   items: LibraryItem[];
+  topicTotal: number;
+  topicHasMore: boolean;
+  sectionCounts: Record<Section, number>;
+  subjectTiles: { key: string; name: string; count: number }[];
+  topicTiles: { name: string; count: number }[];
+  topicSuggestions: string[];
+  totalItems: number;
+  studentClass: string | null;
+};
+
+interface Props {
+  initialBrowseData: BrowseData;
   classes: { id: string; name: string }[];
   subjects: { id: string; name: string }[];
   userRole: string;
@@ -125,7 +139,7 @@ function sectionOf(className: string): Section | null {
 const selectClass = "flex h-9 w-full rounded-md border bg-white px-3 text-sm";
 
 export function LearningLibraryClient({
-  items,
+  initialBrowseData,
   classes,
   subjects,
   userRole,
@@ -134,6 +148,9 @@ export function LearningLibraryClient({
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [browseData, setBrowseData] = useState<BrowseData>(initialBrowseData);
+  const [topicLoading, setTopicLoading] = useState(false);
+  const skipInitialBrowseFetch = useRef(true);
   const isStaff = ["ADMIN", "MANAGER"].includes(userRole) || userRole === "TEACHER";
 
   // Browsing
@@ -143,6 +160,11 @@ export function LearningLibraryClient({
   const [topic, setTopic] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<ItemType | "">("");
   const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<LibraryItem[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const [searchOffset, setSearchOffset] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [message, setMessage] = useState("");
 
   // Add form
@@ -159,47 +181,65 @@ export function LearningLibraryClient({
   const [progress, setProgress] = useState(0);
   const [uploadedName, setUploadedName] = useState("");
 
-  const subjectKeyOf = (i: LibraryItem) => i.subject?.id ?? GENERAL;
   const subjectNameOf = (i: LibraryItem) => i.subject?.name ?? "General";
 
-  // Section, class and type filters apply everywhere.
-  // When no single class is chosen, the same material that was added to
-  // several classes is shown only once.
-  const filtered = useMemo(() => {
-    const seen = new Set<string>();
-    return items.filter((i) => {
-      // "All classes" items are shown in every section and class
-      if (section && i.class && sectionOf(i.class.name) !== section) return false;
-      if (classFilter && i.class && i.class.id !== classFilter) return false;
-      if (typeFilter && i.type !== typeFilter) return false;
-      if (!classFilter) {
-        const key = `${i.title}|${i.url}|${i.subject?.id ?? ""}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-      }
-      return true;
-    });
-  }, [items, section, classFilter, typeFilter]);
+  const sectionCounts = browseData.sectionCounts;
+  const subjectTiles = browseData.subjectTiles;
+  const topicTiles = browseData.topicTiles;
+  const topicItems = browseData.items;
+  const topicSuggestions = browseData.topicSuggestions;
 
-  const sectionCounts = useMemo(() => {
-    const sets: Record<Section, Set<string>> = {
-      early: new Set(),
-      primary: new Set(),
-      junior: new Set(),
-      senior: new Set(),
-    };
-    items.forEach((i) => {
-      if (!i.class) return;
-      const s = sectionOf(i.class.name);
-      if (s) sets[s].add(`${i.title}|${i.url}|${i.subject?.id ?? ""}`);
+  // Keep the compact server snapshot in sync after router.refresh() (for example, after add/delete).
+  useEffect(() => {
+    setBrowseData(initialBrowseData);
+  }, [initialBrowseData]);
+
+  useEffect(() => {
+    if (skipInitialBrowseFetch.current) {
+      skipInitialBrowseFetch.current = false;
+      return;
+    }
+    let cancelled = false;
+    getLearningLibraryBrowseData({
+      section,
+      classId: classFilter,
+      type: typeFilter,
+      subjectKey,
+      topic,
+      formSubjectId: fSubject,
+      offset: 0,
+    }).then((result) => {
+      if (!cancelled) setBrowseData(result as BrowseData);
+    }).catch(() => {
+      if (!cancelled) setMessage("Could not load library materials. Please try again.");
     });
-    return {
-      early: sets.early.size,
-      primary: sets.primary.size,
-      junior: sets.junior.size,
-      senior: sets.senior.size,
-    };
-  }, [items]);
+    return () => { cancelled = true; };
+  }, [section, classFilter, typeFilter, subjectKey, topic, fSubject, initialBrowseData]);
+
+  async function loadMoreTopicItems() {
+    if (!subjectKey || !topic || topicLoading || !browseData.topicHasMore) return;
+    setTopicLoading(true);
+    try {
+      const result = await getLearningLibraryBrowseData({
+        section,
+        classId: classFilter,
+        type: typeFilter,
+        subjectKey,
+        topic,
+        formSubjectId: fSubject,
+        offset: browseData.items.length,
+      });
+      setBrowseData((current) => ({
+        ...current,
+        ...result,
+        items: [...current.items, ...(result.items as LibraryItem[])],
+      }));
+    } catch {
+      setMessage("Could not load more materials. Please try again.");
+    } finally {
+      setTopicLoading(false);
+    }
+  }
 
   const visibleClasses = useMemo(
     () => classes.filter((c) => !section || sectionOf(c.name) === section),
@@ -219,64 +259,70 @@ export function LearningLibraryClient({
   const query = search.trim().toLowerCase();
   const searching = query.length > 0;
 
-  const searchResults = useMemo(() => {
-    if (!searching) return [];
-    return filtered.filter((i) =>
-      [i.title, i.topic, i.description || "", i.sourceName || "", subjectNameOf(i)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [filtered, query, searching]);
+  useEffect(() => {
+    if (!searching) {
+      setSearchLoading(false);
+      setSearchResults([]);
+      setSearchTotal(0);
+      setSearchHasMore(false);
+      setSearchOffset(0);
+      return;
+    }
 
-  // Level 1: subjects
-  const subjectTiles = useMemo(() => {
-    const map = new Map<string, { key: string; name: string; count: number }>();
-    filtered.forEach((i) => {
-      const key = subjectKeyOf(i);
-      const existing = map.get(key);
-      if (existing) existing.count += 1;
-      else map.set(key, { key, name: subjectNameOf(i), count: 1 });
-    });
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [filtered]);
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const result = await searchLearningLibrary({
+          query,
+          section,
+          classId: classFilter,
+          type: typeFilter,
+          offset: 0,
+        });
+        if (!cancelled) {
+          setSearchResults(result.items as LibraryItem[]);
+          setSearchTotal(result.total);
+          setSearchHasMore(result.hasMore);
+          setSearchOffset(result.items.length);
+        }
+      } catch {
+        if (!cancelled) setMessage("Search could not be completed. Please try again.");
+      } finally {
+        if (!cancelled) setSearchLoading(false);
+      }
+    }, 250);
 
-  // Level 2: topics inside the chosen subject
-  const topicTiles = useMemo(() => {
-    if (!subjectKey) return [];
-    const map = new Map<string, { name: string; count: number }>();
-    filtered
-      .filter((i) => subjectKeyOf(i) === subjectKey)
-      .forEach((i) => {
-        const key = i.topic.toLowerCase();
-        const existing = map.get(key);
-        if (existing) existing.count += 1;
-        else map.set(key, { name: i.topic, count: 1 });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, section, classFilter, typeFilter, searching]);
+
+  async function loadMoreSearchResults() {
+    if (!searching || searchLoading || !searchHasMore) return;
+    setSearchLoading(true);
+    try {
+      const result = await searchLearningLibrary({
+        query,
+        section,
+        classId: classFilter,
+        type: typeFilter,
+        offset: searchOffset,
       });
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [filtered, subjectKey]);
-
-  // Level 3: materials inside the chosen topic
-  const topicItems = useMemo(() => {
-    if (!subjectKey || !topic) return [];
-    return filtered.filter(
-      (i) =>
-        subjectKeyOf(i) === subjectKey &&
-        i.topic.toLowerCase() === topic.toLowerCase()
-    );
-  }, [filtered, subjectKey, topic]);
+      setSearchResults((current) => [...current, ...(result.items as LibraryItem[])]);
+      setSearchTotal(result.total);
+      setSearchHasMore(result.hasMore);
+      setSearchOffset((current) => current + result.items.length);
+    } catch {
+      setMessage("Could not load more search results. Please try again.");
+    } finally {
+      setSearchLoading(false);
+    }
+  }
 
   const currentSubjectName =
     subjectTiles.find((s) => s.key === subjectKey)?.name ?? "";
-
-  // Existing topics, offered as suggestions in the form
-  const topicSuggestions = useMemo(() => {
-    const names = new Map<string, string>();
-    items
-      .filter((i) => (fSubject ? i.subject?.id === fSubject : !i.subject))
-      .forEach((i) => names.set(i.topic.toLowerCase(), i.topic));
-    return Array.from(names.values());
-  }, [items, fSubject]);
 
   function goBack() {
     if (topic) setTopic(null);
@@ -417,7 +463,7 @@ export function LearningLibraryClient({
     );
   }
 
-  const nothingYet = items.length === 0;
+  const nothingYet = browseData.totalItems === 0;
 
   return (
     <div className="space-y-4">
@@ -703,9 +749,21 @@ export function LearningLibraryClient({
       {!nothingYet && searching && (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            {searchResults.length} result{searchResults.length === 1 ? "" : "s"}
+            {searchLoading && searchResults.length === 0
+              ? "Searching…"
+              : `Showing ${searchResults.length} of ${searchTotal} result${searchTotal === 1 ? "" : "s"}`}
           </p>
           {searchResults.map((i) => renderItem(i))}
+          {!searchLoading && searchResults.length === 0 && (
+            <p className="text-sm text-muted-foreground">No materials match your search.</p>
+          )}
+          {searchHasMore && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" onClick={loadMoreSearchResults} disabled={searchLoading}>
+                {searchLoading ? "Loading…" : "Load more results"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -791,7 +849,17 @@ export function LearningLibraryClient({
 
           {subjectKey && topic && (
             <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Showing {topicItems.length} of {browseData.topicTotal} materials
+              </p>
               {topicItems.map((i) => renderItem(i))}
+              {browseData.topicHasMore && (
+                <div className="flex justify-center pt-2">
+                  <Button variant="outline" onClick={loadMoreTopicItems} disabled={topicLoading}>
+                    {topicLoading ? "Loading…" : "Load more materials"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

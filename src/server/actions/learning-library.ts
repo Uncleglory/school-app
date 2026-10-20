@@ -92,6 +92,148 @@ export async function getLearningLibrary() {
   throw new Error("Unauthorized");
 }
 
+export async function getLearningLibraryBrowseData(input: {
+  section?: string;
+  classId?: string;
+  type?: string;
+  subjectKey?: string | null;
+  topic?: string | null;
+  formSubjectId?: string;
+  offset?: number;
+}) {
+  const { items, studentClass } = await getLearningLibrary();
+  const pageSize = 25;
+  const offset = Math.max(0, Math.floor(input.offset ?? 0));
+  const sectionOf = (className: string) => {
+    const n = className.toLowerCase().replace(/[èé]/g, "e").replace(/[^a-z0-9]/g, "");
+    if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
+    if (/(primary|pry)[1-5]/.test(n)) return "primary";
+    if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
+    if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
+    return null;
+  };
+
+  const sectionSets: Record<string, Set<string>> = {
+    early: new Set(), primary: new Set(), junior: new Set(), senior: new Set(),
+  };
+  for (const item of items) {
+    if (!item.class) continue;
+    const section = sectionOf(item.class.name);
+    if (section) sectionSets[section].add(`${item.title}|${item.url}|${item.subject?.id ?? ""}`);
+  }
+  const sectionCounts = {
+    early: sectionSets.early.size,
+    primary: sectionSets.primary.size,
+    junior: sectionSets.junior.size,
+    senior: sectionSets.senior.size,
+  };
+
+  const seen = new Set<string>();
+  const filtered = items.filter((item) => {
+    if (input.section && item.class && sectionOf(item.class.name) !== input.section) return false;
+    if (input.classId && item.class && item.class.id !== input.classId) return false;
+    if (input.type && item.type !== input.type) return false;
+    if (!input.classId) {
+      const key = `${item.title}|${item.url}|${item.subject?.id ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    return true;
+  });
+
+  const subjectMap = new Map<string, { key: string; name: string; count: number }>();
+  for (const item of filtered) {
+    const key = item.subject?.id ?? "__general__";
+    const name = item.subject?.name ?? "General";
+    const existing = subjectMap.get(key);
+    if (existing) existing.count += 1;
+    else subjectMap.set(key, { key, name, count: 1 });
+  }
+  const subjectTiles = Array.from(subjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+  const topicMap = new Map<string, { name: string; count: number }>();
+  if (input.subjectKey) {
+    for (const item of filtered) {
+      if ((item.subject?.id ?? "__general__") !== input.subjectKey) continue;
+      const key = item.topic.toLowerCase();
+      const existing = topicMap.get(key);
+      if (existing) existing.count += 1;
+      else topicMap.set(key, { name: item.topic, count: 1 });
+    }
+  }
+  const topicTiles = Array.from(topicMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+  const topicMatches = input.subjectKey && input.topic
+    ? filtered.filter((item) =>
+        (item.subject?.id ?? "__general__") === input.subjectKey &&
+        item.topic.toLowerCase() === input.topic!.toLowerCase()
+      )
+    : [];
+  const topicSuggestionsMap = new Map<string, string>();
+  for (const item of items) {
+    if (input.formSubjectId ? item.subject?.id !== input.formSubjectId : !!item.subject) continue;
+    topicSuggestionsMap.set(item.topic.toLowerCase(), item.topic);
+  }
+
+  return {
+    items: topicMatches.slice(offset, offset + pageSize),
+    topicTotal: topicMatches.length,
+    topicHasMore: offset + pageSize < topicMatches.length,
+    sectionCounts,
+    subjectTiles,
+    topicTiles,
+    topicSuggestions: Array.from(topicSuggestionsMap.values()),
+    totalItems: items.length,
+    studentClass,
+  };
+}
+
+export async function searchLearningLibrary(input: {
+  query: string;
+  section?: string;
+  classId?: string;
+  type?: string;
+  offset?: number;
+}) {
+  const query = input.query.trim().slice(0, 120).toLowerCase();
+  const offset = Math.max(0, Math.floor(input.offset ?? 0));
+  const pageSize = 25;
+  if (!query) return { items: [], total: 0, hasMore: false };
+
+  // getLearningLibrary enforces the current user's role and assignment scope.
+  // Search only runs against that authorized set; it never broadens permissions.
+  const { items } = await getLearningLibrary();
+  const sectionOf = (className: string) => {
+    const n = className.toLowerCase().replace(/[èé]/g, "e").replace(/[^a-z0-9]/g, "");
+    if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
+    if (/(primary|pry)[1-5]/.test(n)) return "primary";
+    if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
+    if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
+    return null;
+  };
+  const seen = new Set<string>();
+  const matches = items.filter((item) => {
+    if (input.section && item.class && sectionOf(item.class.name) !== input.section) return false;
+    if (input.classId && item.class && item.class.id !== input.classId) return false;
+    if (input.type && item.type !== input.type) return false;
+    const haystack = [item.title, item.topic, item.description ?? "", item.sourceName ?? "", item.subject?.name ?? "General"]
+      .join(" ").toLowerCase();
+    if (!haystack.includes(query)) return false;
+    if (!input.classId) {
+      const key = `${item.title}|${item.url}|${item.subject?.id ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    return true;
+  });
+
+  return {
+    items: matches.slice(offset, offset + pageSize),
+    total: matches.length,
+    hasMore: offset + pageSize < matches.length,
+  };
+}
+
 export async function createLibraryItem(data: {
   title: string;
   description?: string;
