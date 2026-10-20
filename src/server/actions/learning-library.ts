@@ -107,7 +107,7 @@ export async function getLearningLibraryBrowseData(input: {
   const sectionOf = (className: string) => {
     const n = className.toLowerCase().replace(/[èé]/g, "e").replace(/[^a-z0-9]/g, "");
     if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
-    if (/(primary|pry)[1-5]/.test(n)) return "primary";
+    if (/(primary|pry)[1-6]/.test(n)) return "primary";
     if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
     if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
     return null;
@@ -206,7 +206,7 @@ export async function searchLearningLibrary(input: {
   const sectionOf = (className: string) => {
     const n = className.toLowerCase().replace(/[èé]/g, "e").replace(/[^a-z0-9]/g, "");
     if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
-    if (/(primary|pry)[1-5]/.test(n)) return "primary";
+    if (/(primary|pry)[1-6]/.test(n)) return "primary";
     if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
     if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
     return null;
