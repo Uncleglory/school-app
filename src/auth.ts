@@ -4,6 +4,11 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { authConfig } from "./auth.config";
 import { LoginSchema } from "@/lib/schemas";
+import {
+  findLoginUser,
+  minutesLocked,
+  recordFailedLogin,
+} from "@/lib/login-lock";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -14,37 +19,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) return null;
 
         const { email: identifier, password } = parsed.data;
-        const loginId = identifier.trim();
 
-        let user: Awaited<ReturnType<typeof db.user.findUnique>> = null;
-
-        if (loginId.includes("@")) {
-          // Staff, parents, admins: log in with email
-          user = await db.user.findUnique({
-            where: { email: loginId.toLowerCase() },
-          });
-        } else {
-          // Secondary students: log in with admission number
-          const student = await db.student.findFirst({
-            where: { admissionNo: { equals: loginId, mode: "insensitive" } },
-            include: { user: true },
-          });
-          if (student?.user && student.user.role === "STUDENT") {
-            user = student.user;
-          }
-        }
+        const user = await findLoginUser(identifier);
 
         if (!user || !user.isActive) return null;
 
-        const passwordsMatch = await bcrypt.compare(password, user.passwordHash);
-        if (!passwordsMatch) return null;
+        // Paused after too many wrong passwords: do not even check the password
+        if (minutesLocked(user.lockedUntil) > 0) return null;
 
-        // Update last login. This is only a record-keeping step, so if it
-        // fails it must never stop a correct password from signing in.
+        const passwordsMatch = await bcrypt.compare(password, user.passwordHash);
+        if (!passwordsMatch) {
+          await recordFailedLogin(user.id);
+          return null;
+        }
+
+        // Correct password: record the login and clear any wrong-password count.
+        // This is only record-keeping, so if it fails it must never stop a
+        // correct password from signing in.
         try {
           await db.user.update({
             where: { id: user.id },
-            data: { lastLoginAt: new Date() },
+            data: {
+              lastLoginAt: new Date(),
+              failedLoginCount: 0,
+              lockedUntil: null,
+            },
           });
         } catch (error) {
           console.error("[login] could not save last login time", error);

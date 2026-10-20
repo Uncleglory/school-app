@@ -142,9 +142,10 @@ You’re live. 🚀
 Rules that prevent most problems:
 
 1. **Real work happens only on the Production address.** Test links are for checking new features. Do not record real payments, attendance or results on them.
-2. `DATABASE_URL` must be set for **both** Production and Preview in Vercel. If Preview has none, logging in on a test link fails.
-3. Only code merged into `main` goes live. Work on other branches never touches the live app.
-4. `preview-testing` is a copy taken on 20 Oct 2026. To refresh it, reset that branch from `production` in the Neon console.
+2. `DATABASE_URL` must be set for **both** Production and Preview in Vercel. If Preview has none, logging in on a test link fails. Preview uses a restricted database login (`preview_app`) that exists only on the `preview-testing` branch, so a test link cannot reach production data even by mistake.
+3. Database column changes are saved as SQL files in `prisma/sql/` and must be applied to **both** Neon branches (`production` and `preview-testing`) before the code that needs them is merged.
+4. Only code merged into `main` goes live. Work on other branches never touches the live app.
+5. `preview-testing` is a copy taken on 20 Oct 2026. If you reset it from `production`, the `preview_app` login must be created again and the Vercel Preview `DATABASE_URL` updated.
 
 ## 6. When something breaks: check in this order
 
@@ -160,5 +161,5 @@ Rules that prevent most problems:
 ## 7. Known limits
 
 - **Parent emails:** Resend only delivers to the account owner until a domain is verified at resend.com/domains and `EMAIL_FROM` is changed to that domain. Until then parents are reached by SMS (Africa's Talking), not email.
-- **No login lockout yet:** repeated wrong passwords are not blocked. Use strong passwords for admin accounts.
+- **Login lockout:** 5 wrong passwords in a row pause that account for 15 minutes (it unlocks by itself). A correct login clears the count. Note that someone could pause another person's account by typing wrong passwords for it; the pause always ends on its own.
 - **Database history:** Neon keeps only about 6 hours of point-in-time history on this plan. Before any risky data change, create a Neon branch as a backup first.
