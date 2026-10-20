@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import {
   createLibraryItem,
+  updateLibraryItem,
   deleteLibraryItem,
   searchLearningLibrary,
   getLearningLibraryBrowseData,
@@ -14,36 +15,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  ArrowLeft,
-  BookMarked,
-  BookOpen,
-  ChevronRight,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  FlaskConical,
-  Folder,
-  Headphones,
-  HelpCircle,
-  Image as ImageIcon,
-  PlayCircle,
-  Plus,
-  Search,
-  Trash2,
-  Trophy,
+  ArrowLeft, BookOpen, ExternalLink, FileText, Folder, Pencil,
+  PlayCircle, Plus, Search, Trash2,
 } from "lucide-react";
 
 type ItemType =
-  | "VIDEO"
-  | "AUDIO"
-  | "NOTES"
-  | "TEXTBOOK"
-  | "STORYBOOK"
-  | "WORKSHEET"
-  | "QUIZ"
-  | "PICTURE"
-  | "PRACTICAL"
-  | "EXAM_PREP";
+  | "VIDEO" | "AUDIO" | "NOTES" | "TEXTBOOK" | "STORYBOOK"
+  | "WORKSHEET" | "QUIZ" | "PICTURE" | "PRACTICAL" | "EXAM_PREP";
+type Category = "video" | "ebook" | "textbook" | "other";
 
 type LibraryItem = {
   id: string;
@@ -54,6 +33,8 @@ type LibraryItem = {
   sourceName: string | null;
   url: string;
   addedById: string;
+  classId: string | null;
+  subjectId: string | null;
   class: { id: string; name: string } | null;
   subject: { id: string; name: string } | null;
   addedBy: { firstName: string; lastName: string };
@@ -61,152 +42,113 @@ type LibraryItem = {
 
 type BrowseData = {
   items: LibraryItem[];
-  topicTotal: number;
-  topicHasMore: boolean;
-  sectionCounts: Record<Section, number>;
-  subjectTiles: { key: string; name: string; count: number }[];
-  topicTiles: { name: string; count: number }[];
-  topicSuggestions: string[];
+  filteredTotal: number;
+  hasMore: boolean;
   totalItems: number;
+  classCounts: Record<string, number>;
+  categoryCounts: Record<Category, number>;
+  topicSuggestions: string[];
   studentClass: string | null;
 };
 
-interface Props {
-  initialBrowseData: BrowseData;
-  classes: { id: string; name: string }[];
-  subjects: { id: string; name: string }[];
-  userRole: string;
-  userId: string;
-  studentClass: string | null;
-}
+type FormValues = {
+  title: string;
+  description: string;
+  type: ItemType;
+  topic: string;
+  sourceName: string;
+  url: string;
+  classId: string;
+  subjectId: string;
+};
 
-const TYPES: {
-  value: ItemType;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { value: "VIDEO", label: "Video", icon: PlayCircle },
-  { value: "AUDIO", label: "Audio", icon: Headphones },
-  { value: "NOTES", label: "Notes", icon: FileText },
-  { value: "TEXTBOOK", label: "Textbook", icon: BookOpen },
-  { value: "STORYBOOK", label: "Storybook", icon: BookMarked },
-  { value: "WORKSHEET", label: "Worksheet", icon: ClipboardList },
-  { value: "QUIZ", label: "Quiz", icon: HelpCircle },
-  { value: "PICTURE", label: "Picture / Chart", icon: ImageIcon },
-  { value: "PRACTICAL", label: "Practical", icon: FlaskConical },
-  { value: "EXAM_PREP", label: "Past Questions", icon: Trophy },
+const TYPES: { value: ItemType; label: string }[] = [
+  { value: "VIDEO", label: "Video" },
+  { value: "NOTES", label: "E-book / Notes" },
+  { value: "TEXTBOOK", label: "Textbook" },
+  { value: "STORYBOOK", label: "Storybook / E-book" },
+  { value: "AUDIO", label: "Audio" },
+  { value: "WORKSHEET", label: "Worksheet" },
+  { value: "QUIZ", label: "Quiz" },
+  { value: "PICTURE", label: "Picture / Chart" },
+  { value: "PRACTICAL", label: "Practical" },
+  { value: "EXAM_PREP", label: "Past Questions" },
 ];
 
-const TYPE_MAP = Object.fromEntries(TYPES.map((t) => [t.value, t]));
-
-const SOURCE_SUGGESTIONS = [
-  "Glory Schools",
-  "eLearn Nigeria",
-  "NERDC",
-  "Khan Academy",
-  "Khan Academy Kids",
-  "British Council LearnEnglish",
-  "StoryWeaver",
-  "OpenStax",
-  "CK-12",
-  "YouTube",
+const CATEGORIES: { value: Category | ""; label: string; description: string }[] = [
+  { value: "", label: "All materials", description: "Every type" },
+  { value: "video", label: "Videos", description: "Recorded lessons" },
+  { value: "ebook", label: "E-books", description: "E-books, notes and digital reading" },
+  { value: "textbook", label: "Textbooks", description: "Textbook resources" },
+  { value: "other", label: "Other resources", description: "Worksheets, audio, quizzes and more" },
 ];
 
-const GENERAL = "__general__";
-
-type Section = "early" | "primary" | "junior" | "senior";
-
-const SECTIONS: { value: Section; label: string; hint: string }[] = [
-  { value: "early", label: "Lower Classes", hint: "Crèche, KG, Nursery" },
-  { value: "primary", label: "Primary", hint: "Primary 1 to 6" },
-  { value: "junior", label: "Junior Secondary", hint: "JS 1 to 3" },
-  { value: "senior", label: "Senior Secondary", hint: "SS 1 to 3" },
+const SOURCES = [
+  "Glory Schools", "eLearn Nigeria", "NERDC", "Khan Academy",
+  "Khan Academy Kids", "British Council LearnEnglish", "StoryWeaver",
+  "OpenStax", "CK-12", "YouTube",
 ];
 
-// Works out which section a class belongs to, whatever spelling was used
-function sectionOf(className: string): Section | null {
-  const n = className
-    .toLowerCase()
-    .replace(/[èé]/g, "e")
-    .replace(/[^a-z0-9]/g, "");
-  if (/(creche|kg[12]|nursery|nur[12]|nost[12])/.test(n)) return "early";
-  if (/(primary|pry)[1-6]/.test(n)) return "primary";
-  if (/(juniorsecondary|jss|js|gs)[1-3]/.test(n)) return "junior";
-  if (/(seniorsecondary|sss|ss)[1-3]/.test(n)) return "senior";
-  return null;
-}
-
-const selectClass = "flex h-9 w-full rounded-md border bg-white px-3 text-sm";
+const selectClass = "flex h-10 w-full rounded-md border bg-white px-3 text-sm";
 
 export function LearningLibraryClient({
   initialBrowseData,
   classes,
   subjects,
   userRole,
-  userId,
   studentClass,
-}: Props) {
+}: {
+  initialBrowseData: BrowseData;
+  classes: { id: string; name: string }[];
+  subjects: { id: string; name: string }[];
+  userRole: string;
+  studentClass: string | null;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [browseData, setBrowseData] = useState<BrowseData>(initialBrowseData);
-  const [topicLoading, setTopicLoading] = useState(false);
-  const skipInitialBrowseFetch = useRef(true);
-  const isStaff = ["ADMIN", "MANAGER"].includes(userRole) || userRole === "TEACHER";
-
-  // Browsing
-  const [section, setSection] = useState<Section | "">("");
   const [classFilter, setClassFilter] = useState("");
-  const [subjectKey, setSubjectKey] = useState<string | null>(null);
-  const [topic, setTopic] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<ItemType | "">("");
+  const [categoryFilter, setCategoryFilter] = useState<Category | "">("");
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<LibraryItem[]>([]);
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [searchOffset, setSearchOffset] = useState(0);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState("");
-
-  // Add form
   const [showForm, setShowForm] = useState(false);
-  const [fTitle, setFTitle] = useState("");
-  const [fType, setFType] = useState<ItemType>("NOTES");
-  const [fClass, setFClass] = useState("");
-  const [fSubject, setFSubject] = useState("");
-  const [fTopic, setFTopic] = useState("");
-  const [fSource, setFSource] = useState("");
-  const [fUrl, setFUrl] = useState("");
-  const [fDescription, setFDescription] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadedName, setUploadedName] = useState("");
+  const skipInitialFetch = useRef(true);
+  const isAdmin = userRole === "ADMIN";
 
-  const subjectNameOf = (i: LibraryItem) => i.subject?.name ?? "General";
+  const [form, setForm] = useState<FormValues>({
+    title: "", description: "", type: "NOTES", topic: "",
+    sourceName: "", url: "", classId: "", subjectId: "",
+  });
 
-  const sectionCounts = browseData.sectionCounts;
-  const subjectTiles = browseData.subjectTiles;
-  const topicTiles = browseData.topicTiles;
-  const topicItems = browseData.items;
-  const topicSuggestions = browseData.topicSuggestions;
+  const selectedClass = useMemo(
+    () => classes.find((item) => item.id === classFilter) ?? null,
+    [classes, classFilter]
+  );
+  const searching = search.trim().length > 0;
 
-  // Keep the compact server snapshot in sync after router.refresh() (for example, after add/delete).
   useEffect(() => {
     setBrowseData(initialBrowseData);
   }, [initialBrowseData]);
 
   useEffect(() => {
-    if (skipInitialBrowseFetch.current) {
-      skipInitialBrowseFetch.current = false;
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
       return;
     }
     let cancelled = false;
     getLearningLibraryBrowseData({
-      section,
       classId: classFilter,
-      type: typeFilter,
-      subjectKey,
-      topic,
-      formSubjectId: fSubject,
+      category: categoryFilter,
       offset: 0,
     }).then((result) => {
       if (!cancelled) setBrowseData(result as BrowseData);
@@ -214,58 +156,16 @@ export function LearningLibraryClient({
       if (!cancelled) setMessage("Could not load library materials. Please try again.");
     });
     return () => { cancelled = true; };
-  }, [section, classFilter, typeFilter, subjectKey, topic, fSubject, initialBrowseData]);
-
-  async function loadMoreTopicItems() {
-    if (!subjectKey || !topic || topicLoading || !browseData.topicHasMore) return;
-    setTopicLoading(true);
-    try {
-      const result = await getLearningLibraryBrowseData({
-        section,
-        classId: classFilter,
-        type: typeFilter,
-        subjectKey,
-        topic,
-        formSubjectId: fSubject,
-        offset: browseData.items.length,
-      });
-      setBrowseData((current) => ({
-        ...current,
-        ...result,
-        items: [...current.items, ...(result.items as LibraryItem[])],
-      }));
-    } catch {
-      setMessage("Could not load more materials. Please try again.");
-    } finally {
-      setTopicLoading(false);
-    }
-  }
-
-  const visibleClasses = useMemo(
-    () => classes.filter((c) => !section || sectionOf(c.name) === section),
-    [classes, section]
-  );
-
-  function chooseSection(next: Section | "") {
-    setSection(next);
-    setSubjectKey(null);
-    setTopic(null);
-    if (next && classFilter) {
-      const current = classes.find((c) => c.id === classFilter);
-      if (!current || sectionOf(current.name) !== next) setClassFilter("");
-    }
-  }
-
-  const query = search.trim().toLowerCase();
-  const searching = query.length > 0;
+  }, [classFilter, categoryFilter, initialBrowseData]);
 
   useEffect(() => {
-    if (!searching) {
-      setSearchLoading(false);
+    const query = search.trim();
+    if (!query) {
       setSearchResults([]);
       setSearchTotal(0);
       setSearchHasMore(false);
       setSearchOffset(0);
+      setSearchLoading(false);
       return;
     }
 
@@ -275,9 +175,8 @@ export function LearningLibraryClient({
       try {
         const result = await searchLearningLibrary({
           query,
-          section,
           classId: classFilter,
-          type: typeFilter,
+          category: categoryFilter,
           offset: 0,
         });
         if (!cancelled) {
@@ -292,22 +191,20 @@ export function LearningLibraryClient({
         if (!cancelled) setSearchLoading(false);
       }
     }, 250);
-
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, section, classFilter, typeFilter, searching]);
+  }, [search, classFilter, categoryFilter]);
 
   async function loadMoreSearchResults() {
-    if (!searching || searchLoading || !searchHasMore) return;
+    if (searchLoading || !searchHasMore || !search.trim()) return;
     setSearchLoading(true);
     try {
       const result = await searchLearningLibrary({
-        query,
-        section,
+        query: search.trim(),
         classId: classFilter,
-        type: typeFilter,
+        category: categoryFilter,
         offset: searchOffset,
       });
       setSearchResults((current) => [...current, ...(result.items as LibraryItem[])]);
@@ -321,33 +218,59 @@ export function LearningLibraryClient({
     }
   }
 
-  const currentSubjectName =
-    subjectTiles.find((s) => s.key === subjectKey)?.name ?? "";
-
-  function goBack() {
-    if (topic) setTopic(null);
-    else setSubjectKey(null);
-  }
-
-  function openForm() {
-    setMessage("");
-    setFClass(classFilter);
-    setFSubject(subjectKey && subjectKey !== GENERAL ? subjectKey : "");
-    setFTopic(topic ?? "");
-    setShowForm(true);
+  async function loadMoreMaterials() {
+    if (loadingMore || !browseData.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await getLearningLibraryBrowseData({
+        classId: classFilter,
+        category: categoryFilter,
+        offset: browseData.items.length,
+      });
+      setBrowseData((current) => ({
+        ...current,
+        ...result,
+        items: [...current.items, ...(result.items as LibraryItem[])],
+      }));
+    } catch {
+      setMessage("Could not load more materials. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   function resetForm() {
-    setFTitle("");
-    setFType("NOTES");
-    setFClass("");
-    setFSubject("");
-    setFTopic("");
-    setFSource("");
-    setFUrl("");
-    setFDescription("");
+    setForm({
+      title: "", description: "", type: "NOTES", topic: "",
+      sourceName: "", url: "", classId: classFilter, subjectId: "",
+    });
+    setEditingId(null);
     setUploadedName("");
     setProgress(0);
+  }
+
+  function openAddForm() {
+    setMessage("");
+    resetForm();
+    setShowForm(true);
+  }
+
+  function openEditForm(item: LibraryItem) {
+    setMessage("");
+    setForm({
+      title: item.title,
+      description: item.description ?? "",
+      type: item.type,
+      topic: item.topic,
+      sourceName: item.sourceName ?? "",
+      url: item.url,
+      classId: item.classId ?? "",
+      subjectId: item.subjectId ?? "",
+    });
+    setEditingId(item.id);
+    setUploadedName("");
+    setProgress(0);
+    setShowForm(true);
   }
 
   async function handleFile(file: File) {
@@ -361,507 +284,282 @@ export function LearningLibraryClient({
         multipart: file.size > 5 * 1024 * 1024,
         onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
       });
-      setFUrl(blob.url);
+      setForm((current) => ({
+        ...current,
+        url: blob.url,
+        title: current.title || file.name.replace(/\.[^/.]+$/, ""),
+        sourceName: current.sourceName || "Glory Schools",
+        type: file.type.startsWith("video/")
+          ? "VIDEO"
+          : file.type.startsWith("audio/")
+            ? "AUDIO"
+            : file.type.startsWith("image/")
+              ? "PICTURE"
+              : "NOTES",
+      }));
       setUploadedName(file.name);
-      if (!fTitle.trim()) setFTitle(file.name.replace(/\.[^/.]+$/, ""));
-      if (!fSource.trim()) setFSource("Glory Schools");
-      if (file.type.startsWith("video/")) setFType("VIDEO");
-      else if (file.type.startsWith("audio/")) setFType("AUDIO");
-      else if (file.type.startsWith("image/")) setFType("PICTURE");
-    } catch (err: any) {
-      setMessage(err?.message || "Upload failed. Please try again.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Upload failed. Please try again.");
     } finally {
       setUploading(false);
     }
   }
 
-  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setMessage("");
-
     startTransition(async () => {
       try {
-        await createLibraryItem({
-          title: fTitle,
-          description: fDescription,
-          type: fType,
-          topic: fTopic,
-          sourceName: fSource,
-          url: fUrl,
-          classId: fClass || undefined,
-          subjectId: fSubject || undefined,
-        });
+        const payload = {
+          ...form,
+          classId: form.classId || undefined,
+          subjectId: form.subjectId || undefined,
+        };
+        if (editingId) {
+          await updateLibraryItem(editingId, payload);
+          setMessage("Material updated.");
+        } else {
+          await createLibraryItem(payload);
+          setMessage("Material added.");
+        }
         resetForm();
         setShowForm(false);
-        setMessage("Material added.");
         router.refresh();
-      } catch (err: any) {
-        setMessage(err?.message || "Could not save. Please try again.");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Could not save the material.");
       }
     });
   }
 
   function handleDelete(id: string) {
-    if (!confirm("Delete this material from the library?")) return;
+    if (!confirm("Delete this material from the library? This cannot be undone.")) return;
     startTransition(async () => {
       try {
         await deleteLibraryItem(id);
         setMessage("Material deleted.");
         router.refresh();
-      } catch (err: any) {
-        setMessage(err?.message || "Could not delete.");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Could not delete the material.");
       }
     });
   }
 
   function renderItem(item: LibraryItem) {
-    const meta = TYPE_MAP[item.type];
-    const Icon = meta?.icon ?? FileText;
-    const canDelete = ["ADMIN", "MANAGER"].includes(userRole) || item.addedById === userId;
+    const typeLabel = TYPES.find((type) => type.value === item.type)?.label ?? item.type;
     return (
-      <div
-        key={item.id}
-        className="flex items-start gap-3 rounded-lg border bg-white p-3"
-      >
-        <div className="mt-0.5 rounded-md bg-muted p-2">
-          <Icon className="h-4 w-4" />
+      <article key={item.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start">
+        <div className="rounded-lg bg-muted p-2">
+          {item.type === "VIDEO" ? <PlayCircle className="h-5 w-5" /> :
+            item.type === "TEXTBOOK" ? <BookOpen className="h-5 w-5" /> :
+              <FileText className="h-5 w-5" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-medium leading-snug">{item.title}</p>
-          <p className="text-xs text-muted-foreground">
-            {meta?.label ?? item.type}
+          <h3 className="font-semibold leading-snug">{item.title}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {typeLabel} · {item.class?.name ?? "All classes"} · {item.subject?.name ?? "General"}
             {item.sourceName ? ` · ${item.sourceName}` : ""}
-            {searching ? ` · ${subjectNameOf(item)} › ${item.topic}` : ""}
-            {isStaff && item.class ? ` · ${item.class.name}` : ""}
-            {isStaff && !item.class ? " · All classes" : ""}
           </p>
-          {item.description && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {item.description}
-            </p>
-          )}
+          {item.topic && <p className="mt-1 text-sm">Topic: {item.topic}</p>}
+          {item.description && <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2">
           <Button asChild size="sm" variant="outline">
             <a href={item.url} target="_blank" rel="noopener noreferrer">
               Open <ExternalLink className="ml-1 h-3 w-3" />
             </a>
           </Button>
-          {isStaff && canDelete && (
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => handleDelete(item.id)}
-              disabled={isPending}
-              aria-label="Delete"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+          {isAdmin && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => openEditForm(item)} disabled={isPending}>
+                <Pencil className="mr-1 h-3 w-3" /> Edit
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => handleDelete(item.id)} disabled={isPending}>
+                <Trash2 className="mr-1 h-3 w-3" /> Delete
+              </Button>
+            </>
           )}
         </div>
-      </div>
+      </article>
     );
   }
 
-  const nothingYet = browseData.totalItems === 0;
+  const noMaterials = browseData.totalItems === 0;
+  const currentItems = searching ? searchResults : browseData.items;
+  const currentTotal = searching ? searchTotal : browseData.filteredTotal;
 
   return (
-    <div className="space-y-4">
-      {message && (
-        <div className="rounded-md border bg-muted px-3 py-2 text-sm">
-          {message}
-        </div>
-      )}
+    <div className="space-y-5">
+      {message && <div className="rounded-md border bg-muted px-3 py-2 text-sm" role="status">{message}</div>}
 
-      {/* Sections */}
-      {isStaff && (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-          <button
-            onClick={() => chooseSection("")}
-            className={`rounded-xl border p-3 text-left shadow-sm hover:bg-accent ${
-              section === "" ? "border-primary bg-accent" : "bg-card"
-            }`}
-          >
-            <p className="font-medium">All sections</p>
-            <p className="text-xs text-muted-foreground">Everything</p>
-          </button>
-          {SECTIONS.map((s) => (
-            <button
-              key={s.value}
-              onClick={() => chooseSection(s.value)}
-              className={`rounded-xl border p-3 text-left shadow-sm hover:bg-accent ${
-                section === s.value ? "border-primary bg-accent" : "bg-card"
-              }`}
-            >
-              <p className="font-medium">
-                {s.label}{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  ({sectionCounts[s.value]})
-                </span>
-              </p>
-              <p className="text-xs text-muted-foreground">{s.hint}</p>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search title, topic or source"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search any class, subject, topic or material"
             className="pl-9"
           />
         </div>
-        {isStaff && (
-          <select
-            value={classFilter}
-            onChange={(e) => {
-              setClassFilter(e.target.value);
-              setSubjectKey(null);
-              setTopic(null);
-            }}
-            className={`${selectClass} sm:w-48`}
-          >
-            <option value="">
-              {section
-                ? `All ${SECTIONS.find((s) => s.value === section)?.label} classes`
-                : "All classes"}
-            </option>
-            {visibleClasses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {isStaff && (
-          <Button onClick={openForm}>
+        {isAdmin && (
+          <Button onClick={openAddForm}>
             <Plus className="mr-1 h-4 w-4" /> Add material
           </Button>
         )}
       </div>
 
-      {/* Type filter */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={typeFilter === "" ? "default" : "outline"}
-          onClick={() => setTypeFilter("")}
-        >
-          All
-        </Button>
-        {TYPES.map((t) => (
-          <Button
-            key={t.value}
-            size="sm"
-            variant={typeFilter === t.value ? "default" : "outline"}
-            onClick={() => setTypeFilter(t.value)}
-          >
-            <t.icon className="mr-1 h-3 w-3" /> {t.label}
-          </Button>
-        ))}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {CATEGORIES.map((category) => {
+          const active = categoryFilter === category.value;
+          const count = category.value === ""
+            ? (selectedClass ? browseData.filteredTotal : browseData.totalItems)
+            : browseData.categoryCounts[category.value];
+          return (
+            <button
+              key={category.label}
+              type="button"
+              onClick={() => setCategoryFilter(category.value)}
+              className={`rounded-xl border p-3 text-left transition hover:bg-accent ${active ? "border-primary bg-accent" : "bg-card"}`}
+              aria-pressed={active}
+            >
+              <p className="font-medium">{category.label}</p>
+              <p className="text-xs text-muted-foreground">{category.description}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{count} materials</p>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Add form */}
-      {showForm && isStaff && (
+      {showForm && isAdmin && (
         <Card>
           <CardHeader>
-            <CardTitle>Add to Learning Library</CardTitle>
+            <CardTitle>{editingId ? "Edit library material" : "Add to the digital library"}</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleCreate} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label>Title</Label>
-                  <Input
-                    value={fTitle}
-                    onChange={(e) => setFTitle(e.target.value)}
-                    placeholder="e.g. Introduction to Fractions"
-                    required
-                  />
+                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Type</Label>
-                  <select
-                    value={fType}
-                    onChange={(e) => setFType(e.target.value as ItemType)}
-                    className={selectClass}
-                  >
-                    {TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
+                  <Label>Material type</Label>
+                  <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as ItemType })} className={selectClass}>
+                    {TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Class</Label>
-                  <select
-                    value={fClass}
-                    onChange={(e) => setFClass(e.target.value)}
-                    className={selectClass}
-                  >
+                  <select value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })} className={selectClass}>
                     <option value="">All classes</option>
-                    {SECTIONS.map((s) => (
-                      <optgroup key={s.value} label={s.label}>
-                        {classes
-                          .filter((c) => sectionOf(c.name) === s.value)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                    {classes.some((c) => sectionOf(c.name) === null) && (
-                      <optgroup label="Other">
-                        {classes
-                          .filter((c) => sectionOf(c.name) === null)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    )}
+                    {classes.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Subject</Label>
-                  <select
-                    value={fSubject}
-                    onChange={(e) => setFSubject(e.target.value)}
-                    className={selectClass}
-                  >
+                  <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className={selectClass}>
                     <option value="">General (no subject)</option>
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Topic</Label>
-                  <Input
-                    value={fTopic}
-                    onChange={(e) => setFTopic(e.target.value)}
-                    list="topic-suggestions"
-                    placeholder="e.g. Fractions"
-                    required
-                  />
-                  <datalist id="topic-suggestions">
-                    {topicSuggestions.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
+                  <Input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} list="library-topic-suggestions" required />
+                  <datalist id="library-topic-suggestions">
+                    {browseData.topicSuggestions.map((topic) => <option key={topic} value={topic} />)}
                   </datalist>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Source (optional)</Label>
-                  <Input
-                    value={fSource}
-                    onChange={(e) => setFSource(e.target.value)}
-                    list="source-suggestions"
-                    placeholder="e.g. Khan Academy"
-                  />
-                  <datalist id="source-suggestions">
-                    {SOURCE_SUGGESTIONS.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
+                  <Input value={form.sourceName} onChange={(e) => setForm({ ...form, sourceName: e.target.value })} list="library-source-suggestions" />
+                  <datalist id="library-source-suggestions">
+                    {SOURCES.map((source) => <option key={source} value={source} />)}
                   </datalist>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Link</Label>
-                  <Input
-                    value={fUrl}
-                    onChange={(e) => setFUrl(e.target.value)}
-                    type="url"
-                    placeholder="https://..."
-                    required
-                  />
+                  <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} type="url" placeholder="https://..." required />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Or upload your own file (notes, PDF, Word, video, audio, picture)</Label>
-                  <Input
-                    type="file"
-                    disabled={uploading}
-                    accept="video/*,audio/*,image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleFile(file);
-                    }}
-                  />
-                  {uploading && (
-                    <p className="text-xs text-muted-foreground">Uploading... {progress}%</p>
-                  )}
-                  {!uploading && uploadedName && (
-                    <p className="text-xs text-emerald-600">
-                      Uploaded: {uploadedName}. The link above is filled in. Now tap Save.
-                    </p>
-                  )}
+                  <Label>Or upload a file (PDF, Word, PowerPoint, video, audio or picture)</Label>
+                  <Input type="file" disabled={uploading} accept="video/*,audio/*,image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip" onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleFile(file);
+                  }} />
+                  {uploading && <p className="text-xs text-muted-foreground">Uploading… {progress}%</p>}
+                  {!uploading && uploadedName && <p className="text-xs text-emerald-600">Uploaded: {uploadedName}. The link has been filled in.</p>}
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label>Short description (optional)</Label>
-                  <Input
-                    value={fDescription}
-                    onChange={(e) => setFDescription(e.target.value)}
-                    placeholder="What will the student learn?"
-                  />
+                  <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Add a link, or upload your own file. Only upload or link material
-                that Glory Schools owns or has permission to share.
+                Only upload or link material that Glory Schools owns or has permission to share.
               </p>
               <div className="flex gap-2">
-                <Button type="submit" disabled={isPending || uploading}>
-                  {isPending ? "Saving..." : "Save"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </Button>
+                <Button type="submit" disabled={isPending || uploading}>{isPending ? "Saving…" : editingId ? "Save changes" : "Save material"}</Button>
+                <Button type="button" variant="outline" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</Button>
               </div>
             </form>
           </CardContent>
         </Card>
       )}
 
-      {/* Empty states */}
-      {nothingYet && !showForm && (
-        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {isStaff
-            ? "No materials yet. Tap Add material to start the library."
-            : userRole === "STUDENT" && !studentClass
-              ? "Your account is not linked to a class yet. Please ask the school office."
-              : `Your teachers have not added materials for ${studentClass ?? "your class"} yet. Please check back soon.`}
-        </div>
-      )}
-
-      {/* Search results */}
-      {!nothingYet && searching && (
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            {searchLoading && searchResults.length === 0
-              ? "Searching…"
-              : `Showing ${searchResults.length} of ${searchTotal} result${searchTotal === 1 ? "" : "s"}`}
-          </p>
-          {searchResults.map((i) => renderItem(i))}
-          {!searchLoading && searchResults.length === 0 && (
-            <p className="text-sm text-muted-foreground">No materials match your search.</p>
-          )}
-          {searchHasMore && (
-            <div className="flex justify-center pt-2">
-              <Button variant="outline" onClick={loadMoreSearchResults} disabled={searchLoading}>
-                {searchLoading ? "Loading…" : "Load more results"}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Browse: Subject > Topic > Materials */}
-      {!nothingYet && !searching && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-1 text-sm">
-            {subjectKey && (
-              <Button size="sm" variant="ghost" onClick={goBack}>
-                <ArrowLeft className="mr-1 h-4 w-4" /> Back
-              </Button>
-            )}
-            <button
-              className="font-medium hover:underline"
-              onClick={() => {
-                setSubjectKey(null);
-                setTopic(null);
-              }}
-            >
-              Subjects
-            </button>
-            {subjectKey && (
-              <>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                <button
-                  className="font-medium hover:underline"
-                  onClick={() => setTopic(null)}
-                >
-                  {currentSubjectName}
-                </button>
-              </>
-            )}
-            {topic && (
-              <>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">{topic}</span>
-              </>
-            )}
+      {!searching && !classFilter && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">Browse by class</h2>
+            <p className="text-sm text-muted-foreground">Choose a class to see its materials. School-wide materials are included too.</p>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {classes.map((schoolClass) => (
+              <button
+                key={schoolClass.id}
+                type="button"
+                onClick={() => setClassFilter(schoolClass.id)}
+                className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition hover:bg-accent"
+              >
+                <Folder className="h-5 w-5 shrink-0" />
+                <span className="min-w-0 flex-1 font-medium">{schoolClass.name}</span>
+                <span className="rounded-full bg-muted px-2 py-1 text-xs">{browseData.classCounts[schoolClass.id] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          {classes.length === 0 && <p className="text-sm text-muted-foreground">No classes have been configured yet.</p>}
+        </section>
+      )}
 
-          {!subjectKey && (
-            <>
-              {subjectTiles.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Nothing matches this filter.
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {subjectTiles.map((s) => (
-                  <button
-                    key={s.key}
-                    onClick={() => setSubjectKey(s.key)}
-                    className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left shadow hover:bg-accent"
-                  >
-                    <Folder className="h-5 w-5" />
-                    <span className="flex-1 font-medium">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {s.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {subjectKey && !topic && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {topicTiles.map((t) => (
-                <button
-                  key={t.name}
-                  onClick={() => setTopic(t.name)}
-                  className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left shadow hover:bg-accent"
-                >
-                  <Folder className="h-5 w-5" />
-                  <span className="flex-1 font-medium">{t.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t.count}
-                  </span>
-                </button>
-              ))}
+      {classFilter && !searching && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">{selectedClass?.name ?? "Selected class"} materials</h2>
+              <p className="text-sm text-muted-foreground">Showing {browseData.items.length} of {browseData.filteredTotal} materials</p>
             </div>
-          )}
+            <Button variant="outline" size="sm" onClick={() => setClassFilter("")}>
+              <ArrowLeft className="mr-1 h-4 w-4" /> All classes
+            </Button>
+          </div>
+          {currentItems.map((item) => renderItem(item))}
+          {browseData.items.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No materials match this class and category yet.</p>}
+          {browseData.hasMore && <div className="flex justify-center pt-2"><Button variant="outline" onClick={loadMoreMaterials} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load more materials"}</Button></div>}
+        </section>
+      )}
 
-          {subjectKey && topic && (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Showing {topicItems.length} of {browseData.topicTotal} materials
-              </p>
-              {topicItems.map((i) => renderItem(i))}
-              {browseData.topicHasMore && (
-                <div className="flex justify-center pt-2">
-                  <Button variant="outline" onClick={loadMoreTopicItems} disabled={topicLoading}>
-                    {topicLoading ? "Loading…" : "Load more materials"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
+      {searching && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Search results</h2>
+          <p className="text-sm text-muted-foreground">{searchLoading && searchResults.length === 0 ? "Searching…" : `Showing ${searchResults.length} of ${searchTotal} results`}</p>
+          {searchResults.map((item) => renderItem(item))}
+          {!searchLoading && searchResults.length === 0 && <p className="text-sm text-muted-foreground">No materials match your search.</p>}
+          {searchHasMore && <div className="flex justify-center pt-2"><Button variant="outline" onClick={loadMoreSearchResults} disabled={searchLoading}>{searchLoading ? "Loading…" : "Load more results"}</Button></div>}
+        </section>
+      )}
+
+      {!searching && !classFilter && noMaterials && (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          The digital library is empty. Only the school administrator can add materials.
         </div>
       )}
     </div>

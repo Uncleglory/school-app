@@ -1,7 +1,9 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { getLearningLibraryBrowseData } from "@/server/actions/learning-library";
-import { getClasses } from "@/server/actions/attendance";
+import {
+  getLearningLibraryBrowseData,
+  getLearningLibraryClasses,
+} from "@/server/actions/learning-library";
 import { getSubjects } from "@/server/actions/exams";
 import { LearningLibraryClient } from "@/components/learning-library/learning-library-client";
 
@@ -9,36 +11,28 @@ export default async function LearningLibraryPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const role = session.user.role;
-  const isStaff = ["ADMIN", "MANAGER", "TEACHER"].includes(role as string);
-
-  // Only staff and students use this page for now
-  if (!isStaff && role !== "STUDENT") redirect("/dashboard/materials");
-
+  const isAdmin = session.user.role === "ADMIN";
   const [initialBrowseData, classes, subjects] = await Promise.all([
     getLearningLibraryBrowseData({}),
-    isStaff ? getClasses() : Promise.resolve([]),
-    isStaff ? getSubjects() : Promise.resolve([]),
+    getLearningLibraryClasses(),
+    isAdmin ? getSubjects() : Promise.resolve([]),
   ]);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Learning Library</h1>
+        <h1 className="text-2xl font-bold tracking-tight">GLORY SCHOOLS Digital Library</h1>
         <p className="text-muted-foreground">
-          {isStaff
-            ? "Videos, notes, stories, worksheets and past questions, organised by section (Lower Classes, Primary, Junior Secondary, Senior Secondary), then subject and topic."
-            : initialBrowseData.studentClass
-              ? `Learning materials for ${initialBrowseData.studentClass}.`
-              : "Learning materials for your class."}
+          Browse materials for every class. Choose a class, then filter by videos,
+          e-books, textbooks or other learning resources. Only the administrator
+          can add, edit or delete library materials.
         </p>
       </div>
       <LearningLibraryClient
         initialBrowseData={JSON.parse(JSON.stringify(initialBrowseData))}
         classes={classes.map((c) => ({ id: c.id, name: c.name }))}
         subjects={subjects.map((s) => ({ id: s.id, name: s.name }))}
-        userRole={role}
-        userId={session.user.id}
+        userRole={session.user.role}
         studentClass={initialBrowseData.studentClass}
       />
     </div>
