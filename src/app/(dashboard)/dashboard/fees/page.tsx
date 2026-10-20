@@ -7,7 +7,8 @@ import {
   getAcademicYears,
   getTerms,
 } from "@/server/actions/fees";
-import { getClasses } from "@/server/actions/attendance";
+import { getClassesForFees } from "@/server/actions/receipts";
+import Link from "next/link";
 import { FeesClient } from "@/components/fees/fees-client";
 
 export default async function FeesPage() {
@@ -23,16 +24,26 @@ export default async function FeesPage() {
     getFeeStats(),
     getAcademicYears(),
     getTerms(),
-    getClasses(),
+    getClassesForFees(),
   ]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Fees & Payments</h1>
-        <p className="text-muted-foreground">
-          Manage fee structures, generate invoices, record payments and receipts.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Fees & Payments</h1>
+          <p className="text-muted-foreground">
+            Manage fee structures, generate invoices, record payments and receipts.
+          </p>
+        </div>
+        {["ADMIN", "ACCOUNTANT"].includes(session.user.role) && (
+          <Link
+            href="/dashboard/fees/receipts"
+            className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+          >
+            All receipts &amp; printing
+          </Link>
+        )}
       </div>
 
       <FeesClient
