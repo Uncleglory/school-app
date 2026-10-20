@@ -129,3 +129,36 @@ Or use Neon’s SQL editor / Prisma from your machine — both work.
 - [ ] Absence / payment creates in-app notification + email
 
 You’re live. 🚀
+
+---
+
+## 5. Environments: which database does each link use?
+
+| Where | How you reach it | Database it must use |
+|-------|------------------|----------------------|
+| **Production** | the main address (`school-app-sand-ten.vercel.app`) | Neon branch `production` (the real school data) |
+| **Preview** | the long test links Vercel creates for every GitHub branch | Neon branch `preview-testing` (a copy, safe to break) |
+
+Rules that prevent most problems:
+
+1. **Real work happens only on the Production address.** Test links are for checking new features. Do not record real payments, attendance or results on them.
+2. `DATABASE_URL` must be set for **both** Production and Preview in Vercel. If Preview has none, logging in on a test link fails.
+3. Only code merged into `main` goes live. Work on other branches never touches the live app.
+4. `preview-testing` is a copy taken on 20 Oct 2026. To refresh it, reset that branch from `production` in the Neon console.
+
+## 6. When something breaks: check in this order
+
+1. **Open `/api/health`** on the address you are using (for example `https://school-app-sand-ten.vercel.app/api/health`).
+   - `"status":"ok"` -> the app and database are fine; the problem is probably a wrong password or email.
+   - `"database":"unreachable"` or a name under `missingSettings` -> a setting or the database is the problem (see 2 and 3).
+2. **Vercel -> Settings -> Environment Variables:** confirm `DATABASE_URL` and `AUTH_SECRET` exist for the environment you are using.
+3. **Neon console:** confirm the project is not paused and the branch exists.
+4. **Vercel -> Deployments:** a red "Error" deployment means that branch failed to build. The live site keeps running the last good version.
+5. **Login says "The school system is having a problem"** -> this is a system fault, not a wrong password. Check steps 1-3.
+6. **Login says "Wrong email/admission number or password"** -> the details are wrong. An admin can reset the password.
+
+## 7. Known limits
+
+- **Parent emails:** Resend only delivers to the account owner until a domain is verified at resend.com/domains and `EMAIL_FROM` is changed to that domain. Until then parents are reached by SMS (Africa's Talking), not email.
+- **No login lockout yet:** repeated wrong passwords are not blocked. Use strong passwords for admin accounts.
+- **Database history:** Neon keeps only about 6 hours of point-in-time history on this plan. Before any risky data change, create a Neon branch as a backup first.
