@@ -9,10 +9,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       body,
       request,
       onBeforeGenerateToken: async () => {
-        // Library uploads are reserved for the school administrator.
+        // This route is shared by the Materials page (teachers) and the
+        // Learning Library (admin). Saving a Learning Library item is still
+        // admin-only (enforced in the library server actions), so allowing
+        // teachers here only lets them upload their own class materials.
         const session = await auth();
-        if (!session?.user || session.user.role !== "ADMIN") {
-          throw new Error("Only the school admin may upload library files.");
+        if (
+          !session?.user ||
+          !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)
+        ) {
+          throw new Error("You are not allowed to upload files.");
         }
 
         return {
