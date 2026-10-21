@@ -1,6 +1,6 @@
 "use server";
 
-import { signIn, signOut, auth } from "@/auth";
+import { signIn } from "@/auth";
 import { LoginSchema } from "@/lib/schemas";
 import { AuthError } from "next-auth";
 import bcrypt from "bcryptjs";
@@ -49,10 +49,12 @@ export async function loginAction(_prevState: LoginState, formData: FormData): P
 }
 
 export async function logoutAction() {
+  const { signOut } = await import("@/auth");
   await signOut({ redirectTo: "/login" });
 }
 
-export async function changePasswordAction(formData: FormData) {
+export async function changePasswordAction(formData: FormData): Promise<{ success: true }> {
+  const { auth } = await import("@/auth");
   const session = await auth();
   if (!session?.user?.id) throw new Error("Please sign in again.");
   const currentPassword = String(formData.get("currentPassword") || "");
@@ -75,5 +77,5 @@ export async function changePasswordAction(formData: FormData) {
     data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false },
   });
   revalidatePath("/dashboard");
-  await signOut({ redirectTo: "/login" });
+  return { success: true };
 }

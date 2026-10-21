@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { signOut } from "next-auth/react";
 import { changePasswordAction } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,11 +15,10 @@ export function ChangePasswordForm() {
     setBusy(true);
     try {
       await changePasswordAction(formData);
+      await signOut({ redirectTo: "/login?passwordChanged=1" });
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
-      if (message && !message.toLowerCase().includes("redirect")) setError(message);
-      else if (!message) setError("The password was changed. Please sign in again.");
-    } finally {
+      setError(message || "Could not change the password. Please try again.");
       setBusy(false);
     }
   }
