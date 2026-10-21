@@ -304,6 +304,42 @@ export async function updateStudent(
   return student;
 }
 
+/** Save or clear the student photo used on ID cards. photoUrl null clears it. */
+export async function updateStudentPhoto(id: string, photoUrl: string | null) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  if (session.user.role === "TEACHER") {
+    const existingStudent = await db.student.findUnique({ where: { id }, select: { classId: true } });
+    const assignments = await getTeacherAssignments(session.user.id);
+    if (!existingStudent?.classId || !assignments.classIds.includes(existingStudent.classId)) {
+      throw new Error("You can only update students in your assigned classes");
+    }
+  }
+
+  if (photoUrl) {
+    try {
+      const host = new URL(photoUrl).hostname;
+      if (!host.includes("blob.vercel-storage.com") && !host.includes("public.blob.vercel-storage.com")) {
+        throw new Error("Invalid photo URL");
+      }
+    } catch {
+      throw new Error("Invalid photo URL");
+    }
+  }
+
+  const student = await db.student.update({
+    where: { id },
+    data: { photoUrl: photoUrl || null },
+  });
+
+  revalidatePath("/dashboard/students");
+  revalidatePath("/dashboard/student-id-cards");
+  return student;
+}
+
 export async function deleteStudent(id: string) {
   const session = await auth();
   if (!session?.user || session.user.role !== "ADMIN") {
