@@ -18,6 +18,7 @@ import {
   Trophy,
   MessageSquare,
   Globe,
+  ListChecks,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 
@@ -86,6 +87,12 @@ export const navItems: NavItem[] = [
     title: "Attendance",
     href: "/dashboard/attendance",
     icon: CalendarCheck,
+    roles: ["ADMIN", "MANAGER", "TEACHER"],
+  },
+  {
+    title: "Attendance Summary",
+    href: "/dashboard/attendance/summary",
+    icon: ListChecks,
     roles: ["ADMIN", "MANAGER", "TEACHER"],
   },
   {
