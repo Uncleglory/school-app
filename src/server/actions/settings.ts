@@ -70,4 +70,5 @@ export async function updateSchoolSettings(data: {
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard/fees");
   revalidatePath("/dashboard/exams");
+  revalidatePath("/dashboard/student-id-cards");
 }
