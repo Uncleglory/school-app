@@ -27,13 +27,17 @@ export default async function StudentIdCardsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">Student ID Cards</h1>
-        <p className="text-muted-foreground">Upload the existing student-login CSV from your computer to match temporary passwords to admission numbers. The file is read in this browser and is not uploaded to the school app.</p>
+        <p className="text-muted-foreground">
+          Print navy-and-gold student identity cards (front and back). Upload a student-logins CSV to show temporary PINs on the front.
+        </p>
       </div>
       <StudentIdCardsClient students={data} school={{
         name: settings?.name || "GLORY SCHOOLS",
-        motto: settings?.motto || "To God Be the Glory",
-        address: settings?.address || "Oba Olaosebikan Street, Okuku, Osun State",
+        motto: settings?.motto || "To God Be The Glory",
+        address: settings?.address || "Oba Olaosebikan Street, Okuku, Osun State.",
         logoUrl: settings?.logoUrl || "",
+        phone: settings?.phone || undefined,
+        email: settings?.email || undefined,
       }} />
     </div>
   );
