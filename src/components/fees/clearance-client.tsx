@@ -15,15 +15,26 @@ type Props = {
   school: { name: string; address: string; phone: string; motto: string };
 };
 
-const PER_PAGE = 4;
+export type PassLayout = "pass4" | "badge8" | "badge10";
+
+export const LAYOUTS: Record<
+  PassLayout,
+  { label: string; perPage: number; note: string; page: string; cols: number; rows: number; w: string; h: string }
+> = {
+  pass4: { label: "Large pass: 4 per page", perPage: 4, note: "A4 landscape", page: "A4 landscape", cols: 2, rows: 2, w: "285mm", h: "197mm" },
+  badge8: { label: "Badge: 8 per page", perPage: 8, note: "A4 portrait", page: "A4 portrait", cols: 2, rows: 4, w: "198mm", h: "285mm" },
+  badge10: { label: "Badge: 10 per page", perPage: 10, note: "A4 portrait", page: "A4 portrait", cols: 2, rows: 5, w: "198mm", h: "285mm" },
+};
 
 // Controls how the passes print. Only active on this page.
-const PRINT_CSS = `
+export function printCss(layout: PassLayout) {
+  const L = LAYOUTS[layout];
+  return `
 @media screen {
   .clearance-print-root { display: none !important; }
 }
 @media print {
-  @page { size: A4 landscape; margin: 6mm; }
+  @page { size: ${L.page}; margin: 6mm; }
   html, body { background: #fff !important; height: auto !important; }
   aside, header { display: none !important; }
   [data-dashboard-shell], [data-dashboard-shell] > div { display: block !important; min-height: 0 !important; }
@@ -33,10 +44,10 @@ const PRINT_CSS = `
 
   .clearance-page {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-    width: 285mm;
-    height: 197mm;
+    grid-template-columns: repeat(${L.cols}, 1fr);
+    grid-template-rows: repeat(${L.rows}, 1fr);
+    width: ${L.w};
+    height: ${L.h};
     break-after: page;
     page-break-after: always;
   }
@@ -73,8 +84,33 @@ const PRINT_CSS = `
   .pass .signs { margin-top: auto; display: flex; justify-content: space-between; gap: 8mm; padding-top: 7mm; }
   .pass .sign { flex: 1; border-top: 1px solid #000; font-size: 8pt; text-align: center; padding-top: 0.8mm; }
   .pass .foot { text-align: center; font-size: 7pt; color: #444; margin-top: 1.5mm; }
+
+  /* Badge sizes (8 or 10 to an A4 page) */
+  .pass.badge8, .pass.badge10 { padding: 1.5mm 2mm; }
+  .pass.badge8 .box, .pass.badge10 .box { border-width: 1.5px; padding: 1.5mm 3mm; }
+  .pass.badge8 { font-size: 8pt; line-height: 1.25; }
+  .pass.badge8 h3 { font-size: 11pt; }
+  .pass.badge8 .sub { font-size: 6pt; }
+  .pass.badge8 .motto { font-size: 6pt; }
+  .pass.badge8 .title { font-size: 8.5pt; margin: 1.2mm 0; padding: 0.6mm 0; border-width: 1.5px; }
+  .pass.badge8 .row { padding: 0.4mm 0; }
+  .pass.badge8 .cert { font-size: 6.5pt; margin-top: 1mm; }
+  .pass.badge8 .stamp { font-size: 8.5pt; margin-top: 1mm; padding: 0.4mm 4mm; border-width: 1.5px; }
+  .pass.badge8 .signs { padding-top: 3mm; gap: 6mm; }
+  .pass.badge8 .sign { font-size: 6pt; }
+  .pass.badge8 .foot { font-size: 5.5pt; margin-top: 0.8mm; }
+
+  .pass.badge10 { font-size: 7.5pt; line-height: 1.2; }
+  .pass.badge10 h3 { font-size: 9.5pt; }
+  .pass.badge10 .sub, .pass.badge10 .motto, .pass.badge10 .cert, .pass.badge10 .foot { display: none; }
+  .pass.badge10 .title { font-size: 8pt; margin: 0.8mm 0; padding: 0.4mm 0; border-width: 1.5px; }
+  .pass.badge10 .row { padding: 0.25mm 0; }
+  .pass.badge10 .stamp { font-size: 8pt; margin-top: 0.8mm; padding: 0.3mm 4mm; border-width: 1.5px; }
+  .pass.badge10 .signs { padding-top: 2.2mm; gap: 6mm; }
+  .pass.badge10 .sign { font-size: 5.5pt; }
 }
 `;
+}
 
 function showDate(iso: string | null) {
   if (!iso) return "—";
@@ -97,6 +133,8 @@ export function ClearanceClient({
 }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [printSet, setPrintSet] = useState<ClearanceRow[] | null>(null);
+  const [layout, setLayout] = useState<PassLayout>("badge8");
+  const perPage = LAYOUTS[layout].perPage;
 
   // Open the browser's print window once the passes have been drawn
   useEffect(() => {
@@ -118,9 +156,9 @@ export function ClearanceClient({
   const pages = useMemo(() => {
     if (!printSet) return [];
     const out: ClearanceRow[][] = [];
-    for (let i = 0; i < printSet.length; i += PER_PAGE) out.push(printSet.slice(i, i + PER_PAGE));
+    for (let i = 0; i < printSet.length; i += perPage) out.push(printSet.slice(i, i + perPage));
     return out;
-  }, [printSet]);
+  }, [printSet, perPage]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -139,7 +177,7 @@ export function ClearanceClient({
 
   return (
     <>
-      <style>{PRINT_CSS}</style>
+      <style>{printCss(layout)}</style>
 
       <div className="clearance-screen space-y-5">
         <form method="get" className="flex flex-wrap items-end gap-3">
@@ -209,7 +247,21 @@ export function ClearanceClient({
           </Card>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="text-sm">
+            <span className="mr-2 text-muted-foreground">Print as</span>
+            <select
+              value={layout}
+              onChange={(e) => setLayout(e.target.value as PassLayout)}
+              className="h-9 rounded-md border bg-background px-3 text-sm"
+            >
+              {(Object.keys(LAYOUTS) as PassLayout[]).map((k) => (
+                <option key={k} value={k}>
+                  {LAYOUTS[k].label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             disabled={selectedRows.length === 0}
@@ -227,8 +279,8 @@ export function ClearanceClient({
             Print all shown ({rows.length})
           </button>
           <span className="text-xs text-muted-foreground">
-            Prints 4 passes per A4 page (landscape). Set scale to 100%. On a phone, choose
-            &ldquo;Save as PDF&rdquo; then print the PDF.
+            {LAYOUTS[layout].perPage} per {LAYOUTS[layout].note} page. Set scale to 100%. On a
+            phone, choose &ldquo;Save as PDF&rdquo; then print the PDF.
           </span>
         </div>
 
@@ -295,13 +347,13 @@ export function ClearanceClient({
         </Card>
       </div>
 
-      {/* Print sheet: invisible on screen, 4 passes per A4 landscape page */}
+      {/* Print sheet: invisible on screen, {perPage} per A4 page */}
       {printSet && (
         <div className="clearance-print-root">
           {pages.map((page, pi) => (
             <div key={pi} className="clearance-page">
               {page.map((r) => (
-                <div key={r.id} className="pass">
+                <div key={r.id} className={`pass ${layout}`}>
                   <div className="box">
                     <h3>{school.name}</h3>
                     {(school.address || school.phone) && (
