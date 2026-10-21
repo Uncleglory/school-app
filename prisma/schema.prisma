@@ -102,6 +102,8 @@ model User {
   id           String    @id @default(cuid())
   email        String    @unique
   passwordHash String
+  // Students created with a temporary password must change it before using the dashboard.
+  mustChangePassword Boolean @default(false)
   firstName    String
   lastName     String
   phone        String?
