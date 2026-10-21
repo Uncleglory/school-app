@@ -11,7 +11,6 @@ type Student = {
 };
 type Credential = { className: string; name: string; admissionNo: string; password: string };
 type School = { name: string; motto: string; address: string; logoUrl: string };
-type Density = 6 | 8;
 
 function parseCsv(text: string): Credential[] {
   const rows: string[][] = [];
@@ -31,7 +30,7 @@ function parseCsv(text: string): Credential[] {
   if (!rows.length) return [];
   const headers = rows.shift()!.map((v) => v.trim().toLowerCase());
   const idx = (terms: string[]) => headers.findIndex((h) => terms.some((t) => h.includes(t)));
-  const classI = idx(["class"]), nameI = idx(["name"]), idI = idx(["admission no", "login id", "admission number"]), passI = idx(["password"]);
+  const classI = idx(["class"]), nameI = idx(["name"]), idI = idx(["admission no", "login id", "admission number", "admission"]), passI = idx(["password", "temp", "pin"]);
   if (idI < 0 || passI < 0) throw new Error("The CSV must contain Admission No (login ID) and Password columns.");
   return rows.map((r) => ({
     className: r[classI] || "", name: r[nameI] || "", admissionNo: (r[idI] || "").trim(),
@@ -45,7 +44,6 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
   const [onlyWithPasswords, setOnlyWithPasswords] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requireCount, setRequireCount] = useState<number | null>(null);
-  const [density, setDensity] = useState<Density>(8);
   const matched = useMemo(() => students.map((s) => ({ ...s, temporaryPassword: credentials[s.admissionNo] || "" })), [students, credentials]);
   const visible = matched.filter((s) => !onlyWithPasswords || Boolean(s.temporaryPassword));
   const matchedCount = matched.filter((s) => s.temporaryPassword).length;
@@ -56,25 +54,23 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
       const parsed = parseCsv(await file.text());
       const map: Record<string, string> = {};
       parsed.forEach((c) => { map[c.admissionNo] = c.password; });
-      // Also try case-insensitive admission number match
       const byLower: Record<string, string> = {};
       Object.entries(map).forEach(([k, v]) => { byLower[k.toLowerCase()] = v; });
-      const resolved: Record<string, string> = {};
+      const resolved: Record<string, string> = { ...credentials };
       students.forEach((s) => {
         const p = map[s.admissionNo] || byLower[s.admissionNo.toLowerCase()];
         if (p) resolved[s.admissionNo] = p;
       });
-      const count = Object.keys(resolved).length;
+      const count = students.filter((s) => resolved[s.admissionNo]).length;
       setCredentials(resolved);
-      setMessage(`Loaded ${parsed.length} password rows from the CSV. Matched ${count} of ${students.length} students by admission number. Temporary passwords now show on those cards.`);
+      setMessage(`Loaded ${parsed.length} rows from “${file.name}”. Matched passwords for ${count} of ${students.length} students. You can upload another CSV to add more.`);
     } catch (e) {
-      setCredentials({});
       setMessage(e instanceof Error ? e.message : "Could not read this CSV.");
     }
   }
 
   async function markForChange() {
-    if (!window.confirm("This will require every active student account to change their current password at the next sign-in. Continue only after the ID cards/temporary credentials are ready to distribute.")) return;
+    if (!window.confirm("This will require every active student account to change their current password at the next sign-in. Continue only after the ID cards are ready to distribute.")) return;
     setBusy(true);
     try {
       const result = await requireStudentPasswordChanges();
@@ -88,171 +84,256 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 print:hidden">
-        <p className="font-semibold">How temporary passwords appear on the cards</p>
+        <p className="font-semibold">Temporary passwords on the cards</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>Go to <b>Student Logins</b>, create logins for the classes you need.</li>
-          <li>On that same page, click <b>Download for Excel</b> (or Print list) — that file has the passwords. They are shown only once when created.</li>
-          <li>Come back here and upload that CSV with the file box below. Passwords are matched by admission number and printed on the cards.</li>
+          <li>From <b>Student Logins</b>, after creating logins, click <b>Download for Excel</b>.</li>
+          <li>Or upload any CSV you already saved (you can upload batch 1, then batch 2 — they combine).</li>
+          <li>Passwords appear as a green <b>PIN</b> on each matched card. Nothing is stored as plain text in the database.</li>
         </ol>
-        <p className="mt-2 text-amber-900/80">Passwords are never stored in plain text in the database, so there is nothing to “click” on a card to reveal them until you upload the CSV.</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border p-4 print:hidden">
         <div className="min-w-60 flex-1 space-y-1">
-          <label htmlFor="credentialCsv" className="text-sm font-medium">Upload student-logins CSV</label>
-          <Input id="credentialCsv" type="file" accept=".csv,text/csv" onChange={(e) => void loadFile(e.target.files?.[0])} />
-        </div>
-        <div className="space-y-1">
-          <span className="text-sm font-medium">Cards per A4 page</span>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant={density === 6 ? "default" : "outline"} onClick={() => setDensity(6)}>6</Button>
-            <Button type="button" size="sm" variant={density === 8 ? "default" : "outline"} onClick={() => setDensity(8)}>8</Button>
-          </div>
+          <label htmlFor="credentialCsv" className="text-sm font-medium">Upload student-logins CSV (one or more batches)</label>
+          <Input id="credentialCsv" type="file" accept=".csv,text/csv,.txt" onChange={(e) => { void loadFile(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
         <label className="flex items-center gap-2 text-sm pb-1">
           <input type="checkbox" checked={onlyWithPasswords} onChange={(e) => setOnlyWithPasswords(e.target.checked)} />
           Only cards with matched passwords
         </label>
-        <Button onClick={() => window.print()}>Print ID cards</Button>
+        <Button onClick={() => window.print()}>Print 8 per page</Button>
       </div>
 
       {message && <p role="status" className="rounded-md border p-3 text-sm print:hidden">{message}</p>}
       {matchedCount === 0 && (
         <p className="text-sm text-muted-foreground print:hidden">
-          No temporary passwords on the cards yet ({students.length} students listed). Upload the CSV from Student Logins to show passwords.
+          No passwords on cards yet. Upload your student-logins CSV(s) from Google Drive / downloads.
         </p>
       )}
 
       <div className="rounded-xl border p-4 print:hidden">
         <h2 className="font-semibold">First-login password change</h2>
-        <p className="my-2 text-sm text-muted-foreground">Newly created student logins will require a password change automatically. Use this after cards are printed and ready to hand out, for existing accounts.</p>
+        <p className="my-2 text-sm text-muted-foreground">After cards are printed and handed out, require students to change the temporary PIN at next sign-in.</p>
         <Button variant="outline" disabled={busy} onClick={markForChange}>{busy ? "Updating…" : "Require all current student accounts to change password"}</Button>
         {requireCount !== null && <p className="mt-2 text-sm">{requireCount} student accounts updated.</p>}
       </div>
 
-      <div className={`id-card-grid density-${density}`}>
+      <div className="id-card-grid">
         {visible.map((s) => (
           <article key={s.id} className="id-card">
-            <header className="id-card-header">
-              {school.logoUrl ? <img src={school.logoUrl} alt="" className="id-logo" /> : <div className="id-logo id-logo-fallback">GS</div>}
-              <div className="id-header-text">
-                <div className="id-school">{school.name}</div>
-                <div className="id-motto">{school.motto}</div>
-              </div>
-            </header>
-            <div className="id-body">
+            <div className="id-left">
+              {school.logoUrl ? (
+                <img src={school.logoUrl} alt="" className="id-logo" />
+              ) : (
+                <div className="id-logo id-logo-fallback">GS</div>
+              )}
               {s.photoUrl ? (
-                <img src={s.photoUrl} alt={`${s.firstName} ${s.lastName}`} className="id-photo" />
+                <img src={s.photoUrl} alt="" className="id-photo" />
               ) : (
                 <div className="id-photo id-photo-empty">PHOTO</div>
               )}
-              <div className="id-details">
-                <div className="id-name">{s.lastName} {s.firstName}{s.otherName ? ` ${s.otherName}` : ""}</div>
-                <div><b>Class:</b> {s.className}</div>
-                <div><b>Adm No:</b> {s.admissionNo}</div>
-                <div><b>Login:</b> {s.admissionNo}</div>
-                {!s.hasLogin && <div className="id-warning">No login yet</div>}
-                {s.temporaryPassword ? (
-                  <div className="id-temp-pass"><b>Temp PIN:</b> {s.temporaryPassword}</div>
-                ) : (
-                  <div className="id-no-pass">Upload CSV for password</div>
-                )}
-              </div>
             </div>
-            <footer className="id-footer">{school.address}</footer>
+            <div className="id-right">
+              <div className="id-school">{school.name}</div>
+              <div className="id-motto">{school.motto}</div>
+              <div className="id-name">{s.lastName} {s.firstName}{s.otherName ? ` ${s.otherName}` : ""}</div>
+              <div className="id-line"><span>Class</span> {s.className}</div>
+              <div className="id-line"><span>Adm / Login</span> {s.admissionNo}</div>
+              {s.temporaryPassword ? (
+                <div className="id-pin">PIN {s.temporaryPassword}</div>
+              ) : (
+                <div className="id-pin-missing">PIN: upload CSV</div>
+              )}
+              {!s.hasLogin && <div className="id-warning">No login account</div>}
+              <div className="id-address">{school.address}</div>
+            </div>
           </article>
         ))}
       </div>
 
       <style jsx global>{`
+        /* Screen: 2 columns, compact horizontal cards */
         .id-card-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
+          gap: 6px;
         }
         .id-card {
+          display: grid;
+          grid-template-columns: 48px 1fr;
+          gap: 6px;
+          align-items: stretch;
           width: 100%;
+          height: 88px;
+          max-height: 88px;
+          box-sizing: border-box;
           border: 1.2px solid #173b67;
-          border-radius: 6px;
-          padding: 6px 7px;
+          border-radius: 5px;
+          padding: 5px 6px;
           background: #fff;
           color: #15243a;
           break-inside: avoid;
+          page-break-inside: avoid;
           font-family: Arial, Helvetica, sans-serif;
+          overflow: hidden;
+        }
+        .id-left {
           display: flex;
           flex-direction: column;
-          box-sizing: border-box;
+          align-items: center;
+          gap: 3px;
         }
-        .density-6 .id-card { min-height: 118px; }
-        .density-8 .id-card { min-height: 96px; }
-        .id-card-header {
+        .id-logo {
+          width: 18px;
+          height: 18px;
+          object-fit: contain;
+          flex-shrink: 0;
+        }
+        .id-logo-fallback {
+          width: 18px;
+          height: 18px;
+          background: #173b67;
+          color: #f4d37d;
           display: flex;
           align-items: center;
-          gap: 6px;
-          border-bottom: 1.5px solid #c7a44a;
-          padding-bottom: 4px;
+          justify-content: center;
+          font-weight: 800;
+          font-size: 7px;
+          border-radius: 50%;
         }
-        .id-logo { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
-        .id-logo-fallback {
-          width: 22px; height: 22px; background: #173b67; color: #f4d37d;
-          display: flex; align-items: center; justify-content: center;
-          font-weight: 800; font-size: 8px; border-radius: 50%;
-        }
-        .id-header-text { min-width: 0; }
-        .id-school { font-weight: 800; font-size: 9px; color: #173b67; letter-spacing: 0.2px; line-height: 1.15; }
-        .id-motto { font-size: 7px; font-style: italic; margin-top: 1px; color: #4a5568; }
-        .id-body { display: flex; gap: 6px; padding: 5px 0 3px; flex: 1; min-height: 0; }
         .id-photo {
-          width: 42px; height: 50px; object-fit: cover;
-          border: 1px solid #ccd2da; border-radius: 2px; flex-shrink: 0;
+          width: 42px;
+          height: 52px;
+          object-fit: cover;
+          border: 1px solid #c5ced8;
+          border-radius: 2px;
+          flex-shrink: 0;
         }
-        .density-6 .id-photo { width: 48px; height: 56px; }
         .id-photo-empty {
-          display: flex; align-items: center; justify-content: center;
-          text-align: center; font-size: 7px; color: #687487; background: #f1f4f7;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #eef2f6;
+          color: #7a8796;
+          font-size: 6px;
+          letter-spacing: 0.3px;
         }
-        .id-details { font-size: 8.5px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+        .id-right {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-start;
+          gap: 1px;
+          line-height: 1.2;
+        }
+        .id-school {
+          font-weight: 800;
+          font-size: 8.5px;
+          color: #173b67;
+          text-transform: uppercase;
+          letter-spacing: 0.2px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .id-motto {
+          font-size: 6.5px;
+          font-style: italic;
+          color: #5a6574;
+          margin-bottom: 1px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
         .id-name {
-          font-weight: 800; font-size: 10px; color: #173b67;
-          margin-bottom: 2px; text-transform: uppercase; line-height: 1.15;
+          font-weight: 800;
+          font-size: 10px;
+          color: #12263f;
+          text-transform: uppercase;
+          line-height: 1.15;
+          margin: 1px 0 2px;
+          overflow: hidden;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
         }
-        .id-warning { color: #a33; font-weight: 700; margin-top: 2px; font-size: 8px; }
-        .id-temp-pass {
-          margin-top: 3px; font-size: 9px; font-weight: 700; color: #0f3d2e;
-          background: #e8f6ef; border: 1px solid #9fd5b8; border-radius: 3px;
-          padding: 2px 4px; letter-spacing: 0.4px;
+        .id-line {
+          font-size: 8px;
+          color: #243447;
         }
-        .id-no-pass { margin-top: 2px; font-size: 7.5px; color: #8a6a2a; font-style: italic; }
-        .id-footer {
-          border-top: 1px solid #d5dbe4; padding-top: 2px;
-          font-size: 6.5px; color: #536176; line-height: 1.2;
+        .id-line span {
+          color: #6b7787;
+          font-weight: 600;
+          margin-right: 4px;
+        }
+        .id-pin {
+          margin-top: 2px;
+          align-self: flex-start;
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 0.6px;
+          color: #0c3d2c;
+          background: #d9f3e6;
+          border: 1px solid #7fc9a8;
+          border-radius: 3px;
+          padding: 1px 5px;
+        }
+        .id-pin-missing {
+          margin-top: 2px;
+          font-size: 7px;
+          color: #9a7b2e;
+          font-style: italic;
+        }
+        .id-warning {
+          font-size: 7px;
+          color: #a33;
+          font-weight: 700;
+        }
+        .id-address {
+          margin-top: auto;
+          font-size: 6px;
+          color: #6b7787;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         @media print {
-          @page { size: A4 portrait; margin: 8mm; }
-          body { background: white !important; }
+          @page { size: A4 portrait; margin: 7mm; }
+          body { background: #fff !important; }
           .id-card-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 4mm 5mm !important;
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 3.5mm 4mm !important;
           }
-          .density-6 .id-card {
-            height: 82mm;
-            min-height: 82mm;
-            max-height: 82mm;
+          /* 4 rows × 2 cols = 8 cards; ~65mm row height inside printable area */
+          .id-card {
+            height: 64mm !important;
+            max-height: 64mm !important;
+            grid-template-columns: 18mm 1fr !important;
+            gap: 2.5mm !important;
+            padding: 2.2mm 2.5mm !important;
+            box-shadow: none !important;
           }
-          .density-8 .id-card {
-            height: 62mm;
-            min-height: 62mm;
-            max-height: 62mm;
+          .id-logo, .id-logo-fallback { width: 7mm; height: 7mm; }
+          .id-photo {
+            width: 16mm !important;
+            height: 20mm !important;
           }
+          .id-school { font-size: 9pt; }
+          .id-motto { font-size: 7pt; }
+          .id-name { font-size: 11pt; }
+          .id-line { font-size: 8.5pt; }
+          .id-pin { font-size: 10pt; padding: 1mm 2mm; }
+          .id-address { font-size: 6.5pt; }
           .id-card, .id-card * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
         }
 
-        @media (max-width: 700px) {
+        @media (max-width: 640px) {
           .id-card-grid { grid-template-columns: 1fr; }
+          .id-card { height: auto; max-height: none; }
         }
       `}</style>
     </div>
