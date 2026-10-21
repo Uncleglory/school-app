@@ -10,7 +10,10 @@ type Student = {
   photoUrl: string | null; className: string; hasLogin: boolean;
 };
 type Credential = { className: string; name: string; admissionNo: string; password: string };
-type School = { name: string; motto: string; address: string; logoUrl: string };
+type School = {
+  name: string; motto: string; address: string; logoUrl: string;
+  phone?: string; email?: string;
+};
 
 function parseCsv(text: string): Credential[] {
   const rows: string[][] = [];
@@ -44,6 +47,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
   const [onlyWithPasswords, setOnlyWithPasswords] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requireCount, setRequireCount] = useState<number | null>(null);
+  const [showBack, setShowBack] = useState(true);
   const matched = useMemo(() => students.map((s) => ({ ...s, temporaryPassword: credentials[s.admissionNo] || "" })), [students, credentials]);
   const visible = matched.filter((s) => !onlyWithPasswords || Boolean(s.temporaryPassword));
   const matchedCount = matched.filter((s) => s.temporaryPassword).length;
@@ -63,7 +67,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
       });
       const count = students.filter((s) => resolved[s.admissionNo]).length;
       setCredentials(resolved);
-      setMessage(`Loaded ${parsed.length} rows from “${file.name}”. Matched passwords for ${count} of ${students.length} students. You can upload another CSV to add more.`);
+      setMessage(`Loaded ${parsed.length} rows from “${file.name}”. Matched passwords for ${count} of ${students.length} students.`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not read this CSV.");
     }
@@ -81,14 +85,19 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
     } finally { setBusy(false); }
   }
 
+  const phones = (school.phone || "08063021584 · 07083454684 · 08161617886").split(/[·,;/]+/).map((p) => p.trim()).filter(Boolean);
+  const email = school.email || "talk2gloryschool@gmail.com";
+  const address = school.address || "Oba Olaosebikan Street, Okuku, Osun State.";
+  const schoolTitle = (school.name || "GLORY SCHOOLS").toUpperCase();
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 print:hidden">
-        <p className="font-semibold">Temporary passwords on the cards</p>
+        <p className="font-semibold">Temporary passwords (PIN) on the front of the card</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>From <b>Student Logins</b>, after creating logins, click <b>Download for Excel</b>.</li>
-          <li>Or upload any CSV you already saved (batch 1 then batch 2 — they combine).</li>
-          <li>Passwords appear as a green <b>PIN</b> on each matched card.</li>
+          <li>Upload <b>student-logins CSV</b> from Student Logins / Google Drive.</li>
+          <li>Green PIN appears on each matched card.</li>
+          <li>Print fronts, then flip paper / print backs on the reverse if your printer supports duplex.</li>
         </ol>
       </div>
 
@@ -99,245 +108,357 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
         </div>
         <label className="flex items-center gap-2 text-sm pb-1">
           <input type="checkbox" checked={onlyWithPasswords} onChange={(e) => setOnlyWithPasswords(e.target.checked)} />
-          Only cards with matched passwords
+          Only with PIN
         </label>
-        <Button onClick={() => window.print()}>Print 8 per page</Button>
+        <label className="flex items-center gap-2 text-sm pb-1">
+          <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />
+          Include card backs
+        </label>
+        <Button onClick={() => window.print()}>Print cards</Button>
       </div>
 
       {message && <p role="status" className="rounded-md border p-3 text-sm print:hidden">{message}</p>}
       {matchedCount === 0 && (
-        <p className="text-sm text-muted-foreground print:hidden">
-          No passwords on cards yet. Upload <b>student-logins (2).csv</b> from your Google Drive.
-        </p>
+        <p className="text-sm text-muted-foreground print:hidden">No PINs yet — upload student-logins CSV to show temporary passwords on the front.</p>
       )}
 
       <div className="rounded-xl border p-4 print:hidden">
         <h2 className="font-semibold">First-login password change</h2>
-        <p className="my-2 text-sm text-muted-foreground">After cards are printed and handed out, require students to change the temporary PIN at next sign-in.</p>
-        <Button variant="outline" disabled={busy} onClick={markForChange}>{busy ? "Updating…" : "Require all current student accounts to change password"}</Button>
-        {requireCount !== null && <p className="mt-2 text-sm">{requireCount} student accounts updated.</p>}
+        <p className="my-2 text-sm text-muted-foreground">After cards are handed out, require students to change the temporary PIN at next sign-in.</p>
+        <Button variant="outline" disabled={busy} onClick={markForChange}>{busy ? "Updating…" : "Require all students to change password"}</Button>
+        {requireCount !== null && <p className="mt-2 text-sm">{requireCount} accounts updated.</p>}
       </div>
 
-      {/* Always 2 columns — fills the right side with another student */}
-      <div className="id-card-grid">
-        {visible.map((s) => (
-          <article key={s.id} className="id-card">
-            <div className="id-photo-wrap">
-              {s.photoUrl ? (
-                <img src={s.photoUrl} alt="" className="id-photo" />
-              ) : (
-                <div className="id-photo id-photo-empty">PHOTO</div>
-              )}
-            </div>
-            <div className="id-body">
-              <div className="id-top">
-                {school.logoUrl ? (
-                  <img src={school.logoUrl} alt="" className="id-logo" />
-                ) : (
-                  <div className="id-logo id-logo-fallback">GS</div>
-                )}
-                <div className="id-school-block">
-                  <div className="id-school">{school.name}</div>
-                  <div className="id-motto">{school.motto}</div>
+      <h3 className="text-sm font-semibold print:hidden">Front of cards</h3>
+      <div className="id-sheet">
+        {visible.map((s) => {
+          const fullName = `${s.lastName} ${s.firstName}${s.otherName ? ` ${s.otherName}` : ""}`.trim();
+          return (
+            <article key={s.id} className="id-card id-front">
+              <header className="id-header">
+                <div className="id-header-logo">
+                  {school.logoUrl ? (
+                    <img src={school.logoUrl} alt="" />
+                  ) : (
+                    <div className="id-logo-fallback">GS</div>
+                  )}
+                </div>
+                <div className="id-header-text">
+                  <div className="id-school-name">{schoolTitle}</div>
+                  <div className="id-school-place">OKUKU, OSUN STATE</div>
+                  <div className="id-school-motto">{school.motto || "To God Be The Glory"}</div>
+                </div>
+              </header>
+              <div className="id-main">
+                <div className="id-photo-box">
+                  {s.photoUrl ? (
+                    <img src={s.photoUrl} alt="" />
+                  ) : (
+                    <span>PASTE<br />PHOTO</span>
+                  )}
+                </div>
+                <div className="id-fields">
+                  <div className="id-field">
+                    <span className="id-label">STUDENT NAME</span>
+                    <span className="id-value id-student-name">{fullName}</span>
+                  </div>
+                  <div className="id-field">
+                    <span className="id-label">CLASS</span>
+                    <span className="id-value">{s.className}</span>
+                  </div>
+                  <div className="id-field">
+                    <span className="id-label">ADMISSION NO. (LOGIN ID)</span>
+                    <span className="id-value id-adm">{s.admissionNo}</span>
+                  </div>
+                  {s.temporaryPassword ? (
+                    <div className="id-field id-pin-field">
+                      <span className="id-label">TEMP PIN</span>
+                      <span className="id-value id-pin">{s.temporaryPassword}</span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
-              <div className="id-name">{s.lastName} {s.firstName}{s.otherName ? ` ${s.otherName}` : ""}</div>
-              <div className="id-meta">
-                <span><b>Class</b> {s.className}</span>
-                <span><b>Login</b> {s.admissionNo}</span>
-              </div>
-              {s.temporaryPassword ? (
-                <div className="id-pin">PIN {s.temporaryPassword}</div>
-              ) : (
-                <div className="id-pin-missing">PIN: upload CSV</div>
-              )}
-              {!s.hasLogin && <div className="id-warning">No login</div>}
-              <div className="id-address">{school.address}</div>
-            </div>
-          </article>
-        ))}
+              <footer className="id-footer">STUDENT IDENTITY CARD</footer>
+            </article>
+          );
+        })}
       </div>
 
+      {showBack && (
+        <>
+          <h3 className="text-sm font-semibold print:hidden mt-6">Back of cards (same order — print on reverse)</h3>
+          <div className="id-sheet id-backs">
+            {visible.map((s) => (
+              <article key={`back-${s.id}`} className="id-card id-back">
+                <header className="id-header id-header-back">
+                  <div className="id-header-text">
+                    <div className="id-school-name">{schoolTitle.includes("OKUKU") ? schoolTitle : `${schoolTitle}, OKUKU`}</div>
+                  </div>
+                </header>
+                <div className="id-back-body">
+                  <div className="id-back-logo">
+                    {school.logoUrl ? <img src={school.logoUrl} alt="" /> : <div className="id-logo-fallback">GS</div>}
+                  </div>
+                  <div className="id-back-info">
+                    <p className="id-back-address">{address}</p>
+                    {phones.map((p) => (
+                      <p key={p} className="id-back-line">Tel: {p}</p>
+                    ))}
+                    <p className="id-back-line">{email}</p>
+                    <p className="id-back-notice">This card is the property of Glory Schools. If found, please return it to the school address above.</p>
+                    <div className="id-sign">
+                      <div className="id-sign-line" />
+                      <span>Principal&apos;s signature</span>
+                    </div>
+                  </div>
+                </div>
+                <footer className="id-footer id-footer-back">TO GOD BE THE GLORY</footer>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
       <style jsx global>{`
-        .id-card-grid {
+        .id-sheet {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 5px;
+          gap: 8px;
           width: 100%;
         }
         .id-card {
-          display: grid;
-          grid-template-columns: 36% 1fr;
-          gap: 4px;
           width: 100%;
           min-width: 0;
-          height: 92px;
           box-sizing: border-box;
-          border: 1.2px solid #173b67;
-          border-radius: 5px;
-          padding: 4px;
+          border: 2px solid #c9a227;
+          border-radius: 4px;
+          overflow: hidden;
           background: #fff;
-          color: #15243a;
+          color: #0a1628;
+          font-family: Arial, Helvetica, sans-serif;
+          display: flex;
+          flex-direction: column;
           break-inside: avoid;
           page-break-inside: avoid;
-          font-family: Arial, Helvetica, sans-serif;
-          overflow: hidden;
         }
-        .id-photo-wrap {
-          min-width: 0;
-          height: 100%;
+        .id-front { min-height: 118px; }
+        .id-back { min-height: 118px; }
+
+        .id-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          background: #0b1f4a;
+          color: #fff;
+          padding: 5px 7px;
+          border-bottom: 2px solid #c9a227;
         }
-        .id-photo {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          border: 1px solid #c5ced8;
+        .id-header-back {
+          justify-content: center;
+          text-align: center;
+        }
+        .id-header-logo {
+          width: 28px;
+          height: 28px;
+          flex-shrink: 0;
+          background: #fff;
           border-radius: 3px;
-          display: block;
-          background: #eef2f6;
-        }
-        .id-photo-empty {
+          overflow: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #7a8796;
-          font-size: 7px;
-          letter-spacing: 0.4px;
         }
-        .id-body {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 1px;
-          overflow: hidden;
-        }
-        .id-top {
-          display: flex;
-          align-items: center;
-          gap: 3px;
-          min-width: 0;
-        }
-        .id-logo {
-          width: 14px;
-          height: 14px;
+        .id-header-logo img {
+          width: 100%;
+          height: 100%;
           object-fit: contain;
-          flex-shrink: 0;
         }
         .id-logo-fallback {
-          width: 14px;
-          height: 14px;
-          background: #173b67;
+          width: 100%;
+          height: 100%;
+          background: #0b1f4a;
           color: #f4d37d;
           display: flex;
           align-items: center;
           justify-content: center;
           font-weight: 800;
-          font-size: 6px;
-          border-radius: 50%;
-          flex-shrink: 0;
-        }
-        .id-school-block {
-          min-width: 0;
-          flex: 1;
-        }
-        .id-school {
-          font-weight: 800;
-          font-size: 7.5px;
-          color: #173b67;
-          text-transform: uppercase;
-          line-height: 1.1;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .id-motto {
-          font-size: 5.5px;
-          font-style: italic;
-          color: #5a6574;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .id-name {
-          font-weight: 800;
           font-size: 9px;
-          color: #12263f;
-          text-transform: uppercase;
+        }
+        .id-header-text { min-width: 0; flex: 1; }
+        .id-school-name {
+          font-weight: 800;
+          font-size: 10px;
+          letter-spacing: 0.4px;
           line-height: 1.15;
+          color: #f4d37d;
+          text-transform: uppercase;
+        }
+        .id-school-place {
+          font-size: 6.5px;
+          letter-spacing: 0.3px;
+          color: #dce6f5;
+          text-transform: uppercase;
+        }
+        .id-school-motto {
+          font-size: 6px;
+          font-style: italic;
+          color: #c9a227;
           margin-top: 1px;
+        }
+
+        .id-main {
+          display: grid;
+          grid-template-columns: 32% 1fr;
+          gap: 6px;
+          padding: 6px 7px;
+          flex: 1;
+          align-items: stretch;
+        }
+        .id-photo-box {
+          border: 1px solid #c9a227;
+          background: #f5f0e0;
+          border-radius: 2px;
+          min-height: 58px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           overflow: hidden;
+        }
+        .id-photo-box img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+        .id-photo-box span {
+          text-align: center;
+          font-size: 7px;
+          color: #8a7a4a;
+          font-weight: 700;
+          letter-spacing: 0.3px;
+          line-height: 1.3;
+        }
+        .id-fields {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          justify-content: center;
+        }
+        .id-field { min-width: 0; }
+        .id-label {
+          display: block;
+          font-size: 5.5px;
+          font-weight: 700;
+          letter-spacing: 0.4px;
+          color: #5a6a80;
+          text-transform: uppercase;
+        }
+        .id-value {
+          display: block;
+          font-size: 9px;
+          font-weight: 700;
+          color: #0a1628;
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .id-student-name {
+          font-size: 10px;
+          text-transform: uppercase;
+          white-space: normal;
           display: -webkit-box;
           -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;
         }
-        .id-meta {
-          display: flex;
-          flex-direction: column;
-          gap: 0;
-          font-size: 7px;
-          color: #243447;
-          line-height: 1.25;
-        }
-        .id-meta b {
-          color: #6b7787;
-          font-weight: 600;
-          margin-right: 3px;
-        }
+        .id-adm { font-family: "Courier New", monospace; font-size: 9px; }
         .id-pin {
-          margin-top: 2px;
-          align-self: flex-start;
-          font-size: 8px;
-          font-weight: 800;
-          letter-spacing: 0.4px;
-          color: #0c3d2c;
-          background: #d9f3e6;
+          display: inline-block;
+          background: #e8f6ef;
           border: 1px solid #7fc9a8;
           border-radius: 2px;
           padding: 0 4px;
-          line-height: 1.4;
+          font-family: "Courier New", monospace;
+          letter-spacing: 0.5px;
+          color: #0c3d2c;
         }
-        .id-pin-missing {
-          margin-top: 1px;
-          font-size: 6.5px;
-          color: #9a7b2e;
+
+        .id-footer {
+          background: #0b1f4a;
+          color: #f4d37d;
+          text-align: center;
+          font-size: 7px;
+          font-weight: 800;
+          letter-spacing: 1px;
+          padding: 3px 4px;
+          border-top: 2px solid #c9a227;
+        }
+        .id-footer-back {
+          letter-spacing: 1.2px;
+        }
+
+        .id-back-body {
+          display: grid;
+          grid-template-columns: 28% 1fr;
+          gap: 6px;
+          padding: 6px 7px;
+          flex: 1;
+        }
+        .id-back-logo {
+          width: 100%;
+          aspect-ratio: 1;
+          max-height: 52px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .id-back-logo img {
+          max-width: 100%;
+          max-height: 100%;
+          object-fit: contain;
+        }
+        .id-back-info {
+          min-width: 0;
+          font-size: 7px;
+          line-height: 1.35;
+          color: #1a2a40;
+        }
+        .id-back-address { font-weight: 700; margin: 0 0 2px; }
+        .id-back-line { margin: 0; }
+        .id-back-notice {
+          margin: 4px 0 3px;
+          font-size: 6px;
+          color: #4a5568;
           font-style: italic;
         }
-        .id-warning {
-          font-size: 6.5px;
-          color: #a33;
-          font-weight: 700;
+        .id-sign {
+          margin-top: 4px;
         }
-        .id-address {
-          margin-top: auto;
+        .id-sign-line {
+          border-bottom: 1px solid #0b1f4a;
+          width: 70%;
+          margin-bottom: 1px;
+        }
+        .id-sign span {
           font-size: 5.5px;
-          color: #6b7787;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          color: #5a6a80;
         }
 
         @media print {
-          @page { size: A4 portrait; margin: 6mm; }
+          @page { size: A4 portrait; margin: 8mm; }
           body { background: #fff !important; }
-          .id-card-grid {
+          .id-sheet {
             grid-template-columns: repeat(2, 1fr) !important;
-            gap: 3mm 4mm !important;
+            gap: 4mm 5mm !important;
           }
           .id-card {
-            height: 64mm !important;
-            max-height: 64mm !important;
-            grid-template-columns: 32% 1fr !important;
-            gap: 2mm !important;
-            padding: 2mm !important;
-            box-shadow: none !important;
+            height: 52mm !important;
+            min-height: 52mm !important;
+            max-height: 52mm !important;
           }
-          .id-logo, .id-logo-fallback { width: 6mm; height: 6mm; }
-          .id-school { font-size: 8.5pt; }
-          .id-motto { font-size: 6.5pt; }
-          .id-name { font-size: 10.5pt; }
-          .id-meta { font-size: 8pt; }
-          .id-pin { font-size: 9.5pt; }
-          .id-address { font-size: 6pt; }
+          .id-backs {
+            page-break-before: always;
+          }
           .id-card, .id-card * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
