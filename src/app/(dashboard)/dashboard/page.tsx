@@ -104,7 +104,7 @@ export default async function DashboardPage() {
       title: "Present today",
       value: presentToday,
       note: presentToday === 0 ? "No attendance marked today" : "Students marked present",
-      href: "/dashboard/attendance",
+      href: "/dashboard/attendance/summary",
       icon: CalendarCheck,
       color: "text-amber-600",
       roles: ["ADMIN", "MANAGER", "TEACHER", "PARENT"],
