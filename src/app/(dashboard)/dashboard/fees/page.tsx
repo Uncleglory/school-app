@@ -37,12 +37,20 @@ export default async function FeesPage() {
           </p>
         </div>
         {["ADMIN", "ACCOUNTANT"].includes(session.user.role) && (
-          <Link
-            href="/dashboard/fees/receipts"
-            className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-          >
-            All receipts &amp; printing
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/dashboard/fees/clearance"
+              className="inline-flex h-10 items-center rounded-md border px-4 text-sm font-medium"
+            >
+              Fee clearance
+            </Link>
+            <Link
+              href="/dashboard/fees/receipts"
+              className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+            >
+              All receipts &amp; printing
+            </Link>
+          </div>
         )}
       </div>
 

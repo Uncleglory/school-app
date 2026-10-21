@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Globe,
   ListChecks,
+  BadgeCheck,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 
@@ -99,6 +100,12 @@ export const navItems: NavItem[] = [
     title: "Fees",
     href: "/dashboard/fees",
     icon: Wallet,
+    roles: ["ADMIN", "ACCOUNTANT"],
+  },
+  {
+    title: "Fee Clearance",
+    href: "/dashboard/fees/clearance",
+    icon: BadgeCheck,
     roles: ["ADMIN", "ACCOUNTANT"],
   },
   {
