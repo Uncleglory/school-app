@@ -1,87 +1,76 @@
 import type { NextAuthConfig } from "next-auth";
 
-// Pages a student or parent is allowed to open
 const RESTRICTED_ROLES = ["STUDENT", "PARENT"];
 const RESTRICTED_ALLOWED_PREFIXES = [
   "/dashboard/materials",
   "/dashboard/learning-library",
   "/dashboard/notifications",
+  "/dashboard/change-password",
 ];
 
-// The School Manager can open everything except fees
 const MANAGER_BLOCKED_PREFIXES = [
   "/dashboard/fees",
   "/dashboard/reset-fees",
   "/dashboard/users",
 ];
 
-function isBlockedForManager(pathname: string) {
-  return MANAGER_BLOCKED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
-  );
-}
-
-function isAllowedForRestricted(pathname: string) {
-  return RESTRICTED_ALLOWED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
-  );
+function isUnder(pathname: string, prefix: string) {
+  return pathname === prefix || pathname.startsWith(prefix + "/");
 }
 
 export const authConfig = {
-  pages: {
-    signIn: "/login",
-  },
-  session: {
-    strategy: "jwt",
-  },
+  pages: { signIn: "/login" },
+  session: { strategy: "jwt" },
   callbacks: {
-    // Keep the role inside the login token so the gatekeeper can read it
     async jwt({ token, user }) {
       if (user) {
         token.role = (user as any).role;
         token.id = user.id;
+        token.mustChangePassword = Boolean((user as any).mustChangePassword);
       }
       return token;
     },
     async session({ session, token }) {
-      if (token && session.user) {
-        (session.user as any).role = token.role as any;
-        (session.user as any).id = token.id as string;
+      if (session.user) {
+        (session.user as any).role = token.role;
+        (session.user as any).id = token.id;
+        (session.user as any).mustChangePassword = Boolean(token.mustChangePassword);
       }
       return session;
     },
     authorized({ auth, request: { nextUrl } }) {
-      const isLoggedIn = !!auth?.user;
+      const isLoggedIn = Boolean(auth?.user);
       const role = (auth?.user as any)?.role as string | undefined;
+      const mustChangePassword = Boolean((auth?.user as any)?.mustChangePassword);
       const pathname = nextUrl.pathname;
-      const isOnDashboard = pathname.startsWith("/dashboard");
-      const isOnLogin = pathname.startsWith("/login");
+      const isDashboard = pathname.startsWith("/dashboard");
+      const isLogin = pathname.startsWith("/login");
+      const isChangePassword = pathname === "/dashboard/change-password";
 
-      if (isOnDashboard) {
-        if (!isLoggedIn) return false; // Redirect to login
-
-        // Students and parents: Materials, Learning Library and Notifications only
-        if (role && RESTRICTED_ROLES.includes(role)) {
-          if (!isAllowedForRestricted(pathname)) {
-            return Response.redirect(
-              new URL("/dashboard/materials", nextUrl)
-            );
-          }
+      if (isDashboard) {
+        if (!isLoggedIn) return false;
+        if (mustChangePassword && !isChangePassword) {
+          return Response.redirect(new URL("/dashboard/change-password", nextUrl));
         }
-
-        if (role === "MANAGER" && isBlockedForManager(pathname)) {
+        if (isChangePassword) return true;
+        if (role && RESTRICTED_ROLES.includes(role) &&
+          !RESTRICTED_ALLOWED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
+          return Response.redirect(new URL("/dashboard/materials", nextUrl));
+        }
+        if (role === "MANAGER" &&
+          MANAGER_BLOCKED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
           return Response.redirect(new URL("/dashboard", nextUrl));
         }
-
         return true;
       }
-
-      if (isOnLogin && isLoggedIn) {
-        return Response.redirect(new URL("/dashboard", nextUrl));
+      if (isLogin && isLoggedIn) {
+        return Response.redirect(new URL(
+          mustChangePassword ? "/dashboard/change-password" : "/dashboard",
+          nextUrl,
+        ));
       }
-
       return true;
     },
   },
-  providers: [], // Added later in auth.ts
+  providers: [],
 } satisfies NextAuthConfig;
