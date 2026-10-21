@@ -244,12 +244,13 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
         .id-front { min-height: 118px; }
         .id-back { min-height: 118px; }
 
+        /* TOP ONLY — light green (footer stays navy) */
         .id-header {
           display: flex;
           align-items: center;
           gap: 6px;
-          background: #0b1f4a;
-          color: #fff;
+          background: #c8e6c9;
+          color: #1b5e20;
           padding: 5px 7px;
           border-bottom: 2px solid #c9a227;
         }
@@ -276,8 +277,8 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
         .id-logo-fallback {
           width: 100%;
           height: 100%;
-          background: #0b1f4a;
-          color: #f4d37d;
+          background: #2e7d32;
+          color: #fff;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -290,19 +291,19 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
           font-size: 10px;
           letter-spacing: 0.4px;
           line-height: 1.15;
-          color: #f4d37d;
+          color: #1b5e20;
           text-transform: uppercase;
         }
         .id-school-place {
           font-size: 6.5px;
           letter-spacing: 0.3px;
-          color: #dce6f5;
+          color: #33691e;
           text-transform: uppercase;
         }
         .id-school-motto {
           font-size: 6px;
           font-style: italic;
-          color: #c9a227;
+          color: #558b2f;
           margin-top: 1px;
         }
 
@@ -383,6 +384,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
           color: #0c3d2c;
         }
 
+        /* BOTTOM — navy (unchanged) */
         .id-footer {
           background: #0b1f4a;
           color: #f4d37d;
