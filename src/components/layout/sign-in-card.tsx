@@ -43,7 +43,15 @@ export function SignInCard({
           onClick={() => {
             startTransition(async () => {
               try {
-                const result = await signInAsMyself();
+                const result = (await signInAsMyself()) as {
+                  already?: boolean;
+                  error?: string;
+                };
+
+                if (result.error) {
+                  setMessage(result.error);
+                  return;
+                }
 
                 setDone(true);
                 setMessage(

@@ -48,6 +48,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
   const [busy, setBusy] = useState(false);
   const [requireCount, setRequireCount] = useState<number | null>(null);
   const [showBack, setShowBack] = useState(true);
+  const [showPins, setShowPins] = useState(false);
   const matched = useMemo(() => students.map((s) => ({ ...s, temporaryPassword: credentials[s.admissionNo] || "" })), [students, credentials]);
   const visible = matched.filter((s) => !onlyWithPasswords || Boolean(s.temporaryPassword));
   const matchedCount = matched.filter((s) => s.temporaryPassword).length;
@@ -114,6 +115,10 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
           <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />
           Include card backs
         </label>
+        <label className="flex items-center gap-2 text-sm pb-1">
+          <input type="checkbox" checked={showPins} onChange={(e) => setShowPins(e.target.checked)} />
+          Print temporary PIN on cards (off is safer; hand passwords out separately)
+        </label>
         <Button onClick={() => window.print()}>Print cards</Button>
       </div>
 
@@ -170,7 +175,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
                     <span className="id-label">ADMISSION NO. (LOGIN ID)</span>
                     <span className="id-value id-adm">{s.admissionNo}</span>
                   </div>
-                  {s.temporaryPassword ? (
+                  {showPins && s.temporaryPassword ? (
                     <div className="id-field id-pin-field">
                       <span className="id-label">TEMP PIN</span>
                       <span className="id-value id-pin">{s.temporaryPassword}</span>
