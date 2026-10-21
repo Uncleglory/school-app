@@ -71,7 +71,7 @@ export async function createStudentLogins(classIds: string[]) {
 
 export async function requireStudentPasswordChanges() {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only an administrator can do this.");
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) throw new Error("Only an administrator or manager can do this.");
   const result = await db.user.updateMany({
     where: { role: "STUDENT", isActive: true },
     data: { mustChangePassword: true },

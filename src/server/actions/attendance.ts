@@ -324,9 +324,11 @@ export async function signInAsMyself() {
   });
 
   if (!staff) {
-    throw new Error(
-      "No staff record. Ask the admin to add you under Staff first."
-    );
+    return {
+      success: false,
+      already: false,
+      error: "No staff record. Ask the admin to add you under Staff first.",
+    };
   }
 
   // Nigeria school time (Africa/Lagos)
@@ -358,9 +360,11 @@ export async function signInAsMyself() {
   const currentMinutes = hour * 60 + minute;
 
   if (currentMinutes >= 15 * 60) {
-    throw new Error(
-      "Sign-in is closed for today. School sign-in closes at 3:00 PM."
-    );
+    return {
+      success: false,
+      already: false,
+      error: "Sign-in is closed for today. School sign-in closes at 3:00 PM.",
+    };
   }
 
   const existing = await db.staffAttendance.findUnique({
