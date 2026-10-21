@@ -1,1 +1,545 @@
-PLACEHOLDER
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { upload } from "@vercel/blob/client";
+import { createStudent, updateStudent, deleteStudent, updateStudentPhoto } from "@/server/actions/students";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn, formatDate } from "@/lib/utils";
+import { Camera, Plus, Search, Trash2 } from "lucide-react";
+
+type Student = {
+  id: string;
+  admissionNo: string;
+  firstName: string;
+  lastName: string;
+  otherName: string | null;
+  gender: string;
+  dateOfBirth: string;
+  photoUrl?: string | null;
+  address?: string | null;
+  parentName?: string | null;
+  parentPhone?: string | null;
+  parentEmail?: string | null;
+  status: string;
+  class: { id: string; name: string } | null;
+};
+
+interface Props {
+  students: Student[];
+  classes: { id: string; name: string }[];
+  userRole: string;
+}
+
+export function StudentsClient({ students: initial, classes, userRole }: Props) {
+  const [isPending, startTransition] = useTransition();
+  const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
+  const [message, setMessage] = useState("");
+  const [editing, setEditing] = useState<Student | null>(null);
+  const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
+  const canSeeParentContact = ["ADMIN", "MANAGER"].includes(userRole);
+  const [photoBusyId, setPhotoBusyId] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
+
+  const sortedClasses = [...classes].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+  );
+
+  const [classFilter, setClassFilter] = useState<string>(sortedClasses[0]?.id ?? "");
+
+  const countFor = (id: string) =>
+    initial.filter((s) => (id === "NONE" ? !s.class : s.class?.id === id)).length;
+
+  const filtered = initial.filter((s) => {
+    const inClass =
+      classFilter === ""
+        ? true
+        : classFilter === "NONE"
+        ? !s.class
+        : s.class?.id === classFilter;
+    const q = search.toLowerCase();
+    const matches =
+      s.firstName.toLowerCase().includes(q) ||
+      s.lastName.toLowerCase().includes(q) ||
+      s.admissionNo.toLowerCase().includes(q) ||
+      (canSeeParentContact && (
+        (s.parentName ?? "").toLowerCase().includes(q) ||
+        (s.parentPhone ?? "").toLowerCase().includes(q)
+      ));
+    return search ? matches : inClass;
+  }).sort((a, b) =>
+    `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)
+  );
+
+  const currentLabel =
+    classFilter === ""
+      ? "All students"
+      : classFilter === "NONE"
+      ? "No class yet"
+      : sortedClasses.find((c) => c.id === classFilter)?.name ?? "";
+
+  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      try {
+        await createStudent({
+          admissionNo: fd.get("admissionNo") as string,
+          firstName: fd.get("firstName") as string,
+          lastName: fd.get("lastName") as string,
+          otherName: (fd.get("otherName") as string) || undefined,
+          gender: fd.get("gender") as any,
+          dateOfBirth: fd.get("dateOfBirth") as string,
+          address: (fd.get("address") as string) || undefined,
+          classId: (fd.get("classId") as string) || undefined,
+          parentName: (fd.get("parentName") as string) || undefined,
+          parentPhone: (fd.get("parentPhone") as string) || undefined,
+          parentEmail: (fd.get("parentEmail") as string) || undefined,
+        });
+        setShowForm(false);
+        setMessage("Student created successfully");
+      } catch (err: any) {
+        setMessage(err.message || "Failed");
+      }
+    });
+  }
+
+  function handleEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const fd = new FormData(e.currentTarget);
+    const firstName = ((fd.get("firstName") as string) || "").trim();
+    const lastName = ((fd.get("lastName") as string) || "").trim();
+    const otherName = ((fd.get("otherName") as string) || "").trim();
+    const gender = fd.get("gender") as string;
+    const dateOfBirth = fd.get("dateOfBirth") as string;
+    const address = ((fd.get("address") as string) || "").trim();
+    const parentName = ((fd.get("parentName") as string) || "").trim();
+    const parentPhone = ((fd.get("parentPhone") as string) || "").trim();
+    const parentEmail = ((fd.get("parentEmail") as string) || "").trim();
+
+    if (!firstName || !lastName) {
+      setMessage("First name and last name cannot be empty");
+      return;
+    }
+
+    const changes: Parameters<typeof updateStudent>[1] = {};
+    if (firstName !== editing.firstName) changes.firstName = firstName;
+    if (lastName !== editing.lastName) changes.lastName = lastName;
+    if (otherName !== (editing.otherName ?? "")) changes.otherName = otherName;
+    if (gender !== editing.gender) changes.gender = gender as any;
+    if (dateOfBirth && dateOfBirth !== editing.dateOfBirth.slice(0, 10)) {
+      changes.dateOfBirth = dateOfBirth;
+    }
+    if (address !== (editing.address ?? "")) changes.address = address;
+    if (parentName !== (editing.parentName ?? "")) changes.parentName = parentName;
+    if (parentPhone !== (editing.parentPhone ?? "")) changes.parentPhone = parentPhone;
+    if (parentEmail !== (editing.parentEmail ?? "")) changes.parentEmail = parentEmail;
+
+    if (Object.keys(changes).length === 0) {
+      setEditing(null);
+      setMessage("No changes to save");
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        await updateStudent(editing.id, changes);
+        setEditing(null);
+        setMessage("Student updated");
+      } catch (err: any) {
+        setMessage(err.message || "Failed to update student");
+      }
+    });
+  }
+
+  function handleStatusChange(id: string, status: string) {
+    startTransition(async () => {
+      await updateStudent(id, { status: status as any });
+      setMessage("Status updated");
+    });
+  }
+
+  function handleDelete(id: string) {
+    if (!confirm("Delete this student permanently?")) return;
+    startTransition(async () => {
+      try {
+        await deleteStudent(id);
+        setMessage("Student deleted");
+      } catch (err: any) {
+        setMessage(err.message);
+      }
+    });
+  }
+
+  function pickPhoto(studentId: string) {
+    setPhotoTargetId(studentId);
+    photoInputRef.current?.click();
+  }
+
+  async function onPhotoChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const studentId = photoTargetId;
+    e.target.value = "";
+    if (!file || !studentId) return;
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please choose a photo (JPG, PNG, or similar).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMessage("Photo is too large. Please use a file under 8 MB.");
+      return;
+    }
+    setPhotoBusyId(studentId);
+    setMessage("");
+    try {
+      const blob = await upload(`student-photos/${studentId}-${file.name}`, file, {
+        access: "public",
+        handleUploadUrl: "/api/upload",
+        multipart: false,
+      });
+      await updateStudentPhoto(studentId, blob.url);
+      setMessage("Photo saved. It will show on Student ID Cards.");
+    } catch (err: any) {
+      setMessage(err?.message || "Could not upload the photo. Try again.");
+    } finally {
+      setPhotoBusyId(null);
+      setPhotoTargetId(null);
+    }
+  }
+
+  function clearPhoto(studentId: string) {
+    if (!confirm("Remove this student's photo from ID cards?")) return;
+    setPhotoBusyId(studentId);
+    startTransition(async () => {
+      try {
+        await updateStudentPhoto(studentId, null);
+        setMessage("Photo removed.");
+      } catch (err: any) {
+        setMessage(err?.message || "Could not remove photo.");
+      } finally {
+        setPhotoBusyId(null);
+      }
+    });
+  }
+
+  const statusColor: Record<string, string> = {
+    ACTIVE: "bg-emerald-100 text-emerald-800",
+    GRADUATED: "bg-blue-100 text-blue-800",
+    TRANSFERRED: "bg-amber-100 text-amber-800",
+    SUSPENDED: "bg-red-100 text-red-800",
+    WITHDRAWN: "bg-slate-100 text-slate-800",
+  };
+
+  return (
+    <div className="space-y-4">
+      {message && (
+        <div className="rounded-md bg-emerald-50 border border-emerald-200 px-4 py-2 text-sm text-emerald-800">
+          {message}
+          <button className="ml-3 underline" onClick={() => setMessage("")}>dismiss</button>
+        </div>
+      )}
+
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={onPhotoChosen}
+      />
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-sm flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={canSeeParentContact ? "Search name, admission no, parent..." : "Search name or admission no..."}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        {canManage && (
+          <Button size="sm" onClick={() => setShowForm(!showForm)}>
+            <Plus className="h-4 w-4 mr-1.5" /> Add Student
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {sortedClasses.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => setClassFilter(c.id)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium",
+              classFilter === c.id
+                ? "bg-primary text-primary-foreground border-primary"
+                : "hover:bg-muted"
+            )}
+          >
+            {c.name} ({countFor(c.id)})
+          </button>
+        ))}
+        {countFor("NONE") > 0 && (
+          <button
+            type="button"
+            onClick={() => setClassFilter("NONE")}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium",
+              classFilter === "NONE"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "hover:bg-muted"
+            )}
+          >
+            No class ({countFor("NONE")})
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setClassFilter("")}
+          className={cn(
+            "rounded-full border px-3 py-1 text-xs font-medium",
+            classFilter === ""
+              ? "bg-primary text-primary-foreground border-primary"
+              : "hover:bg-muted"
+          )}
+        >
+          All ({initial.length})
+        </button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {search
+          ? `Search results across all classes: ${filtered.length}`
+          : `${currentLabel}: ${filtered.length} student${filtered.length === 1 ? "" : "s"}`}
+      </p>
+
+      {showForm && canManage && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">New Student</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Admission No</Label>
+                <Input name="admissionNo" required placeholder="ADM-2026-001" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>First Name</Label>
+                <Input name="firstName" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Last Name</Label>
+                <Input name="lastName" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Other Name</Label>
+                <Input name="otherName" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Gender</Label>
+                <select name="gender" required className="flex h-9 w-full rounded-md border px-3 text-sm">
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Date of Birth</Label>
+                <Input name="dateOfBirth" type="date" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Class</Label>
+                <select
+                  name="classId"
+                  defaultValue={classFilter !== "" && classFilter !== "NONE" ? classFilter : ""}
+                  className="flex h-9 w-full rounded-md border px-3 text-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {sortedClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Address</Label>
+                <Input name="address" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Name</Label>
+                <Input name="parentName" placeholder="Mr / Mrs ..." />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Phone</Label>
+                <Input name="parentPhone" type="tel" inputMode="tel" placeholder="08012345678" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Email</Label>
+                <Input name="parentEmail" type="email" placeholder="optional" />
+              </div>
+              <p className="sm:col-span-2 lg:col-span-3 text-xs text-muted-foreground">
+                The parent is alerted automatically when this student is marked absent or late.
+              </p>
+              <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+                <Button type="submit" disabled={isPending}>Save</Button>
+                <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {editing && canManage && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Edit Student <span className="font-mono text-xs text-muted-foreground">({editing.admissionNo})</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form key={editing.id} onSubmit={handleEdit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>First Name</Label>
+                <Input name="firstName" required defaultValue={editing.firstName.trim()} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Last Name</Label>
+                <Input name="lastName" required defaultValue={editing.lastName.trim()} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Other Name</Label>
+                <Input name="otherName" defaultValue={(editing.otherName ?? "").trim()} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Gender</Label>
+                <select name="gender" defaultValue={editing.gender} className="flex h-9 w-full rounded-md border px-3 text-sm">
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Date of Birth</Label>
+                <Input name="dateOfBirth" type="date" defaultValue={editing.dateOfBirth.slice(0, 10)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Address</Label>
+                <Input name="address" defaultValue={editing.address ?? ""} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Name</Label>
+                <Input name="parentName" defaultValue={editing.parentName ?? ""} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Phone</Label>
+                <Input name="parentPhone" type="tel" inputMode="tel" placeholder="08012345678" defaultValue={editing.parentPhone ?? ""} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Parent Email</Label>
+                <Input name="parentEmail" type="email" placeholder="optional" defaultValue={editing.parentEmail ?? ""} />
+              </div>
+              <p className="sm:col-span-2 lg:col-span-3 text-xs text-muted-foreground">
+                The parent is alerted automatically when this student is marked absent or late.
+              </p>
+              <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+                <Button type="submit" disabled={isPending}>Save changes</Button>
+                <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardContent className="pt-4">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="pb-2 font-medium">Photo</th>
+                  <th className="pb-2 font-medium">Adm No</th>
+                  <th className="pb-2 font-medium">Name</th>
+                  <th className="pb-2 font-medium">Class</th>
+                  <th className="pb-2 font-medium">Gender</th>
+                  {canSeeParentContact && (
+                    <>
+                      <th className="pb-2 font-medium">Parent</th>
+                      <th className="pb-2 font-medium">Parent Phone</th>
+                    </>
+                  )}
+                  <th className="pb-2 font-medium">Status</th>
+                  {canManage && <th className="pb-2 font-medium text-right">Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((s) => (
+                  <tr key={s.id} className="border-b last:border-0 hover:bg-muted/40">
+                    <td className="py-2">
+                      <div className="flex items-center gap-1">
+                        {s.photoUrl ? (
+                          <img src={s.photoUrl} alt="" className="h-10 w-9 rounded object-cover border bg-muted" />
+                        ) : (
+                          <div className="flex h-10 w-9 items-center justify-center rounded border bg-muted text-[9px] text-muted-foreground">—</div>
+                        )}
+                        {canManage && (
+                          <div className="flex flex-col gap-0.5">
+                            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" disabled={photoBusyId === s.id} onClick={() => pickPhoto(s.id)} title="Add or change photo">
+                              <Camera className="h-3.5 w-3.5" />
+                            </Button>
+                            {s.photoUrl && (
+                              <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-red-600" disabled={photoBusyId === s.id} onClick={() => clearPhoto(s.id)} title="Remove photo">
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {photoBusyId === s.id && <span className="text-[10px] text-muted-foreground">Saving…</span>}
+                    </td>
+                    <td className="py-3 font-mono text-xs">{s.admissionNo}</td>
+                    <td className="py-3 font-medium">{s.lastName} {s.firstName}</td>
+                    <td className="py-3 text-muted-foreground">{s.class?.name || "—"}</td>
+                    <td className="py-3 capitalize">{s.gender.toLowerCase()}</td>
+                    {canSeeParentContact && (
+                      <>
+                        <td className="py-3 text-muted-foreground">{s.parentName || "—"}</td>
+                        <td className="py-3 font-mono text-xs">{s.parentPhone || "—"}</td>
+                      </>
+                    )}
+                    <td className="py-3">
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", statusColor[s.status])}>
+                        {s.status}
+                      </span>
+                    </td>
+                    {canManage && (
+                      <td className="py-3 text-right space-x-1">
+                        <Button size="sm" variant="outline" className="h-7" onClick={() => { setEditing(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                          Edit
+                        </Button>
+                        <select className="h-7 rounded border text-xs px-1" value={s.status} onChange={(e) => handleStatusChange(s.id, e.target.value)} disabled={isPending}>
+                          {["ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "WITHDRAWN"].map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                        {userRole === "ADMIN" && (
+                          <Button size="sm" variant="ghost" className="text-red-600 h-7" onClick={() => handleDelete(s.id)}>
+                            Delete
+                          </Button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {filtered.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-8">No students found.</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
