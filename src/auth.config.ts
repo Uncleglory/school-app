@@ -8,6 +8,15 @@ const RESTRICTED_ALLOWED_PREFIXES = [
   "/dashboard/change-password",
 ];
 
+// The Registrar may only reach these pages (no fees, users, staff records, etc.)
+const REGISTRAR_ALLOWED_PREFIXES = [
+  "/dashboard/students",
+  "/dashboard/classes",
+  "/dashboard/attendance",
+  "/dashboard/notifications",
+  "/dashboard/change-password",
+];
+
 const MANAGER_BLOCKED_PREFIXES = [
   "/dashboard/fees",
   "/dashboard/reset-fees",
@@ -56,6 +65,10 @@ export const authConfig = {
         if (role && RESTRICTED_ROLES.includes(role) &&
           !RESTRICTED_ALLOWED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
           return Response.redirect(new URL("/dashboard/materials", nextUrl));
+        }
+        if (role === "REGISTRAR" && pathname !== "/dashboard" &&
+          !REGISTRAR_ALLOWED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
+          return Response.redirect(new URL("/dashboard", nextUrl));
         }
         if (role === "MANAGER" &&
           MANAGER_BLOCKED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {

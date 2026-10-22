@@ -8,7 +8,7 @@ import { getTeacherAssignments } from "@/server/teacher-access";
 import { del } from "@vercel/blob";
 
 // Roles that may read student records (students and parents may not)
-const STAFF_ROLES: Role[] = ["ADMIN", "MANAGER", "TEACHER", "ACCOUNTANT", "LIBRARIAN", "STAFF"];
+const STAFF_ROLES: Role[] = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "ACCOUNTANT", "LIBRARIAN", "STAFF"];
 
 async function requireStaff() {
   const session = await auth();
@@ -104,7 +104,7 @@ export async function getStudentById(id: string) {
   }
 
   // The School Manager must never see fee information
-  const canSeeFees = session.user.role !== "MANAGER";
+  const canSeeFees = session.user.role !== "MANAGER" && session.user.role !== "REGISTRAR";
 
   return db.student.findUnique({
     where: { id },
@@ -224,7 +224,7 @@ export async function createStudent(data: {
   parentEmail?: string;
 }) {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
+  if (!session?.user || !["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
 
@@ -283,7 +283,7 @@ export async function updateStudent(
   }
 ) {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
+  if (!session?.user || !["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
 
@@ -330,7 +330,7 @@ export async function updateStudent(
 /** Save or clear the student photo used on ID cards. photoUrl null clears it. */
 export async function updateStudentPhoto(id: string, photoUrl: string | null) {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
+  if (!session?.user || !["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
 

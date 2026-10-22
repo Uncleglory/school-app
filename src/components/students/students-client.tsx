@@ -39,7 +39,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<Student | null>(null);
-  const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
+  const canManage = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(userRole);
   const canSeeParentContact = ["ADMIN", "MANAGER"].includes(userRole);
   const [photoBusyId, setPhotoBusyId] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);

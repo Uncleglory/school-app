@@ -7,7 +7,7 @@ export async function getPaymentReceipt(paymentId: string) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
   // The School Manager must never see fee receipts
-  if (session.user.role === "MANAGER") throw new Error("Unauthorized");
+  if (session.user.role === "MANAGER" || session.user.role === "REGISTRAR") throw new Error("Unauthorized");
 
   const payment = await db.payment.findUnique({
     where: { id: paymentId },

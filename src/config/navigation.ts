@@ -17,16 +17,16 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["ADMIN", "MANAGER", "TEACHER", "LIBRARIAN", "ACCOUNTANT", "STAFF"] },
+  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["ADMIN", "MANAGER", "TEACHER", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "Users", href: "/dashboard/users", icon: Users, roles: ["ADMIN"] },
   { title: "Student Logins", href: "/dashboard/student-logins", icon: KeyRound, roles: ["ADMIN", "MANAGER"] },
   { title: "Student ID Cards", href: "/dashboard/student-id-cards", icon: IdCard, roles: ["ADMIN", "MANAGER"] },
-  { title: "Classes", href: "/dashboard/classes", icon: School, roles: ["ADMIN", "MANAGER"] },
+  { title: "Classes", href: "/dashboard/classes", icon: School, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Subjects", href: "/dashboard/subjects", icon: BookMarked, roles: ["ADMIN", "MANAGER"] },
-  { title: "Students", href: "/dashboard/students", icon: GraduationCap, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Students", href: "/dashboard/students", icon: GraduationCap, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
   { title: "Staff", href: "/dashboard/staff", icon: UserSquare2, roles: ["ADMIN", "MANAGER"] },
-  { title: "Attendance", href: "/dashboard/attendance", icon: CalendarCheck, roles: ["ADMIN", "MANAGER", "TEACHER"] },
-  { title: "Attendance Summary", href: "/dashboard/attendance/summary", icon: ListChecks, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Attendance", href: "/dashboard/attendance", icon: CalendarCheck, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
+  { title: "Attendance Summary", href: "/dashboard/attendance/summary", icon: ListChecks, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
   { title: "Fees", href: "/dashboard/fees", icon: Wallet, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Fee Clearance", href: "/dashboard/fees/clearance", icon: BadgeCheck, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Exams", href: "/dashboard/exams", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
@@ -36,7 +36,7 @@ export const navItems: NavItem[] = [
   { title: "Library", href: "/dashboard/library", icon: Book, roles: ["ADMIN", "MANAGER", "LIBRARIAN", "TEACHER"] },
   { title: "Learning Library", href: "/dashboard/learning-library", icon: Library, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT"] },
   { title: "Materials", href: "/dashboard/materials", icon: BookOpen, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT"] },
-  { title: "Notifications", href: "/dashboard/notifications", icon: Bell, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"] },
-  { title: "School Website", href: SCHOOL_WEBSITE_URL, icon: Globe, external: true, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"] },
+  { title: "Notifications", href: "/dashboard/notifications", icon: Bell, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
+  { title: "School Website", href: SCHOOL_WEBSITE_URL, icon: Globe, external: true, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "Settings", href: "/dashboard/settings", icon: Settings, roles: ["ADMIN"] },
 ];

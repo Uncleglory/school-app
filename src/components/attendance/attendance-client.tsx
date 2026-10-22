@@ -124,9 +124,9 @@ export function AttendanceClient({
     });
   }
 
-  const canMarkStudents = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
-  const canMarkStaff = ["ADMIN", "MANAGER"].includes(userRole);
-  const canViewStaffTab = ["ADMIN", "MANAGER"].includes(userRole);
+  const canMarkStudents = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(userRole);
+  const canMarkStaff = ["ADMIN", "MANAGER", "REGISTRAR"].includes(userRole);
+  const canViewStaffTab = ["ADMIN", "MANAGER", "REGISTRAR"].includes(userRole);
 
   return (
     <div className="space-y-4">

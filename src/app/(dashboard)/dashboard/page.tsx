@@ -80,7 +80,7 @@ export default async function DashboardPage() {
       href: "/dashboard/students",
       icon: GraduationCap,
       color: "text-blue-600",
-      roles: ["ADMIN", "MANAGER", "TEACHER"],
+      roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"],
     },
     {
       title: "Staff",
@@ -98,7 +98,7 @@ export default async function DashboardPage() {
       href: "/dashboard/classes",
       icon: School,
       color: "text-violet-600",
-      roles: ["ADMIN", "MANAGER"],
+      roles: ["ADMIN", "MANAGER", "REGISTRAR"],
     },
     {
       title: "Present today",
@@ -107,7 +107,7 @@ export default async function DashboardPage() {
       href: "/dashboard/attendance/summary",
       icon: CalendarCheck,
       color: "text-amber-600",
-      roles: ["ADMIN", "MANAGER", "TEACHER", "PARENT"],
+      roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "PARENT"],
     },
     {
       title: "Pending fees",
@@ -125,12 +125,12 @@ export default async function DashboardPage() {
       href: "/dashboard/notifications",
       icon: Bell,
       color: "text-orange-600",
-      roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"],
+      roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"],
     },
   ];
 
   const stats = allStats.filter((s) => role && s.roles.includes(role));
-  const canSeeStudents = role === "ADMIN" || role === "MANAGER" || role === "TEACHER";
+  const canSeeStudents = role === "ADMIN" || role === "MANAGER" || role === "REGISTRAR" || role === "TEACHER";
   const canSeeStaff = role === "ADMIN" || role === "MANAGER";
 
   return (
