@@ -6,7 +6,7 @@ import { StudentIdCardsClient } from "@/components/student-id-cards/student-id-c
 export default async function StudentIdCardsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (!["ADMIN", "MANAGER"].includes(session.user.role)) redirect("/dashboard");
+  if (!["ADMIN", "MANAGER", "REGISTRAR"].includes(session.user.role)) redirect("/dashboard");
   const [students, settings] = await Promise.all([
     db.student.findMany({
       where: { status: "ACTIVE" },

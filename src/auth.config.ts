@@ -11,6 +11,8 @@ const RESTRICTED_ALLOWED_PREFIXES = [
 // The Registrar may only reach these pages (no fees, users, staff records, etc.)
 const REGISTRAR_ALLOWED_PREFIXES = [
   "/dashboard/students",
+  "/dashboard/student-id-cards",
+  "/dashboard/learning-library",
   "/dashboard/classes",
   "/dashboard/attendance",
   "/dashboard/notifications",
