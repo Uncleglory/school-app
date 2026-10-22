@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signOut } from "next-auth/react";
-import { changePasswordAction } from "@/server/actions/auth";
+import { changePasswordAction, logoutAfterPasswordChange } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,12 +54,14 @@ function PasswordField({
 export function ChangePasswordForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setBusy(true);
 
+    let saved = false;
     try {
       const formData = new FormData(e.currentTarget);
       const result = await changePasswordAction(formData);
@@ -73,11 +74,24 @@ export function ChangePasswordForm() {
         setBusy(false);
         return;
       }
-
-      await signOut({ redirectTo: "/login?passwordChanged=1" });
+      saved = true;
     } catch {
       setError("Could not change the password. Please try again.");
       setBusy(false);
+      return;
+    }
+
+    // The new password is saved. Now sign out so the person logs in with it.
+    // If signing out fails for any reason, the password is still changed,
+    // so never show a "could not change" error from here on.
+    if (saved) {
+      setDone(true);
+      try {
+        await logoutAfterPasswordChange();
+      } catch {
+        // ignore: the redirect below still takes them to the login page
+      }
+      window.location.assign("/login?passwordChanged=1");
     }
   }
 
@@ -103,13 +117,18 @@ export function ChangePasswordForm() {
         autoComplete="new-password"
         minLength={8}
       />
+      {done && (
+        <p role="status" className="text-sm text-green-700">
+          Password changed. Taking you to the login page — sign in with your new password.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
       <Button type="submit" className="w-full" disabled={busy}>
-        {busy ? "Updating password…" : "Change password"}
+        {done ? "Password changed" : busy ? "Updating password…" : "Change password"}
       </Button>
     </form>
   );
