@@ -92,6 +92,56 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
     }),
   ]);
 
+  // Staff sign-in (Admin / Manager only)
+  const showStaff = role === "ADMIN" || role === "MANAGER";
+  const [staffList, staffRecords] = showStaff
+    ? await Promise.all([
+        db.staff.findMany({
+          where: { user: { isActive: true } },
+          select: {
+            id: true,
+            position: true,
+            user: { select: { firstName: true, lastName: true, role: true } },
+          },
+        }),
+        db.staffAttendance.findMany({
+          where: { date: dayDate },
+          select: { staffId: true, status: true, checkIn: true, note: true },
+        }),
+      ])
+    : [[], []];
+  const staffRecById = new Map(staffRecords.map((r) => [r.staffId, r]));
+  const roleLabel = (r: string) => r.charAt(0) + r.slice(1).toLowerCase();
+  const timeLabel = (d: Date | null) =>
+    d
+      ? d.toLocaleTimeString("en-NG", {
+          timeZone: "Africa/Lagos",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+      : "";
+  const staffPeople = staffList.map((s) => {
+    const rec = staffRecById.get(s.id);
+    const signed = !!rec && ["PRESENT", "LATE", "HALF_DAY"].includes(rec.status);
+    return {
+      id: s.id,
+      name: `${s.user.firstName} ${s.user.lastName}`.trim(),
+      role: s.position || roleLabel(String(s.user.role)),
+      signed,
+      late: rec?.status === "LATE",
+      status: rec?.status ?? null,
+      time: timeLabel(rec?.checkIn ?? null),
+      checkIn: rec?.checkIn ? rec.checkIn.getTime() : 0,
+      note: rec?.note ?? null,
+    };
+  });
+  const staffSigned = staffPeople.filter((s) => s.signed).sort((a, b) => a.checkIn - b.checkIn);
+  const staffNotSigned = staffPeople
+    .filter((s) => !s.signed)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const staffLate = staffSigned.filter((s) => s.late).length;
+
   const byStudent = new Map(records.map((r) => [r.studentId, r]));
   classes.sort((a, b) => classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name));
 
@@ -216,7 +266,7 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
         </Link>
         <h1 className="text-2xl font-bold tracking-tight">Attendance summary</h1>
         <p className="text-muted-foreground">
-          How many students are in school and who is absent, per class and tutor.
+          How many students are in school and who is absent, per class and tutor, plus which staff have signed in.
         </p>
       </div>
 
@@ -361,6 +411,96 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
           </table>
         </CardContent>
       </Card>
+
+      {showStaff && (
+        <Card id="staff">
+          <CardHeader>
+            <CardTitle>Staff sign-in</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Who has signed in and who has not on {niceDate(date)}.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-lg border p-3">
+                <div className="text-2xl font-bold">{staffPeople.length}</div>
+                <p className="text-xs text-muted-foreground">Staff</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-2xl font-bold text-emerald-600">{staffSigned.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Signed in{staffLate > 0 ? ` (${staffLate} late)` : ""}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-2xl font-bold text-rose-600">{staffNotSigned.length}</div>
+                <p className="text-xs text-muted-foreground">Not signed in</p>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-1 text-sm font-semibold text-rose-700">
+                Not signed in ({staffNotSigned.length})
+              </h3>
+              {staffNotSigned.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Everyone has signed in.</p>
+              ) : (
+                <ul className="divide-y text-sm">
+                  {staffNotSigned.map((s, i) => (
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="font-medium">
+                        {i + 1}. {s.name}
+                        {s.status === "ABSENT" && (
+                          <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-xs font-normal text-rose-700">
+                            Marked absent
+                          </span>
+                        )}
+                        {s.status === "EXCUSED" && (
+                          <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal">
+                            Excused
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {s.role}
+                        {s.note ? ` · ${s.note}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-1 text-sm font-semibold text-emerald-700">
+                Signed in ({staffSigned.length})
+              </h3>
+              {staffSigned.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nobody has signed in yet.</p>
+              ) : (
+                <ul className="divide-y text-sm">
+                  {staffSigned.map((s, i) => (
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="font-medium">
+                        {i + 1}. {s.name}
+                        {s.late && (
+                          <span className="ml-2 rounded bg-orange-50 px-1.5 py-0.5 text-xs font-normal text-orange-700">
+                            Late
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {s.role}
+                        {s.time ? ` · ${s.time}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card id="list">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
