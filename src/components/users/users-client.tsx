@@ -39,6 +39,7 @@ const ROLES = [
   "PARENT",
   "LIBRARIAN",
   "ACCOUNTANT",
+  "REGISTRAR",
 ] as const;
 
 export function UsersClient({ users: initial }: Props) {
@@ -145,6 +146,7 @@ export function UsersClient({ users: initial }: Props) {
   const roleColor: Record<string, string> = {
     ADMIN: "bg-purple-100 text-purple-800",
     MANAGER: "bg-indigo-100 text-indigo-800",
+    REGISTRAR: "bg-pink-100 text-pink-800",
     TEACHER: "bg-blue-100 text-blue-800",
     STAFF: "bg-slate-100 text-slate-800",
     PARENT: "bg-amber-100 text-amber-800",

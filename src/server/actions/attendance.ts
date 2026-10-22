@@ -33,7 +33,7 @@ export async function markStudentAttendance(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const allowedRoles: Role[] = ["ADMIN", "MANAGER", "TEACHER"];
+  const allowedRoles: Role[] = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"];
   if (!allowedRoles.includes(session.user.role)) {
     throw new Error("You do not have permission to mark attendance");
   }
@@ -192,7 +192,7 @@ export async function bulkMarkStudentAttendance(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const allowedRoles: Role[] = ["ADMIN", "MANAGER", "TEACHER"];
+  const allowedRoles: Role[] = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"];
   if (!allowedRoles.includes(session.user.role)) {
     throw new Error("You do not have permission");
   }
@@ -242,7 +242,7 @@ export async function markStaffAttendance(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const allowedRoles: Role[] = ["ADMIN", "MANAGER"];
+  const allowedRoles: Role[] = ["ADMIN", "MANAGER", "REGISTRAR"];
   if (!allowedRoles.includes(session.user.role)) {
     throw new Error("Only admins can mark staff attendance");
   }
@@ -495,7 +495,7 @@ export async function getStudentsForAttendance(classId?: string, date?: string) 
 
 export async function getStaffForAttendance(date?: string) {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+  if (!session?.user || !["ADMIN", "MANAGER", "REGISTRAR"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
 
@@ -529,7 +529,7 @@ export async function getStaffForAttendance(date?: string) {
 
 export async function getClasses() {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
+  if (!session?.user || !["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
   if (session.user.role === "TEACHER") {
@@ -551,7 +551,7 @@ export async function getClassesForAttendanceUser() {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  if (["ADMIN", "MANAGER"].includes(session.user.role)) {
+  if (["ADMIN", "MANAGER", "REGISTRAR"].includes(session.user.role)) {
     return getClasses();
   }
 

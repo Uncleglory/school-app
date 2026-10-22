@@ -18,6 +18,7 @@ enum Role {
   LIBRARIAN
   ACCOUNTANT
   MANAGER
+  REGISTRAR
 }
 
 enum Gender {

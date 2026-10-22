@@ -9,7 +9,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 // Students, parents and the School Manager must never read school-wide fee data
 async function requireNotStudentOrParent() {
   const session = await auth();
-  if (!session?.user || ["STUDENT", "PARENT", "MANAGER"].includes(session.user.role)) {
+  if (!session?.user || ["STUDENT", "PARENT", "MANAGER", "REGISTRAR"].includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
   return session;

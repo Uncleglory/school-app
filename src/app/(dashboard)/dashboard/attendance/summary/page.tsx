@@ -45,7 +45,7 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
   const session = await auth();
   if (!session?.user) redirect("/login");
   const role = session.user.role;
-  if (!["ADMIN", "MANAGER", "TEACHER"].includes(role)) redirect("/dashboard");
+  if (!["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(role)) redirect("/dashboard");
 
   const params = await searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "") ? params.date! : todayInLagos();
@@ -93,7 +93,7 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
   ]);
 
   // Staff sign-in (Admin / Manager only)
-  const showStaff = role === "ADMIN" || role === "MANAGER";
+  const showStaff = role === "ADMIN" || role === "MANAGER" || role === "REGISTRAR";
   const [staffList, staffRecords] = showStaff
     ? await Promise.all([
         db.staff.findMany({
