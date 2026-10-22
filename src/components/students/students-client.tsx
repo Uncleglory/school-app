@@ -88,7 +88,6 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
     startTransition(async () => {
       try {
         await createStudent({
-          admissionNo: fd.get("admissionNo") as string,
           firstName: fd.get("firstName") as string,
           lastName: fd.get("lastName") as string,
           otherName: (fd.get("otherName") as string) || undefined,
@@ -326,7 +325,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
             <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
                 <Label>Admission No</Label>
-                <Input name="admissionNo" required placeholder="ADM-2026-001" />
+                <Input disabled value="Assigned automatically" readOnly />
               </div>
               <div className="space-y-1.5">
                 <Label>First Name</Label>

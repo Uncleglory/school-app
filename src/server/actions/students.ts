@@ -192,8 +192,25 @@ async function autoInvoiceStudent(studentId: string): Promise<number> {
   }
 }
 
+/**
+ * Next admission number, continuing from the highest existing one
+ * (e.g. GS-2026-296 -> GS-2026-297). Keeps the same prefix and zero-padding.
+ */
+async function nextAdmissionNo(): Promise<string> {
+  const rows = await db.student.findMany({ select: { admissionNo: true } });
+  let best: { prefix: string; num: number; width: number } | null = null;
+  for (const r of rows) {
+    const m = r.admissionNo.match(/^(.*?)(\d+)$/);
+    if (!m) continue;
+    const num = parseInt(m[2], 10);
+    if (!best || num > best.num) best = { prefix: m[1], num, width: m[2].length };
+  }
+  if (!best) return `GS-${new Date().getFullYear()}-001`;
+  return `${best.prefix}${String(best.num + 1).padStart(best.width, "0")}`;
+}
+
 export async function createStudent(data: {
-  admissionNo: string;
+  admissionNo?: string;
   firstName: string;
   lastName: string;
   otherName?: string;
@@ -217,12 +234,17 @@ export async function createStudent(data: {
     }
   }
 
-  const existing = await db.student.findUnique({ where: { admissionNo: data.admissionNo } });
-  if (existing) throw new Error("Admission number already exists");
+  let admissionNo = data.admissionNo?.trim() || "";
+  if (admissionNo) {
+    const existing = await db.student.findUnique({ where: { admissionNo } });
+    if (existing) throw new Error("Admission number already exists");
+  } else {
+    admissionNo = await nextAdmissionNo();
+  }
 
   const student = await db.student.create({
     data: {
-      admissionNo: data.admissionNo,
+      admissionNo,
       firstName: data.firstName,
       lastName: data.lastName,
       otherName: data.otherName || null,
