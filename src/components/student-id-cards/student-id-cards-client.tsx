@@ -48,7 +48,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
   const [busy, setBusy] = useState(false);
   const [requireCount, setRequireCount] = useState<number | null>(null);
   const [showBack, setShowBack] = useState(true);
-  const [showPins, setShowPins] = useState(false);
+  const [showPins, setShowPins] = useState(true);
   const matched = useMemo(() => students.map((s) => ({ ...s, temporaryPassword: credentials[s.admissionNo] || "" })), [students, credentials]);
   const visible = matched.filter((s) => !onlyWithPasswords || Boolean(s.temporaryPassword));
   const matchedCount = matched.filter((s) => s.temporaryPassword).length;
@@ -97,7 +97,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
         <p className="font-semibold">Temporary passwords (PIN) on the front of the card</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Upload <b>student-logins CSV</b> from Student Logins / Google Drive.</li>
-          <li>Green PIN appears on each matched card.</li>
+          <li>Password prints at the bottom-left of each matched card.</li>
           <li>Print fronts, then flip paper / print backs on the reverse if your printer supports duplex.</li>
         </ol>
       </div>
@@ -117,7 +117,7 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
         </label>
         <label className="flex items-center gap-2 text-sm pb-1">
           <input type="checkbox" checked={showPins} onChange={(e) => setShowPins(e.target.checked)} />
-          Print temporary PIN on cards (off is safer; hand passwords out separately)
+          Print password on cards (bottom-left, under the photo)
         </label>
         <Button onClick={() => window.print()}>Print cards</Button>
       </div>
@@ -155,12 +155,20 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
                 </div>
               </header>
               <div className="id-main">
-                <div className="id-photo-box">
-                  {s.photoUrl ? (
-                    <img src={s.photoUrl} alt="" />
-                  ) : (
-                    <span>PASTE<br />PHOTO</span>
-                  )}
+                <div className="id-left">
+                  <div className="id-photo-box">
+                    {s.photoUrl ? (
+                      <img src={s.photoUrl} alt="" />
+                    ) : (
+                      <span>PASTE<br />PHOTO</span>
+                    )}
+                  </div>
+                  {showPins && s.temporaryPassword ? (
+                    <div className="id-pin-left">
+                      <span className="id-label">PASSWORD</span>
+                      <span className="id-value id-pin">{s.temporaryPassword}</span>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="id-fields">
                   <div className="id-field">
@@ -175,12 +183,6 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
                     <span className="id-label">ADMISSION NO. (LOGIN ID)</span>
                     <span className="id-value id-adm">{s.admissionNo}</span>
                   </div>
-                  {showPins && s.temporaryPassword ? (
-                    <div className="id-field id-pin-field">
-                      <span className="id-label">TEMP PIN</span>
-                      <span className="id-value id-pin">{s.temporaryPassword}</span>
-                    </div>
-                  ) : null}
                 </div>
               </div>
               <footer className="id-footer">STUDENT IDENTITY CARD</footer>
@@ -320,6 +322,9 @@ export function StudentIdCardsClient({ students, school }: { students: Student[]
           flex: 1;
           align-items: stretch;
         }
+        .id-left { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .id-left .id-photo-box { flex: 1; }
+        .id-pin-left { min-width: 0; text-align: left; }
         .id-photo-box {
           border: 1px solid #c9a227;
           background: #f5f0e0;
