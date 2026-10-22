@@ -201,6 +201,43 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
     }
   }
 
+  // Admin tool: shrink photos already saved at full size. Safe order: upload the
+  // small copy first, then save it (which deletes the big original). Stops on the
+  // first failure so no photo is ever lost; just press it again to continue.
+  const [shrinkMsg, setShrinkMsg] = useState("");
+  const [shrinking, setShrinking] = useState(false);
+  async function shrinkAllPhotos() {
+    const list = initial.filter((x) => x.photoUrl);
+    if (!confirm(`Shrink all saved student photos (${list.length} students) to save storage? Photos that are already small are skipped.`)) return;
+    setShrinking(true);
+    let done = 0, skipped = 0, savedBytes = 0;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i];
+        setShrinkMsg(`Working… ${i + 1} of ${list.length} (shrunk ${done}, skipped ${skipped})`);
+        const head = await fetch(st.photoUrl!, { method: "HEAD" });
+        const size = Number(head.headers.get("content-length") || 0);
+        if (size && size < 250 * 1024) { skipped++; continue; }
+        const original = await (await fetch(st.photoUrl!)).blob();
+        const small = await shrinkPhoto(new File([original], "photo.jpg", { type: original.type || "image/jpeg" }));
+        if (small.size >= original.size) { skipped++; continue; }
+        const blob = await upload(`student-photos/${st.id}-${Date.now()}.jpg`, small, {
+          access: "public",
+          handleUploadUrl: "/api/upload",
+          multipart: false,
+        });
+        await updateStudentPhoto(st.id, blob.url);
+        done++;
+        savedBytes += original.size - small.size;
+      }
+      setShrinkMsg(`Finished. Shrunk ${done} photos, skipped ${skipped}. Freed about ${(savedBytes / 1048576).toFixed(0)} MB.`);
+    } catch (err: any) {
+      setShrinkMsg(`Stopped after shrinking ${done} photos: ${err?.message || "error"}. No photo was lost. Free some space or press the button again to continue.`);
+    } finally {
+      setShrinking(false);
+    }
+  }
+
   async function onPhotoChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     const studentId = photoTargetId;
@@ -284,6 +321,11 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
             className="pl-9"
           />
         </div>
+        {userRole === "ADMIN" && (
+          <Button size="sm" variant="outline" disabled={shrinking} onClick={shrinkAllPhotos}>
+            {shrinking ? "Shrinking…" : "Shrink photos"}
+          </Button>
+        )}
         {canManage && (
           <Button size="sm" onClick={() => setShowForm(!showForm)}>
             <Plus className="h-4 w-4 mr-1.5" /> Add Student
@@ -339,6 +381,8 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
           ? `Search results across all classes: ${filtered.length}`
           : `${currentLabel}: ${filtered.length} student${filtered.length === 1 ? "" : "s"}`}
       </p>
+
+      {shrinkMsg && <p className="text-sm text-muted-foreground">{shrinkMsg}</p>}
 
       {showForm && canManage && (
         <Card>
