@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { Gender, StudentStatus, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments } from "@/server/teacher-access";
+import { del } from "@vercel/blob";
 
 // Roles that may read student records (students and parents may not)
 const STAFF_ROLES: Role[] = ["ADMIN", "MANAGER", "TEACHER", "ACCOUNTANT", "LIBRARIAN", "STAFF"];
@@ -352,10 +353,18 @@ export async function updateStudentPhoto(id: string, photoUrl: string | null) {
     }
   }
 
+  const before = await db.student.findUnique({ where: { id }, select: { photoUrl: true } });
+
   const student = await db.student.update({
     where: { id },
     data: { photoUrl: photoUrl || null },
   });
+
+  // Free the storage used by the previous photo (never blocks the save).
+  const old = before?.photoUrl;
+  if (old && old !== (photoUrl || null) && old.includes("blob.vercel-storage.com")) {
+    try { await del(old); } catch (err) { console.error("Could not delete old photo", err); }
+  }
 
   revalidatePath("/dashboard/students");
   revalidatePath("/dashboard/student-id-cards");
