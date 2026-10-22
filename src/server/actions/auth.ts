@@ -70,6 +70,12 @@ export async function logoutAction() {
   await signOut({ redirectTo: "/login" });
 }
 
+// Used right after a successful password change: ends the session on the
+// server (reliable) and sends the person to the login page.
+export async function logoutAfterPasswordChange() {
+  await signOut({ redirectTo: "/login?passwordChanged=1" });
+}
+
 export async function changePasswordAction(
   formData: FormData,
 ): Promise<ChangePasswordState> {
