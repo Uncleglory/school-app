@@ -121,10 +121,20 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
           hour12: true,
         })
       : "";
+  // Sign-in closes at 3:00 PM (Lagos). After that, a weekday with no sign-in counts as absent.
+  const lagosHour = Number(
+    new Date().toLocaleString("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hour12: false })
+  );
+  const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;
+  const signInClosed = date < todayInLagos() || (date === todayInLagos() && lagosHour >= 15);
+  const autoAbsent = signInClosed && isWeekday;
   const staffPeople = staffList.map((s) => {
     const rec = staffRecById.get(s.id);
     const signed = !!rec && ["PRESENT", "LATE", "HALF_DAY"].includes(rec.status);
+    const absent = !signed && (rec?.status === "ABSENT" || (!rec && autoAbsent));
     return {
+      absent,
       id: s.id,
       name: `${s.user.firstName} ${s.user.lastName}`.trim(),
       role: s.position || roleLabel(String(s.user.role)),
@@ -417,7 +427,7 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
           <CardHeader>
             <CardTitle>Staff sign-in</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Who has signed in and who has not on {niceDate(date)}.
+              Who has signed in and who has not on {niceDate(date)}. Staff who have not signed in by 3:00 PM are counted absent.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -434,13 +444,15 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
               </div>
               <div className="rounded-lg border p-3">
                 <div className="text-2xl font-bold text-rose-600">{staffNotSigned.length}</div>
-                <p className="text-xs text-muted-foreground">Not signed in</p>
+                <p className="text-xs text-muted-foreground">
+                  {autoAbsent ? "Absent" : "Not signed in yet"}
+                </p>
               </div>
             </div>
 
             <div>
               <h3 className="mb-1 text-sm font-semibold text-rose-700">
-                Not signed in ({staffNotSigned.length})
+                {autoAbsent ? "Absent \u2013 did not sign in" : "Not signed in yet"} ({staffNotSigned.length})
               </h3>
               {staffNotSigned.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Everyone has signed in.</p>
@@ -450,9 +462,9 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <span className="font-medium">
                         {i + 1}. {s.name}
-                        {s.status === "ABSENT" && (
+                        {s.absent && (
                           <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-xs font-normal text-rose-700">
-                            Marked absent
+                            Absent
                           </span>
                         )}
                         {s.status === "EXCUSED" && (
