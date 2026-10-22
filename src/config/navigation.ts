@@ -38,5 +38,6 @@ export const navItems: NavItem[] = [
   { title: "Materials", href: "/dashboard/materials", icon: BookOpen, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT"] },
   { title: "Notifications", href: "/dashboard/notifications", icon: Bell, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "School Website", href: SCHOOL_WEBSITE_URL, icon: Globe, external: true, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
+  { title: "Change Password", href: "/dashboard/change-password", icon: KeyRound, roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"] },
   { title: "Settings", href: "/dashboard/settings", icon: Settings, roles: ["ADMIN"] },
 ];

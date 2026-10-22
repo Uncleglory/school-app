@@ -60,7 +60,7 @@ export async function changePasswordAction(formData: FormData): Promise<{ succes
   const confirmPassword = String(formData.get("confirmPassword") || "");
   if (newPassword.length < 8) throw new Error("Your new password must be at least 8 characters.");
   if (newPassword !== confirmPassword) throw new Error("The new passwords do not match.");
-  if (currentPassword === newPassword) throw new Error("Choose a new password different from your temporary password.");
+  if (currentPassword === newPassword) throw new Error("Choose a new password different from your current one.");
 
   const user = await db.user.findUnique({
     where: { id: session.user.id },
