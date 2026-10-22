@@ -180,6 +180,27 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
     photoInputRef.current?.click();
   }
 
+  // Shrinks a phone photo to ~600px JPEG (about 50-80 KB) before it is uploaded,
+  // so photos for hundreds of students use only a few MB of storage.
+  async function shrinkPhoto(file: File): Promise<File> {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const max = 600;
+      const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+      const w = Math.round(bitmap.width * scale);
+      const h = Math.round(bitmap.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+      const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    } catch {
+      return file;
+    }
+  }
+
   async function onPhotoChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     const studentId = photoTargetId;
@@ -189,14 +210,15 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
       setMessage("Please choose a photo (JPG, PNG, or similar).");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setMessage("Photo is too large. Please use a file under 8 MB.");
+    if (file.size > 30 * 1024 * 1024) {
+      setMessage("Photo is too large. Please use a file under 30 MB.");
       return;
     }
     setPhotoBusyId(studentId);
     setMessage("");
     try {
-      const blob = await upload(`student-photos/${studentId}-${file.name}`, file, {
+      const small = await shrinkPhoto(file);
+      const blob = await upload(`student-photos/${studentId}-${small.name}`, small, {
         access: "public",
         handleUploadUrl: "/api/upload",
         multipart: false,
