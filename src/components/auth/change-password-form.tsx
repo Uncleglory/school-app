@@ -25,7 +25,7 @@ export function ChangePasswordForm() {
   return (
     <form action={submit} className="space-y-4 rounded-xl border p-5">
       <div className="space-y-2">
-        <Label htmlFor="currentPassword">Temporary/current password</Label>
+        <Label htmlFor="currentPassword">Current password</Label>
         <Input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required />
       </div>
       <div className="space-y-2">

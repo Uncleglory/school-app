@@ -10,8 +10,10 @@ export default async function ChangePasswordPage() {
       <div>
         <h1 className="text-2xl font-bold">Change your password</h1>
         <p className="mt-2 text-muted-foreground">
-          For your security, change the temporary password before continuing to your student account.
-          Choose a private password of at least 8 characters.
+          {session.user.mustChangePassword
+            ? "For your security, change the temporary password before continuing. "
+            : "Enter your current password, then choose a new one. "}
+          Choose a private password of at least 8 characters. You will be signed out and can sign in again with the new password.
         </p>
       </div>
       <ChangePasswordForm />
