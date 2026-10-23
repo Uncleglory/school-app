@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMessagingOverview } from "@/server/actions/messaging";
 import { MessagesClient } from "@/components/messages/messages-client";
 import { AbsenteesPanel } from "@/components/messages/absentees-panel";
+import { FeeRemindersPanel } from "@/components/messages/fee-reminders-panel";
 
 export const maxDuration = 60; // sending to hundreds of parents takes a little while
 
@@ -23,6 +24,7 @@ export default async function MessagesPage() {
         </p>
       </div>
       <AbsenteesPanel smsReady={smsReady} />
+      <FeeRemindersPanel smsReady={smsReady} />
       <MessagesClient classes={classes} smsReady={smsReady} />
     </div>
   );
