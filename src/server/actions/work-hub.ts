@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { sendWeeklyDigest } from "@/lib/digest";
 
 async function requireStaff() {
   const session = await auth();
@@ -179,4 +180,12 @@ export async function deleteProgram(id: string) {
   await requireStaff();
   await db.workProgram.delete({ where: { id } });
   refresh();
+}
+
+/** Sends the weekly summary right now, to the signed-in person only (useful to check it looks right). */
+export async function sendDigestToMe() {
+  const session = await requireStaff();
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { email: true } });
+  if (!me || !me.email.includes("@") || me.email.endsWith(".local")) throw new Error("Your account has no email address to send to");
+  return sendWeeklyDigest([me.email]);
 }
