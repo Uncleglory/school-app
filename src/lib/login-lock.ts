@@ -1,4 +1,10 @@
 import { db } from "@/lib/db";
+import { normalizeNgPhone } from "@/lib/notify";
+
+// Parent accounts use a phone number as their login ID. The stored email is built from it.
+export function parentEmailFor(phone: string) {
+  return `parent-${phone.replace(/\D/g, "")}@parents.school.local`;
+}
 
 // How many wrong passwords in a row before the account is paused,
 // and for how long. The pause ends by itself - no admin action needed.
@@ -6,12 +12,18 @@ export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
 
 // Find the account a login attempt is for: staff/parents use their email,
-// students use their admission number.
+// parents use their phone number, students their admission number.
 export async function findLoginUser(identifier: string) {
   const loginId = identifier.trim();
 
   if (loginId.includes("@")) {
     return db.user.findUnique({ where: { email: loginId.toLowerCase() } });
+  }
+
+  const phone = normalizeNgPhone(loginId);
+  if (phone) {
+    const parent = await db.user.findUnique({ where: { email: parentEmailFor(phone) } });
+    return parent && parent.role === "PARENT" ? parent : null;
   }
 
   const student = await db.student.findFirst({
