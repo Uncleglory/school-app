@@ -156,6 +156,7 @@ model Term {
   invoices      Invoice[]
   feeStructures FeeStructure[]
   exams         Exam[]
+  reportCardPublications ReportCardPublication[]
 
   @@unique([academicYearId, name])
 }
@@ -173,6 +174,7 @@ model Class {
   materials     TeachingMaterial[]
   libraryItems  LibraryItem[]
   feeStructures FeeStructure[]
+  reportCardPublications ReportCardPublication[]
 }
 
 enum SubjectLevel {
@@ -510,4 +512,21 @@ model SchoolSettings {
   logoUrl     String?
   principal   String?
   updatedAt   DateTime @updatedAt
+}
+
+// A class's report cards for a term that the school has released to parents.
+model ReportCardPublication {
+  id            String   @id @default(cuid())
+  termId        String
+  term          Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  classId       String
+  class         Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  weights       Json // examId -> percentage weight used when published
+  nextTerm      String?
+  fromDay       String // attendance counted from (YYYY-MM-DD)
+  toDay         String
+  publishedAt   DateTime @default(now())
+  publishedById String?
+
+  @@unique([termId, classId])
 }

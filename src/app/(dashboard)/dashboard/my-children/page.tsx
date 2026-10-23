@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMyChildren } from "@/server/actions/parent-portal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ParentReportCard } from "@/components/report-cards/parent-report-card";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function MyChildrenPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">My Children</h1>
         <p className="text-muted-foreground">
-          Fees and attendance for your children at {school?.name || "Glory Schools"}.{" "}
+          Report cards, fees and attendance for your children at {school?.name || "Glory Schools"}.{" "}
           <Link href="/dashboard/notifications" className="underline">School notices</Link>
         </p>
       </div>
@@ -59,6 +60,15 @@ export default async function MyChildrenPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
+            {c.reportCards.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold uppercase text-muted-foreground">Report cards</h3>
+                {c.reportCards.map((r) => (
+                  <ParentReportCard key={r.title} card={r.card} exams={r.exams} data={r.data} nextTerm={r.nextTerm} title={r.title} />
+                ))}
+              </section>
+            )}
+
             <section className="space-y-2">
               <h3 className="text-sm font-semibold uppercase text-muted-foreground">Fees</h3>
               <div className="grid grid-cols-3 gap-2 text-center text-sm">

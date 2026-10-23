@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ReportCardData } from "@/server/actions/report-cards";
+import { publishReportCards, unpublishReportCards, type ReportCardData } from "@/server/actions/report-cards";
 import {
   buildCards,
   fmt,
@@ -199,6 +199,11 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
   const examIds = data.exams.map((e) => e.id).join(",");
 
   const [weights, setWeights] = useState<Record<string, number>>(() => {
+    if (data.publication) {
+      const w: Record<string, number> = {};
+      for (const e of data.exams) w[e.id] = Number(data.publication.weights[e.id]) || 0;
+      return w;
+    }
     const n = data.exams.length;
     const w: Record<string, number> = {};
     data.exams.forEach((e, i) => {
@@ -206,13 +211,16 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
     });
     return w;
   });
-  const [nextTerm, setNextTerm] = useState("");
+  const [nextTerm, setNextTerm] = useState(data.publication?.nextTerm ?? "");
+  const [pubBusy, setPubBusy] = useState(false);
+  const [pubMsg, setPubMsg] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [printSet, setPrintSet] = useState<CardData[] | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
   // Remember the weights for this term on this device
   useEffect(() => {
+    if (data.publication) return; // the published weights are the truth for this class
     try {
       const raw = localStorage.getItem(`rc-weights-${termKey}`);
       if (raw) {
@@ -281,6 +289,39 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
   const chosen = cards.filter((c) => selected.has(c.student.id));
   const withScores = cards.filter((c) => c.hasScores).length;
   const preview = cards.find((c) => c.student.id === previewId) ?? null;
+
+  async function publish() {
+    setPubBusy(true);
+    setPubMsg("");
+    try {
+      await publishReportCards({
+        termId: data.term!.id,
+        classId: data.classId,
+        weights,
+        nextTerm,
+        from: data.from,
+        to: data.to,
+      });
+      setPubMsg("Published. Parents of this class can now see their child's report card.");
+    } catch (e: any) {
+      setPubMsg(e?.message || "Could not publish. Please try again.");
+    } finally {
+      setPubBusy(false);
+    }
+  }
+
+  async function unpublish() {
+    setPubBusy(true);
+    setPubMsg("");
+    try {
+      await unpublishReportCards({ termId: data.term!.id, classId: data.classId });
+      setPubMsg("Taken off. Parents can no longer see these report cards.");
+    } catch (e: any) {
+      setPubMsg(e?.message || "Could not take it off. Please try again.");
+    } finally {
+      setPubBusy(false);
+    }
+  }
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -368,6 +409,34 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               />
             </label>
+            <div className="space-y-2 rounded-md border border-dashed p-3">
+              <p className="text-sm font-medium">
+                Parents&apos; view:{" "}
+                {data.publication ? (
+                  <span className="text-green-700">
+                    published {new Date(data.publication.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                ) : (
+                  <span className="text-amber-700">not published</span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Publishing lets each parent of {data.className} see only their own child&apos;s card, using the marks,
+                attendance dates and next-term text above. Check the cards first. If you change scores later, press
+                Publish again to update what parents see.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={publish} disabled={pubBusy || totalWeight <= 0 || withScores === 0}>
+                  {pubBusy ? "Please wait..." : data.publication ? "Update published cards" : `Publish ${data.className} to parents`}
+                </Button>
+                {data.publication && (
+                  <Button type="button" variant="outline" onClick={unpublish} disabled={pubBusy}>
+                    Take off parents&apos; view
+                  </Button>
+                )}
+              </div>
+              {pubMsg && <p className="text-sm">{pubMsg}</p>}
+            </div>
           </div>
         )}
 
