@@ -530,3 +530,43 @@ model ReportCardPublication {
 
   @@unique([termId, classId])
 }
+
+// ───────── WORK HUB (tasks, projects, recurring programs) ─────────
+
+model WorkProject {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  status      String   @default("ACTIVE") // ACTIVE | DONE
+  createdAt   DateTime @default(now())
+
+  tasks WorkTask[]
+}
+
+model WorkTask {
+  id          String       @id @default(cuid())
+  title       String
+  notes       String?
+  status      String       @default("TODO") // TODO | DOING | DONE
+  priority    String       @default("NORMAL") // LOW | NORMAL | HIGH
+  dueDate     DateTime?
+  projectId   String?
+  project     WorkProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignee    String?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+  createdById String?
+
+  @@index([status])
+}
+
+// A routine that repeats (every week, month or term).
+model WorkProgram {
+  id         String    @id @default(cuid())
+  name       String
+  notes      String?
+  frequency  String // DAILY | WEEKLY | MONTHLY | TERMLY
+  lastDoneAt DateTime?
+  nextDueAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
