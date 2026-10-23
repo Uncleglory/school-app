@@ -1,0 +1,217 @@
+"use server";
+
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+import { getSchoolSettings } from "@/server/actions/settings";
+import type { StudentRaw, SubjectInfo } from "@/lib/report-card";
+
+const CLASS_ORDER = ["creche", "kg", "nursery", "primary", "jss", "sss", "ss"];
+function classRank(name: string) {
+  const n = name.toLowerCase();
+  const i = CLASS_ORDER.findIndex((p) => n.startsWith(p));
+  return i === -1 ? 99 : i;
+}
+
+function lagosToday() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+}
+
+function parseDay(value: string | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export type ReportCardData = {
+  terms: { id: string; name: string; sessionName: string }[];
+  term: { id: string; name: string; sessionName: string } | null;
+  classes: { id: string; name: string }[];
+  classId: string;
+  className: string;
+  formTeacher: string;
+  exams: { id: string; name: string; type: string }[];
+  subjects: SubjectInfo[];
+  students: StudentRaw[];
+  schoolDays: number;
+  from: string;
+  to: string;
+  school: {
+    name: string;
+    motto: string;
+    address: string;
+    phone: string;
+    logoUrl: string;
+    principal: string;
+  };
+};
+
+export async function getReportCardData(opts: {
+  termId?: string;
+  classId?: string;
+  from?: string;
+  to?: string;
+}): Promise<ReportCardData> {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  const [terms, classesRaw, school] = await Promise.all([
+    db.term.findMany({
+      include: { academicYear: { select: { name: true, startDate: true } } },
+      orderBy: [{ academicYear: { startDate: "desc" } }, { startDate: "asc" }],
+    }),
+    db.class.findMany({
+      select: { id: true, name: true },
+    }),
+    getSchoolSettings(),
+  ]);
+
+  const classes = classesRaw.sort(
+    (a, b) => classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
+  );
+  const termRow = terms.find((t) => t.id === opts.termId) ?? terms.find((t) => t.isActive) ?? terms[0] ?? null;
+  const termList = terms.map((t) => ({ id: t.id, name: t.name, sessionName: t.academicYear.name }));
+  const term = termRow
+    ? { id: termRow.id, name: termRow.name, sessionName: termRow.academicYear.name }
+    : null;
+
+  const cls = classes.find((c) => c.id === opts.classId) ?? classes[0] ?? null;
+
+  // Attendance period. The term dates in the system can be out of date, so the
+  // admin can set the period; by default it runs from the first recorded
+  // attendance day to today.
+  const toDay = parseDay(opts.to) ?? parseDay(lagosToday()) ?? new Date();
+  const fromGiven = parseDay(opts.from);
+  const firstAttendance = fromGiven
+    ? null
+    : await db.studentAttendance.findFirst({
+        orderBy: { date: "asc" },
+        select: { date: true },
+      });
+  const fromDay: Date = fromGiven ?? firstAttendance?.date ?? toDay;
+
+  const empty = {
+    exams: [] as { id: string; name: string; type: string }[],
+    subjects: [] as SubjectInfo[],
+    students: [] as StudentRaw[],
+    schoolDays: 0,
+    formTeacher: "",
+  };
+
+  const schoolInfo = {
+    name: school.name,
+    motto: school.motto ?? "",
+    address: school.address ?? "",
+    phone: school.phone ?? "",
+    logoUrl: school.logoUrl ?? "",
+    principal: school.principal ?? "",
+  };
+
+  const base = {
+    terms: termList,
+    term,
+    classes,
+    classId: cls?.id ?? "",
+    className: cls?.name ?? "",
+    from: fromDay.toISOString().slice(0, 10),
+    to: toDay.toISOString().slice(0, 10),
+    school: schoolInfo,
+  };
+
+  if (!term || !cls) return { ...base, ...empty };
+
+  const exams = await db.exam.findMany({
+    where: { termId: term.id },
+    orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+    select: { id: true, name: true, type: true },
+  });
+
+  const [students, results, attendance, klass] = await Promise.all([
+    db.student.findMany({
+      where: { classId: cls.id, status: "ACTIVE" },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      select: {
+        id: true,
+        admissionNo: true,
+        firstName: true,
+        lastName: true,
+        otherName: true,
+        photoUrl: true,
+      },
+    }),
+    db.examResult.findMany({
+      where: {
+        examId: { in: exams.map((e) => e.id) },
+        student: { classId: cls.id, status: "ACTIVE" },
+      },
+      select: {
+        examId: true,
+        studentId: true,
+        subjectId: true,
+        score: true,
+        maxScore: true,
+        subject: { select: { name: true } },
+      },
+    }),
+    db.studentAttendance.findMany({
+      where: {
+        student: { classId: cls.id, status: "ACTIVE" },
+        date: { gte: fromDay, lte: toDay },
+      },
+      select: { studentId: true, date: true, status: true },
+    }),
+    db.class.findUnique({
+      where: { id: cls.id },
+      select: {
+        formTeacher: { select: { user: { select: { firstName: true, lastName: true } } } },
+      },
+    }),
+  ]);
+
+  const subjectMap = new Map<string, string>();
+  const byStudent = new Map<string, StudentRaw["scores"]>();
+  for (const r of results) {
+    subjectMap.set(r.subjectId, r.subject.name);
+    const perSubject = byStudent.get(r.studentId) ?? {};
+    (perSubject[r.subjectId] ||= {})[r.examId] = {
+      score: Number(r.score),
+      max: Number(r.maxScore),
+    };
+    byStudent.set(r.studentId, perSubject);
+  }
+
+  const days = new Set<string>();
+  const presentBy = new Map<string, number>();
+  const absentBy = new Map<string, number>();
+  for (const a of attendance) {
+    days.add(a.date.toISOString().slice(0, 10));
+    if (a.status === "PRESENT" || a.status === "LATE") {
+      presentBy.set(a.studentId, (presentBy.get(a.studentId) ?? 0) + 1);
+    } else if (a.status === "ABSENT" || a.status === "EXCUSED") {
+      absentBy.set(a.studentId, (absentBy.get(a.studentId) ?? 0) + 1);
+    }
+  }
+
+  const subjects = [...subjectMap.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const ft = klass?.formTeacher?.user;
+  return {
+    ...base,
+    exams: exams.map((e) => ({ id: e.id, name: e.name, type: e.type })),
+    subjects,
+    students: students.map((s) => ({
+      id: s.id,
+      admissionNo: s.admissionNo,
+      name: `${s.lastName.trim().toUpperCase()} ${s.firstName.trim()}${s.otherName ? " " + s.otherName.trim() : ""}`,
+      photoUrl: s.photoUrl,
+      scores: byStudent.get(s.id) ?? {},
+      present: presentBy.get(s.id) ?? 0,
+      absent: absentBy.get(s.id) ?? 0,
+    })),
+    schoolDays: days.size,
+    formTeacher: ft ? `${ft.firstName} ${ft.lastName}`.trim() : "",
+  };
+}

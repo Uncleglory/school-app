@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet, Book, BookOpen,
   Settings, Bell, ClipboardList, BarChart3, School, KeyRound, BookMarked, Library, Trophy,
-  MessageSquare, Globe, ListChecks, BadgeCheck, IdCard,
+  MessageSquare, Globe, ListChecks, BadgeCheck, IdCard, FileText,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 
@@ -31,6 +31,7 @@ export const navItems: NavItem[] = [
   { title: "Fee Clearance", href: "/dashboard/fees/clearance", icon: BadgeCheck, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Exams", href: "/dashboard/exams", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Results", href: "/dashboard/results", icon: Trophy, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Report Cards", href: "/dashboard/report-cards", icon: FileText, roles: ["ADMIN", "MANAGER"] },
   { title: "Message Parents", href: "/dashboard/messages", icon: MessageSquare, roles: ["ADMIN", "MANAGER"] },
   { title: "Reports", href: "/dashboard/reports", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
   { title: "Library", href: "/dashboard/library", icon: Book, roles: ["ADMIN", "MANAGER", "LIBRARIAN", "TEACHER"] },
