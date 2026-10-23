@@ -44,17 +44,17 @@ export default function LoginPage() {
           </div>
           <h2 className="font-display text-3xl text-navy">Sign in</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-6">
-            Staff and parents: use your email. Students: use your admission number.
+            Staff: use your email. Parents: use your phone number. Students: use your admission number.
           </p>
 
           <form action={formAction} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email or Admission Number</Label>
+              <Label htmlFor="email">Email, Phone or Admission Number</Label>
               <Input
                 id="email"
                 name="email"
                 type="text"
-                placeholder="admin@school.com or admission number"
+                placeholder="email, phone number or admission number"
                 required
                 autoComplete="username"
                 autoCapitalize="none"
