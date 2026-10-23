@@ -249,3 +249,140 @@ export async function sendToAbsentees(data: { studentIds: string[]; message: str
   console.log(`[absentee-sms] by ${session.user.id}: ${sent} sent, ${failed} failed, ${skipped} skipped`);
   return { sent, failed, skipped, errors };
 }
+
+// ─────────────────────────────────────────────
+// Fee reminders
+// ─────────────────────────────────────────────
+
+export type DebtorRow = {
+  studentId: string;
+  name: string;
+  className: string;
+  parentName: string | null;
+  phone: string | null;
+  rawPhone: string | null;
+  owed: number;
+  invoices: number;
+};
+
+/** Money as plain text for SMS ("N45,000"). The naira sign would make each SMS shorter and dearer. */
+function nairaText(n: number) {
+  return "N" + Math.round(n).toLocaleString("en-US");
+}
+
+/** Active students who still owe fees (optionally for one term), with the parent's number. */
+export async function getFeeDebtors(termId?: string) {
+  await requireSender();
+
+  const [terms, invoices] = await Promise.all([
+    db.term.findMany({
+      orderBy: { startDate: "desc" },
+      select: { id: true, name: true, isActive: true, academicYear: { select: { name: true } } },
+    }),
+    db.invoice.findMany({
+      where: {
+        status: { in: ["UNPAID", "PARTIALLY_PAID", "OVERDUE"] },
+        ...(termId ? { termId } : {}),
+        student: { status: "ACTIVE" },
+      },
+      select: {
+        amount: true,
+        amountPaid: true,
+        student: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            parentName: true,
+            parentPhone: true,
+            class: { select: { name: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  const byStudent = new Map<string, DebtorRow>();
+  for (const inv of invoices) {
+    const balance = Number(inv.amount) - Number(inv.amountPaid);
+    if (balance <= 0) continue;
+    const s = inv.student;
+    const row =
+      byStudent.get(s.id) ??
+      ({
+        studentId: s.id,
+        name: `${s.lastName.toUpperCase()} ${s.firstName}`.trim(),
+        className: s.class?.name ?? "No class",
+        parentName: s.parentName?.trim() || null,
+        phone: normalizeNgPhone(s.parentPhone),
+        rawPhone: s.parentPhone?.trim() || null,
+        owed: 0,
+        invoices: 0,
+      } as DebtorRow);
+    row.owed += balance;
+    row.invoices += 1;
+    byStudent.set(s.id, row);
+  }
+
+  const rows = Array.from(byStudent.values()).sort(
+    (a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.name.localeCompare(b.name),
+  );
+
+  return {
+    terms: terms.map((t) => ({ id: t.id, name: `${t.academicYear.name} ${t.name}`, isActive: t.isActive })),
+    rows,
+  };
+}
+
+const MAX_REMINDER_SEND = 150;
+
+/**
+ * Sends a fee reminder to the parents of the ticked students. {NAME} is the child's first name
+ * (brothers and sisters are joined into one SMS) and {AMOUNT} the total still owed.
+ */
+export async function sendFeeReminders(data: { studentIds: string[]; message: string; termId?: string }) {
+  const session = await requireSender();
+  const message = cleanMessage(data.message);
+  const ids = Array.from(new Set(data.studentIds || []));
+  if (ids.length === 0) throw new Error("Tick at least one student");
+  if (ids.length > MAX_REMINDER_SEND) throw new Error(`Please send to at most ${MAX_REMINDER_SEND} students at a time`);
+
+  // Re-check on the server: amounts come from the database, never from the browser
+  const { rows } = await getFeeDebtors(data.termId || undefined);
+  const chosen = rows.filter((r) => ids.includes(r.studentId));
+  if (chosen.length === 0) throw new Error("None of the ticked students owe fees any more. Please refresh the list.");
+
+  const byPhone = new Map<string, { names: string[]; owed: number }>();
+  let skipped = 0;
+  for (const r of chosen) {
+    if (!r.phone) {
+      skipped++;
+      continue;
+    }
+    const cur = byPhone.get(r.phone) ?? { names: [], owed: 0 };
+    cur.names.push(r.name);
+    cur.owed += r.owed;
+    byPhone.set(r.phone, cur);
+  }
+  if (byPhone.size === 0) throw new Error("None of the ticked students has a valid parent number");
+
+  let sent = 0;
+  let failed = 0;
+  const errors: string[] = [];
+
+  for (const [phone, info] of byPhone) {
+    const first = info.names.map((n) => {
+      const parts = n.split(" ");
+      return parts.slice(1).join(" ") || parts[0]; // "ADEDEJI Anuoluwa" -> "Anuoluwa"
+    });
+    const who = first.length > 1 ? `${first.slice(0, -1).join(", ")} and ${first[first.length - 1]}` : first[0];
+    const text = message.replace(/\{NAME\}/gi, who).replace(/\{AMOUNT\}/gi, nairaText(info.owed));
+    const res = await sendBulkSms({ numbers: [phone], message: text });
+    sent += res.sent;
+    failed += res.failed;
+    for (const e of res.errors) if (!errors.includes(e)) errors.push(e);
+  }
+
+  console.log(`[fee-reminder-sms] by ${session.user.id}: ${sent} sent, ${failed} failed, ${skipped} skipped`);
+  return { sent, failed, skipped, errors };
+}
