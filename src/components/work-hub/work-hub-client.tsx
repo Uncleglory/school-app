@@ -8,6 +8,7 @@ import {
   deleteProgram,
   deleteTask,
   markProgramDone,
+  sendDigestToMe,
   setTaskStatus,
   type HubProgram,
   type HubProject,
@@ -42,6 +43,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
   const [projectId, setProjectId] = useState("");
   const [assignee, setAssignee] = useState("");
 
+  const [digestNote, setDigestNote] = useState("");
   const [projName, setProjName] = useState("");
   const [projDesc, setProjDesc] = useState("");
 
@@ -92,6 +94,26 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
         <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Open tasks</div><div className="text-2xl font-bold">{openCount}</div></div>
         <div className={`rounded-lg border p-3 ${overdue ? "border-red-300 bg-red-50" : ""}`}><div className="text-xs text-muted-foreground">Overdue</div><div className="text-2xl font-bold">{overdue}</div></div>
         <div className={`rounded-lg border p-3 ${programsDue ? "border-amber-300 bg-amber-50" : ""}`}><div className="text-xs text-muted-foreground">Routines due</div><div className="text-2xl font-bold">{programsDue}</div></div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <span className="flex-1">Every Friday afternoon a summary of tasks, fees owed and absentees is emailed to the admin.</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() =>
+            run(async () => {
+              setDigestNote("");
+              const r = await sendDigestToMe();
+              setDigestNote(r.sent > 0 ? "Sent. Check your email." : `Not sent. ${r.error || ""}`);
+            })
+          }
+        >
+          Email me the summary now
+        </Button>
+        {digestNote && <span className="basis-full text-xs">{digestNote}</span>}
       </div>
 
       <Card>
