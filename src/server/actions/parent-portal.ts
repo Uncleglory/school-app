@@ -2,6 +2,17 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { loadReportCardData } from "@/lib/report-card-data";
+import type { ReportCardData } from "@/lib/report-card-data";
+import { buildCards, type CardData, type ExamCol } from "@/lib/report-card";
+
+export type PublishedCard = {
+  title: string;
+  card: CardData;
+  exams: ExamCol[];
+  data: ReportCardData; // no other student's information: students is always empty
+  nextTerm: string;
+};
 
 export type ChildView = {
   id: string;
@@ -9,6 +20,7 @@ export type ChildView = {
   admissionNo: string;
   className: string;
   photoUrl: string | null;
+  reportCards: PublishedCard[];
   fees: {
     totalBilled: number;
     totalPaid: number;
@@ -44,6 +56,7 @@ export async function getMyChildren() {
               lastName: true,
               admissionNo: true,
               photoUrl: true,
+              classId: true,
               class: { select: { name: true } },
               invoices: {
                 where: { status: { not: "WAIVED" } },
@@ -85,6 +98,30 @@ export async function getMyChildren() {
       orderBy: { date: "desc" },
       select: { date: true, status: true },
     });
+    // Report cards the school has released for this child's class. Cards are worked out from the whole
+    // class (for positions), but only this child's own card is passed on.
+    const reportCards: PublishedCard[] = [];
+    if (s.classId) {
+      const pubs = await db.reportCardPublication.findMany({
+        where: { classId: s.classId },
+        orderBy: { publishedAt: "desc" },
+        select: { termId: true, classId: true, weights: true, nextTerm: true, fromDay: true, toDay: true },
+      });
+      for (const pub of pubs) {
+        const full = await loadReportCardData({ termId: pub.termId, classId: pub.classId, from: pub.fromDay, to: pub.toDay });
+        const w = (pub.weights ?? {}) as Record<string, number>;
+        const exams: ExamCol[] = full.exams.map((e) => ({ id: e.id, name: e.name, weight: Number(w[e.id]) || 0 }));
+        const mine = buildCards(full.students, full.subjects, exams).find((c) => c.student.id === s.id);
+        if (!mine) continue;
+        reportCards.push({
+          title: full.term ? `${full.term.name} · ${full.term.sessionName} session` : "Report card",
+          card: mine,
+          exams,
+          data: { ...full, students: [], terms: [], classes: [], publication: null },
+          nextTerm: pub.nextTerm ?? "",
+        });
+      }
+    }
     const totalBilled = s.invoices.reduce((a, i) => a + Number(i.amount), 0);
     const totalPaid = s.invoices.reduce((a, i) => a + Number(i.amountPaid), 0);
     children.push({
@@ -93,6 +130,7 @@ export async function getMyChildren() {
       admissionNo: s.admissionNo,
       className: s.class?.name ?? "",
       photoUrl: s.photoUrl ?? null,
+      reportCards,
       fees: {
         totalBilled,
         totalPaid,
