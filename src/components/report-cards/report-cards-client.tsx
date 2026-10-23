@@ -1,0 +1,448 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { ReportCardData } from "@/server/actions/report-cards";
+import {
+  buildCards,
+  fmt,
+  gradeFor,
+  ordinal,
+  overallComment,
+  type CardData,
+  type ExamCol,
+} from "@/lib/report-card";
+import { Button } from "@/components/ui/button";
+
+export const PRINT_CSS = `
+.rc-print-root { display: none; }
+.rc-page { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+.rc-box { border: 2px solid #14532d; padding: 4mm 5mm; box-sizing: border-box; display: flex; flex-direction: column; gap: 2.2mm; height: 100%; }
+.rc-head { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #14532d; padding-bottom: 2mm; }
+.rc-head img.rc-logo { width: 18mm; height: 18mm; object-fit: contain; }
+.rc-head .rc-school { flex: 1; text-align: center; line-height: 1.2; }
+.rc-head h2 { margin: 0; font-size: 17pt; color: #14532d; text-transform: uppercase; letter-spacing: .3px; }
+.rc-head p { margin: 0; font-size: 8pt; }
+.rc-title { text-align: center; font-weight: 700; font-size: 11pt; background: #14532d; color: #fff; padding: 1mm 0; letter-spacing: .6px; text-transform: uppercase; }
+.rc-info { display: flex; gap: 4mm; align-items: stretch; }
+.rc-info table { flex: 1; border-collapse: collapse; font-size: 9.6pt; }
+.rc-info td { padding: .7mm 1.5mm; border: 1px solid #999; }
+.rc-info td.l { background: #f0fdf4; width: 26%; font-weight: 700; }
+.rc-photo { width: 24mm; height: 30mm; border: 1px solid #555; object-fit: cover; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #777; text-align: center; }
+.rc-table { width: 100%; border-collapse: collapse; font-size: 9.6pt; }
+.rc-table th, .rc-table td { border: 1px solid #666; padding: 1.2mm 1.4mm; text-align: center; }
+.rc-table th { background: #14532d; color: #fff; font-size: 8pt; }
+.rc-table td.s { text-align: left; font-weight: 600; }
+.rc-table tr.tot td { background: #f0fdf4; font-weight: 700; }
+.rc-two { display: flex; gap: 4mm; font-size: 8.5pt; }
+.rc-two > div { flex: 1; border: 1px solid #666; padding: 1.5mm 2.5mm; }
+.rc-two h4 { margin: 0 0 1mm; font-size: 8.5pt; text-transform: uppercase; color: #14532d; }
+.rc-two p { margin: .3mm 0; }
+.rc-lines { font-size: 8.5pt; }
+.rc-lines .ln { border-bottom: 1px solid #555; height: 7.5mm; }
+.rc-sign { display: flex; gap: 8mm; font-size: 8.5pt; margin-top: auto; padding-top: 3mm; }
+.rc-sign > div { flex: 1; text-align: center; }
+.rc-sign .sg { border-bottom: 1px solid #000; height: 9mm; }
+.rc-foot { text-align: center; font-size: 7.5pt; color: #333; }
+.rc-screen-card { width: 210mm; max-width: 100%; height: 297mm; padding: 6mm; box-sizing: border-box; border: 1px solid #ccc; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); transform-origin: top left; }
+@media print {
+  @page { size: A4 portrait; margin: 6mm; }
+  html, body { background: #fff !important; height: auto !important; }
+  aside, header { display: none !important; }
+  [data-dashboard-shell], [data-dashboard-shell] > div { display: block !important; min-height: 0 !important; }
+  [data-dashboard-shell] main { overflow: visible !important; padding: 0 !important; }
+  .rc-screen, .rc-screen-only { display: none !important; }
+  .rc-print-root { display: block !important; }
+  .rc-print-root .rc-page { width: 198mm; height: 285mm; break-after: page; page-break-after: always; overflow: hidden; }
+  .rc-print-root .rc-page:last-child { break-after: auto; page-break-after: auto; }
+}
+`;
+
+type School = ReportCardData["school"];
+
+export function Card({
+  card,
+  exams,
+  data,
+  nextTerm,
+}: {
+  card: CardData;
+  exams: ExamCol[];
+  data: ReportCardData;
+  nextTerm: string;
+}) {
+  const s = card.student;
+  const school: School = data.school;
+  const period = data.term ? `${data.term.name} · ${data.term.sessionName} session` : "";
+  return (
+    <div className="rc-page">
+      <div className="rc-box">
+        <div className="rc-head">
+          {school.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="rc-logo" src={school.logoUrl} alt="" />
+          ) : null}
+          <div className="rc-school">
+            <h2>{school.name}</h2>
+            <p>{school.address}</p>
+            <p>{school.phone}{school.motto ? ` · Motto: ${school.motto}` : ""}</p>
+          </div>
+        </div>
+        <div className="rc-title">Termly Report Card</div>
+        <div className="rc-info">
+          <table>
+            <tbody>
+              <tr><td className="l">Name</td><td colSpan={3}><b>{s.name}</b></td></tr>
+              <tr>
+                <td className="l">Admission No</td><td>{s.admissionNo}</td>
+                <td className="l">Class</td><td>{data.className}</td>
+              </tr>
+              <tr>
+                <td className="l">Term / Session</td><td colSpan={3}>{period}</td>
+              </tr>
+              <tr>
+                <td className="l">Position in class</td>
+                <td><b>{card.position ? `${ordinal(card.position)} of ${card.classSize}` : "-"}</b></td>
+                <td className="l">Average</td>
+                <td><b>{card.hasScores ? `${fmt(card.average)}% (${card.grade})` : "-"}</b></td>
+              </tr>
+            </tbody>
+          </table>
+          {s.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="rc-photo" src={s.photoUrl} alt="" />
+          ) : (
+            <div className="rc-photo">Photo</div>
+          )}
+        </div>
+
+        <table className="rc-table">
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left" }}>Subject</th>
+              {exams.filter((e) => e.weight > 0).map((e) => (
+                <th key={e.id}>{e.name}<br />({fmt(e.weight)})</th>
+              ))}
+              <th>Total</th>
+              <th>Grade</th>
+              <th>Class Avg</th>
+              <th>Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            {card.rows.map((r) => (
+              <tr key={r.subjectId}>
+                <td className="s">{r.subjectName}</td>
+                {exams.filter((e) => e.weight > 0).map((e) => (
+                  <td key={e.id}>{r.cells[e.id] == null ? "-" : fmt(r.cells[e.id] as number)}</td>
+                ))}
+                <td><b>{fmt(r.total)}</b></td>
+                <td><b>{r.grade}</b></td>
+                <td>{fmt(r.classAvg)}</td>
+                <td>{r.remark}</td>
+              </tr>
+            ))}
+            {card.rows.length === 0 && (
+              <tr><td colSpan={exams.filter((e) => e.weight > 0).length + 5}>No scores recorded yet.</td></tr>
+            )}
+            {card.rows.length > 0 && (
+              <tr className="tot">
+                <td className="s">OVERALL</td>
+                <td colSpan={exams.filter((e) => e.weight > 0).length}>
+                  {fmt(card.overallTotal)} out of {fmt(card.overallOutOf)}
+                </td>
+                <td colSpan={4}>Average {fmt(card.average)}% · Grade {gradeFor(card.average)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+        <div className="rc-two">
+          <div>
+            <h4>Attendance</h4>
+            <p>Times school opened: <b>{data.schoolDays}</b></p>
+            <p>Times present: <b>{s.present}</b></p>
+            <p>Times absent: <b>{s.absent}</b></p>
+          </div>
+          <div>
+            <h4>Grading key</h4>
+            <p>A 70-100 Excellent · B 60-69 Very Good</p>
+            <p>C 50-59 Good · D 45-49 Fair</p>
+            <p>E 40-44 Pass · F 0-39 Fail</p>
+          </div>
+        </div>
+
+        <div className="rc-lines">
+          <p style={{ margin: "0 0 1mm" }}>
+            <b>Overall remark:</b> {card.hasScores ? overallComment(card.average) : "-"}
+          </p>
+          <p style={{ margin: "0" }}><b>Form teacher&apos;s comment:</b></p>
+          <div className="ln" />
+          <div className="ln" />
+          <p style={{ margin: "1mm 0 0" }}><b>Proprietor&apos;s comment:</b></p>
+          <div className="ln" />
+          <div className="ln" />
+        </div>
+
+        <div className="rc-sign">
+          <div><div className="sg" />Form Teacher{data.formTeacher ? `: ${data.formTeacher}` : ""}</div>
+          <div><div className="sg" />Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}</div>
+          <div><div className="sg" />Next term begins:<br /><b>{nextTerm || "........................"}</b></div>
+        </div>
+        <div className="rc-foot">{school.name} · {school.address}</div>
+      </div>
+    </div>
+  );
+}
+
+export function ReportCardsClient({ data }: { data: ReportCardData }) {
+  const termKey = data.term?.id ?? "none";
+  const examIds = data.exams.map((e) => e.id).join(",");
+
+  const [weights, setWeights] = useState<Record<string, number>>(() => {
+    const n = data.exams.length;
+    const w: Record<string, number> = {};
+    data.exams.forEach((e, i) => {
+      w[e.id] = n === 0 ? 0 : i === n - 1 ? 100 - Math.round(100 / n) * (n - 1) : Math.round(100 / n);
+    });
+    return w;
+  });
+  const [nextTerm, setNextTerm] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [printSet, setPrintSet] = useState<CardData[] | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+
+  // Remember the weights for this term on this device
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`rc-weights-${termKey}`);
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, number>;
+        setWeights((cur) => {
+          const next = { ...cur };
+          for (const id of Object.keys(next)) if (typeof saved[id] === "number") next[id] = saved[id];
+          return next;
+        });
+      }
+    } catch {
+      /* storage may be unavailable; the defaults still work */
+    }
+  }, [termKey, examIds]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(`rc-weights-${termKey}`, JSON.stringify(weights));
+    } catch {
+      /* ignore */
+    }
+  }, [weights, termKey]);
+
+  const exams: ExamCol[] = useMemo(
+    () => data.exams.map((e) => ({ id: e.id, name: e.name, weight: Number(weights[e.id]) || 0 })),
+    [data.exams, weights],
+  );
+  const totalWeight = exams.reduce((a, e) => a + e.weight, 0);
+
+  const cards = useMemo(
+    () => buildCards(data.students, data.subjects, exams),
+    [data.students, data.subjects, exams],
+  );
+
+  // Default selection: everyone who has scores
+  useEffect(() => {
+    setSelected(new Set(cards.filter((c) => c.hasScores).map((c) => c.student.id)));
+  }, [data.classId, data.term?.id, cards.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!printSet) return;
+    let cancelled = false;
+    (async () => {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".rc-print-root img"));
+      const loaded = Promise.all(
+        imgs.map((img) =>
+          img.complete
+            ? Promise.resolve()
+            : new Promise<void>((res) => {
+                img.onload = () => res();
+                img.onerror = () => res();
+              }),
+        ),
+      );
+      await Promise.race([loaded, new Promise((r) => setTimeout(r, 5000))]);
+      await new Promise((r) => setTimeout(r, 150));
+      if (!cancelled) window.print();
+    })();
+    const done = () => setPrintSet(null);
+    window.addEventListener("afterprint", done);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printSet]);
+
+  const chosen = cards.filter((c) => selected.has(c.student.id));
+  const withScores = cards.filter((c) => c.hasScores).length;
+  const preview = cards.find((c) => c.student.id === previewId) ?? null;
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  return (
+    <>
+      <style>{PRINT_CSS}</style>
+
+      <div className="rc-screen space-y-5">
+        <form method="get" className="grid max-w-3xl gap-3 rounded-lg border p-4 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="mb-1 block font-medium">Term</span>
+            <select name="termId" defaultValue={data.term?.id ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+              {data.terms.map((t) => (
+                <option key={t.id} value={t.id}>{t.name} - {t.sessionName}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium">Class</span>
+            <select name="classId" defaultValue={data.classId} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+              {data.classes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium">Attendance counted from</span>
+            <input type="date" name="from" defaultValue={data.from} className="h-10 w-full rounded-md border bg-background px-3 text-sm" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium">Attendance counted to</span>
+            <input type="date" name="to" defaultValue={data.to} className="h-10 w-full rounded-md border bg-background px-3 text-sm" />
+          </label>
+          <div className="sm:col-span-2">
+            <Button type="submit">Show this class</Button>
+          </div>
+        </form>
+
+        {data.exams.length === 0 ? (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            No exams are set up for this term yet. Create the term&apos;s exams (for example
+            &quot;1st CA&quot;, &quot;2nd CA&quot; and &quot;Exam&quot;) under Exams, and teachers can then enter
+            scores under Results.
+          </p>
+        ) : (
+          <div className="max-w-3xl space-y-3 rounded-lg border p-4">
+            <h2 className="font-semibold">What does each exam count for?</h2>
+            <p className="text-sm text-muted-foreground">
+              Scores are entered out of 100, so tell the report card how many marks each exam
+              is worth. For example 1st CA = 20, 2nd CA = 20, Exam = 60.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {data.exams.map((e) => (
+                <label key={e.id} className="text-sm">
+                  <span className="mb-1 block font-medium">{e.name}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={weights[e.id] ?? 0}
+                    onChange={(ev) => setWeights((w) => ({ ...w, [e.id]: Number(ev.target.value) }))}
+                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className={`text-sm ${totalWeight === 100 ? "text-green-700" : "text-amber-700"}`}>
+              Total marks: {totalWeight}
+              {totalWeight === 100 ? " - good." : " - usually this should add up to 100."}
+            </p>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">Next term begins (printed on every card)</span>
+              <input
+                type="text"
+                value={nextTerm}
+                onChange={(e) => setNextTerm(e.target.value)}
+                placeholder="e.g. Monday 4 January 2027"
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              />
+            </label>
+          </div>
+        )}
+
+        {cards.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm">
+                <b>{data.className}</b>: {cards.length} students, {withScores} with scores. {data.schoolDays} school days counted.
+              </p>
+              <Button
+                disabled={chosen.length === 0}
+                onClick={() => setPrintSet(chosen)}
+              >
+                Print {chosen.length} report card{chosen.length === 1 ? "" : "s"}
+              </Button>
+              <Button variant="outline" onClick={() => setSelected(new Set(cards.map((c) => c.student.id)))}>Select all</Button>
+              <Button variant="outline" onClick={() => setSelected(new Set())}>Clear</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              In the print window choose A4, portrait, and turn on &quot;Background graphics&quot; so the green headings print.
+            </p>
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50 text-left">
+                  <tr>
+                    <th className="p-2 w-10"></th>
+                    <th className="p-2">Student</th>
+                    <th className="p-2">Admission No</th>
+                    <th className="p-2">Subjects</th>
+                    <th className="p-2">Average</th>
+                    <th className="p-2">Position</th>
+                    <th className="p-2"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cards.map((c) => (
+                    <tr key={c.student.id} className="border-t">
+                      <td className="p-2">
+                        <input type="checkbox" checked={selected.has(c.student.id)} onChange={() => toggle(c.student.id)} />
+                      </td>
+                      <td className="p-2">{c.student.name}</td>
+                      <td className="p-2">{c.student.admissionNo}</td>
+                      <td className="p-2">{c.hasScores ? c.rows.length : <span className="text-amber-700">no scores</span>}</td>
+                      <td className="p-2">{c.hasScores ? `${fmt(c.average)}%` : "-"}</td>
+                      <td className="p-2">{c.position ? `${ordinal(c.position)} / ${c.classSize}` : "-"}</td>
+                      <td className="p-2 text-right">
+                        <button type="button" className="text-sm underline" onClick={() => setPreviewId(previewId === c.student.id ? null : c.student.id)}>
+                          {previewId === c.student.id ? "Hide" : "Preview"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {preview && (
+          <div className="overflow-x-auto pb-4">
+            <div className="rc-screen-card">
+              <Card card={preview} exams={exams} data={data} nextTerm={nextTerm} />
+            </div>
+          </div>
+        )}
+        {cards.length === 0 && data.classId && (
+          <p className="text-sm text-muted-foreground">There are no active students in this class.</p>
+        )}
+      </div>
+
+      <div className="rc-print-root">
+        {(printSet ?? []).map((c) => (
+          <Card key={c.student.id} card={c} exams={exams} data={data} nextTerm={nextTerm} />
+        ))}
+      </div>
+    </>
+  );
+}
