@@ -520,6 +520,8 @@ model SchoolSettings {
   website     String?
   logoUrl     String?
   principal   String?
+  // Text the parent automatically whenever a payment is recorded (off until the owner turns it on)
+  smsOnPayment Boolean @default(false)
   updatedAt   DateTime @updatedAt
 }
 
