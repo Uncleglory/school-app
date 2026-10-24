@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { authConfig } from "./auth.config";
 import { LoginSchema } from "@/lib/schemas";
 import { findLoginUser, minutesLocked, recordFailedLogin } from "@/lib/login-lock";
+import { checkSecondFactor } from "@/lib/two-step";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -21,6 +22,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!matches) {
           await recordFailedLogin(user.id);
           return null;
+        }
+        // Two-step login: with it switched on, a password alone is never enough.
+        if (user.totpEnabled) {
+          const code = typeof credentials?.code === "string" ? credentials.code : "";
+          if (!(await checkSecondFactor(user, code))) {
+            await recordFailedLogin(user.id);
+            return null;
+          }
         }
         try {
           await db.user.update({
