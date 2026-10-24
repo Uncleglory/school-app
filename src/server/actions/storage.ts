@@ -99,7 +99,9 @@ export async function deleteUnusedFiles() {
   for (let i = 0; i < 50; i++) {
     const page = await list({ cursor, limit: 1000 });
     for (const b of page.blobs) {
-      if (!refs.has(b.pathname)) {
+      // Files from the last day are left alone: they may be uploaded but not saved to a record yet.
+      const fresh = Date.now() - b.uploadedAt.getTime() < 24 * 3600 * 1000;
+      if (!refs.has(b.pathname) && !fresh) {
         targets.push(b.url);
         freed += b.size;
       }
