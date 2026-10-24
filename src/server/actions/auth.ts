@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { findLoginUser, minutesLocked } from "@/lib/login-lock";
 import { revalidatePath } from "next/cache";
 
-export type LoginState = { error?: string; success?: boolean };
+export type LoginState = { error?: string; success?: boolean; needCode?: boolean };
 
 export type ChangePasswordState = {
   success?: boolean;
@@ -26,6 +26,9 @@ export async function loginAction(
   if (!validated.success)
     return { error: "Please check your login details and try again" };
 
+  const code = String(formData.get("code") || "").trim();
+  let twoStep = false;
+
   try {
     const existing = await findLoginUser(validated.data.email);
     const wait = minutesLocked(existing?.lockedUntil);
@@ -33,6 +36,11 @@ export async function loginAction(
       return {
         error: `Too many wrong password attempts. This account is paused for about ${wait} minute${wait === 1 ? "" : "s"}. Please wait and try again, or ask the school admin to help.`,
       };
+    }
+    twoStep = Boolean(existing?.totpEnabled);
+    // Password right but no code yet: ask for the code (the real check is done inside the sign-in itself).
+    if (existing?.totpEnabled && !code && (await bcrypt.compare(validated.data.password, existing.passwordHash))) {
+      return { needCode: true };
     }
   } catch (error) {
     console.error("[login] lock check failed", error);
@@ -42,11 +50,18 @@ export async function loginAction(
     await signIn("credentials", {
       email: validated.data.email,
       password: validated.data.password,
+      code,
       redirectTo: "/dashboard",
     });
     return { success: true };
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error.type === "CredentialsSignin" && twoStep && code)
+        return {
+          needCode: true,
+          error:
+            "That did not work. Check your password and the code. The code changes every 30 seconds, and your phone's time must be set to automatic. You can also use a recovery code.",
+        };
       if (error.type === "CredentialsSignin")
         return {
           error:

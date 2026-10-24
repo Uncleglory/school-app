@@ -12,6 +12,9 @@ const initialState: LoginState = {};
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(loginAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
+  // Kept in state so they are not wiped when the page asks for the two-step code
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
 
   return (
     <div className="min-h-screen grid md:grid-cols-2">
@@ -54,6 +57,8 @@ export default function LoginPage() {
                 id="email"
                 name="email"
                 type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="email, phone number or admission number"
                 required
                 autoComplete="username"
@@ -70,6 +75,8 @@ export default function LoginPage() {
                 <Input
                   id="password"
                   name="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   type={showPassword ? "text" : "password"}
                   required
                   autoComplete="current-password"
@@ -94,6 +101,28 @@ export default function LoginPage() {
                 Tap the eye to show or hide your password so you can check for mistakes.
               </p>
             </div>
+
+            {state?.needCode && (
+              <div className="space-y-2 rounded-md border border-gold/60 bg-gold/10 p-3">
+                <Label htmlFor="code">Two-step code</Label>
+                <Input
+                  id="code"
+                  name="code"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  placeholder="6-digit code or recovery code"
+                  disabled={isPending}
+                  className="h-11 tracking-widest"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Open your authenticator app and type the 6-digit code for Glory Schools. Lost your phone? Type one of
+                  your recovery codes instead.
+                </p>
+              </div>
+            )}
 
             {state?.error && (
               <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">

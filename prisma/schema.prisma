@@ -115,6 +115,11 @@ model User {
   // Login lockout: too many wrong passwords pauses the account for a while
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
+  // Two-step login (authenticator app). The secret is stored encrypted; recovery codes are stored hashed.
+  totpSecret       String?
+  totpEnabled      Boolean   @default(false)
+  totpLastStep     Int?
+  recoveryCodes    String[]  @default([])
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
