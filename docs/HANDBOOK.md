@@ -29,7 +29,7 @@ ADMIN (proprietor), MANAGER (school director / "School Manager"; everything exce
 - New logins must change their password at first sign-in.
 
 ## 4. Where things live (main pages)
-Students, Classes, Attendance (+ Summary), Fees (+ Clearance, Receipts), Exams, Results, Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Reports (Admin/Manager), Settings (Admin), Users (Admin), My Children (parents).
+Students, Classes, Attendance (+ Summary), Fees (+ Clearance, Receipts), Exams, Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Reports (Admin/Manager), Settings (Admin), Users (Admin), My Children (parents).
 
 Printing pages (clearance passes, receipts, report cards, ID cards) share one pattern: a hidden print area plus an `@media print` block that hides the sidebar. Copy that pattern for new printable pages.
 
@@ -67,7 +67,7 @@ Printing pages (clearance passes, receipts, report cards, ID cards) share one pa
 - Request the Africa's Talking sender ID; verify the Resend domain.
 - Upload the remaining student photos (Vercel Blob storage was suspended until 23 Oct); consider a storage upgrade.
 - Teachers to return filled parent-phone sheets; load them into empty `parentPhone` fields only.
-- Correct term dates in Settings; assign subjects to Creche to Primary 5; teachers create exams and enter scores.
+- Correct term dates on the Start of Term page (Admin/Accountant); assign subjects to Creche to Primary 5; teachers create exams and enter scores.
 - Run "Require all students to change password" only after ID cards are handed out.
 - Backup automation (nightly) not yet chosen.
 - Admin two-step login not yet built.
