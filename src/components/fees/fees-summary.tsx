@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintArea } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 
@@ -132,6 +133,7 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
   return (
     <div className="space-y-4">
       {/* Three categories */}
+      <PrintArea title="Payment categories">
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
@@ -167,9 +169,11 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
           </CardContent>
         </Card>
       </div>
+      </PrintArea>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* LEFT: money received */}
+        <PrintArea title="Paid, by class">
         <Card>
           <CardHeader>
             <CardTitle>Paid, by class</CardTitle>
@@ -208,8 +212,10 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
             </table>
           </CardContent>
         </Card>
+        </PrintArea>
 
         {/* RIGHT: debtors */}
+        <PrintArea title="Debtors, by class">
         <Card>
           <CardHeader>
             <CardTitle>Debtors, by class</CardTitle>
@@ -250,10 +256,12 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
             )}
           </CardContent>
         </Card>
+        </PrintArea>
       </div>
 
       {/* Names of those who have paid, class by class */}
       {payerGroups.length > 0 && (
+        <PrintArea title="Who has paid, by class">
         <Card>
           <CardHeader>
             <CardTitle>Who has paid</CardTitle>
@@ -308,10 +316,12 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
             ))}
           </CardContent>
         </Card>
+        </PrintArea>
       )}
 
       {/* Names of debtors, class by class */}
       {debtorGroups.length > 0 && (
+        <PrintArea title="Who owes what, by class">
         <Card>
           <CardHeader>
             <CardTitle>Who owes what</CardTitle>
@@ -362,6 +372,7 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
             ))}
           </CardContent>
         </Card>
+        </PrintArea>
       )}
     </div>
   );
