@@ -20,6 +20,7 @@ export const navItems: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["ADMIN", "MANAGER", "TEACHER", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "Users", href: "/dashboard/users", icon: Users, roles: ["ADMIN"] },
   { title: "My Children", href: "/dashboard/my-children", icon: HeartHandshake, roles: ["PARENT"] },
+  { title: "My Report Card", href: "/dashboard/my-results", icon: FileText, roles: ["STUDENT"] },
   { title: "Student Logins", href: "/dashboard/student-logins", icon: KeyRound, roles: ["ADMIN", "MANAGER"] },
   { title: "Parent Logins", href: "/dashboard/parent-logins", icon: KeyRound, roles: ["ADMIN", "MANAGER"] },
   { title: "Student ID Cards", href: "/dashboard/student-id-cards", icon: IdCard, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },

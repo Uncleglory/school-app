@@ -3,6 +3,7 @@ import type { NextAuthConfig } from "next-auth";
 const RESTRICTED_ROLES = ["STUDENT", "PARENT"];
 const RESTRICTED_ALLOWED_PREFIXES = [
   "/dashboard/my-children",
+  "/dashboard/my-results",
   "/dashboard/materials",
   "/dashboard/learning-library",
   "/dashboard/notifications",
@@ -67,7 +68,7 @@ export const authConfig = {
         if (isChangePassword) return true;
         if (role && RESTRICTED_ROLES.includes(role) &&
           !RESTRICTED_ALLOWED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
-          return Response.redirect(new URL(role === "PARENT" ? "/dashboard/my-children" : "/dashboard/materials", nextUrl));
+          return Response.redirect(new URL(role === "PARENT" ? "/dashboard/my-children" : "/dashboard/my-results", nextUrl));
         }
         if (role === "REGISTRAR" && pathname !== "/dashboard" &&
           !REGISTRAR_ALLOWED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
