@@ -10,6 +10,7 @@ import {
   updateFeeStructure,
 } from "@/server/actions/fees";
 import { Button } from "@/components/ui/button";
+import { PrintArea } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FeesSummary } from "@/components/fees/fees-summary";
@@ -343,6 +344,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
 
       {tab === "overview" && (
         <div className="space-y-4">
+        <PrintArea title="Fees totals">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Invoiced</CardTitle></CardHeader>
@@ -361,6 +363,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
             <CardContent><div className="text-2xl font-bold text-red-600">{stats.overdueCount}</div></CardContent>
           </Card>
         </div>
+        </PrintArea>
         <FeesSummary invoices={invoices} />
         </div>
       )}
@@ -516,6 +519,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
             </Card>
           )}
 
+          <PrintArea title="Fee structures">
           <Card>
             <CardContent className="pt-4">
               {structures.length === 0 ? (
@@ -570,10 +574,12 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
               )}
             </CardContent>
           </Card>
+          </PrintArea>
         </div>
       )}
 
       {tab === "invoices" && (
+        <PrintArea title="Invoices">
         <Card>
           <CardContent className="pt-4">
             {invoices.length === 0 ? (
@@ -634,6 +640,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
             )}
           </CardContent>
         </Card>
+        </PrintArea>
       )}
 
       {payOpen && (

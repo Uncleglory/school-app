@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomInt } from "crypto";
 import { db } from "@/lib/db";
 import { decryptSecret, verifyTotp } from "@/lib/totp";
+import { hashOtp, sameHash } from "@/lib/otp";
 
 const RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
@@ -21,7 +22,14 @@ export async function makeRecoveryCodes() {
   return { codes, hashes };
 }
 
-type FactorUser = { id: string; totpSecret: string | null; totpLastStep: number | null; recoveryCodes: string[] };
+type FactorUser = {
+  id: string;
+  totpSecret: string | null;
+  totpLastStep: number | null;
+  recoveryCodes: string[];
+  otpHash?: string | null;
+  otpExpires?: Date | null;
+};
 
 /**
  * Checks the second step of a sign-in: a 6-digit authenticator code (each code works once) or an unused recovery
@@ -33,6 +41,17 @@ export async function checkSecondFactor(user: FactorUser, raw: string | undefine
 
   const digits = code.replace(/\s/g, "");
   if (/^\d{6}$/.test(digits)) {
+    // A code sent by SMS or email: valid once, for a few minutes.
+    if (user.otpHash && user.otpExpires && user.otpExpires.getTime() > Date.now()) {
+      const h = hashOtp(user.id, digits);
+      if (sameHash(h, user.otpHash)) {
+        const res = await db.user.updateMany({
+          where: { id: user.id, otpHash: user.otpHash },
+          data: { otpHash: null, otpExpires: null },
+        });
+        if (res.count === 1) return true;
+      }
+    }
     const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
     if (!secret) return false;
     const step = verifyTotp(secret, digits);

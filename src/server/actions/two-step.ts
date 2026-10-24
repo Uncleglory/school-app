@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { decryptSecret, encryptSecret, generateSecret, otpauthUri, verifyTotp } from "@/lib/totp";
 import { checkSecondFactor, makeRecoveryCodes } from "@/lib/two-step";
+import { otpChannels } from "@/lib/otp";
 
 async function requireUser() {
   const session = await auth();
@@ -19,10 +20,10 @@ export async function getTwoStepStatus() {
   const session = await requireUser();
   const u = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { email: true, totpEnabled: true, recoveryCodes: true },
+    select: { id: true, email: true, phone: true, totpEnabled: true, recoveryCodes: true },
   });
   if (!u) throw new Error("Account not found");
-  return { email: u.email, enabled: u.totpEnabled, recoveryLeft: u.recoveryCodes.length };
+  return { email: u.email, enabled: u.totpEnabled, recoveryLeft: u.recoveryCodes.length, channels: otpChannels(u) };
 }
 
 /** Step 1 of turning it on: make a key for the authenticator app. Nothing is switched on until a code is confirmed. */

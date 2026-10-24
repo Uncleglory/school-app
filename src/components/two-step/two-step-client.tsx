@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
-export function TwoStepClient({ email, enabled, recoveryLeft }: { email: string; enabled: boolean; recoveryLeft: number }) {
+export function TwoStepClient({ email, enabled, recoveryLeft, channels }: { email: string; enabled: boolean; recoveryLeft: number; channels?: { sms?: string; email?: string } }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -169,12 +169,24 @@ export function TwoStepClient({ email, enabled, recoveryLeft }: { email: string;
           <CardHeader>
             <CardTitle className="text-base text-emerald-700">Status: ON</CardTitle>
             <CardDescription>
-              Signing in now needs your password and a code from your authenticator app. You have {recoveryLeft} recovery
+              Signing in now needs your password and a code from your authenticator app (or one sent by text or email). You have {recoveryLeft} recovery
               code{recoveryLeft === 1 ? "" : "s"} left.
               {recoveryLeft <= 2 ? " Consider turning it off and on again to get a fresh set." : ""}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="rounded-md border p-3 text-sm">
+              <p className="font-medium">Back-up ways to get in</p>
+              <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                <li>Authenticator app (main way)</li>
+                <li>{channels?.sms ? `Code by text message to ${channels.sms}` : "Text message: no valid phone number saved on your account"}</li>
+                <li>{channels?.email ? `Code by email to ${channels.email}` : "Email: no email saved"}</li>
+                <li>{recoveryLeft} recovery code{recoveryLeft === 1 ? "" : "s"}</li>
+              </ul>
+              <p className="mt-1 text-xs text-muted-foreground">
+                On the sign-in screen, after your password, tap "Text me a code" or "Email me a code". Each code works once and lasts 10 minutes. Emails may only reach the school's main address until the email domain is verified.
+              </p>
+            </div>
             <p className="text-sm font-medium">Turn it off</p>
             <div className="flex flex-wrap gap-2">
               <Input type="password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-56" autoComplete="current-password" />

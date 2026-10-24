@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { loginAction, type LoginState } from "@/server/actions/auth";
+import { loginAction, requestLoginOtp, type LoginState } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,16 @@ export default function LoginPage() {
   // Kept in state so they are not wiped when the page asks for the two-step code
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [otpMsg, setOtpMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [otpBusy, setOtpBusy] = useState(false);
+
+  async function sendCode(channel: "sms" | "email") {
+    setOtpBusy(true);
+    setOtpMsg(null);
+    const r = await requestLoginOtp(identifier, password, channel);
+    setOtpMsg({ ok: r.ok, text: r.message });
+    setOtpBusy(false);
+  }
 
   return (
     <div className="min-h-screen grid md:grid-cols-2">
@@ -121,6 +131,26 @@ export default function LoginPage() {
                   Open your authenticator app and type the 6-digit code for Glory Schools. Lost your phone? Type one of
                   your recovery codes instead.
                 </p>
+                {(state.channels?.sms || state.channels?.email) && (
+                  <div className="space-y-2 border-t pt-2">
+                    <p className="text-xs font-medium">Cannot use the app? Get a code another way:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {state.channels?.sms && (
+                        <Button type="button" variant="outline" size="sm" disabled={otpBusy || isPending} onClick={() => sendCode("sms")}>
+                          Text me a code ({state.channels.sms})
+                        </Button>
+                      )}
+                      {state.channels?.email && (
+                        <Button type="button" variant="outline" size="sm" disabled={otpBusy || isPending} onClick={() => sendCode("email")}>
+                          Email me a code ({state.channels.email})
+                        </Button>
+                      )}
+                    </div>
+                    {otpMsg && (
+                      <p className={`text-xs ${otpMsg.ok ? "text-emerald-700" : "text-destructive"}`}>{otpMsg.text}</p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
