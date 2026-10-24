@@ -386,3 +386,86 @@ export async function sendFeeReminders(data: { studentIds: string[]; message: st
   console.log(`[fee-reminder-sms] by ${session.user.id}: ${sent} sent, ${failed} failed, ${skipped} skipped`);
   return { sent, failed, skipped, errors };
 }
+
+
+// ─────────────────────────────────────────────
+// AUTOMATIC MESSAGES
+// ─────────────────────────────────────────────
+
+export async function getAutoSmsSettings() {
+  await requireSender();
+  const s = await db.schoolSettings.findFirst({ select: { smsOnPayment: true } });
+  return { smsOnPayment: s?.smsOnPayment ?? false };
+}
+
+/** Only the proprietor can switch automatic payment texts on or off. */
+export async function setSmsOnPayment(on: boolean) {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only the proprietor can change this");
+  const s = await db.schoolSettings.findFirst({ select: { id: true } });
+  if (!s) throw new Error("School settings not found");
+  await db.schoolSettings.update({ where: { id: s.id }, data: { smsOnPayment: on } });
+  return { smsOnPayment: on };
+}
+
+async function reportCardRecipients(termId: string, classId: string) {
+  const pub = await db.reportCardPublication.findUnique({
+    where: { termId_classId: { termId, classId } },
+    include: { term: { include: { academicYear: true } }, class: true },
+  });
+  if (!pub) throw new Error("Publish this class's report cards first");
+  const students = await db.student.findMany({
+    where: { status: "ACTIVE", classId },
+    select: { firstName: true, lastName: true, parentPhone: true },
+  });
+  const byPhone = new Map<string, string[]>();
+  let missing = 0;
+  for (const st of students) {
+    const phone = normalizeNgPhone(st.parentPhone);
+    if (!phone) {
+      missing++;
+      continue;
+    }
+    const list = byPhone.get(phone) ?? [];
+    list.push(st.firstName);
+    byPhone.set(phone, list);
+  }
+  return { pub, byPhone, missing };
+}
+
+function reportCardText(names: string[], termName: string) {
+  const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  const url = (process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "").replace(/\/$/, "");
+  return `Glory Schools: ${who}'s ${termName} report card is ready. Log in${url ? ` at ${url}` : ""} with this phone number to see it.`;
+}
+
+export async function previewReportCardSms(data: { termId: string; classId: string }) {
+  await requireSender();
+  const { pub, byPhone, missing } = await reportCardRecipients(data.termId, data.classId);
+  const first = Array.from(byPhone.values())[0];
+  return {
+    parents: byPhone.size,
+    missing,
+    sample: first ? reportCardText(first, pub.term.name) : "",
+  };
+}
+
+export async function sendReportCardSms(data: { termId: string; classId: string; expectedParents: number }) {
+  const session = await requireSender();
+  const { pub, byPhone } = await reportCardRecipients(data.termId, data.classId);
+  if (byPhone.size === 0) throw new Error("No parent phone numbers found in this class");
+  if (byPhone.size !== data.expectedParents) throw new Error("The list changed. Please preview again.");
+  if (byPhone.size > MAX_REMINDER_SEND) throw new Error(`Too many parents for one send (${byPhone.size}).`);
+
+  let sent = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  for (const [phone, names] of byPhone) {
+    const res = await sendBulkSms({ numbers: [phone], message: reportCardText(names, pub.term.name) });
+    sent += res.sent;
+    failed += res.failed;
+    for (const e of res.errors) if (!errors.includes(e)) errors.push(e);
+  }
+  console.log(`[report-card-sms] by ${session.user.id}: ${sent} sent, ${failed} failed`);
+  return { sent, failed, errors };
+}

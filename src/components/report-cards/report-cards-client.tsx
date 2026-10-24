@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { previewReportCardSms, sendReportCardSms } from "@/server/actions/messaging";
 import { publishReportCards, unpublishReportCards, type ReportCardData } from "@/server/actions/report-cards";
 import {
   buildCards,
@@ -310,6 +311,30 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
     }
   }
 
+  async function textParents() {
+    setPubBusy(true);
+    setPubMsg("");
+    try {
+      const pv = await previewReportCardSms({ termId: data.term!.id, classId: data.classId });
+      if (pv.parents === 0) {
+        setPubMsg("No valid parent phone numbers in this class.");
+        return;
+      }
+      const ok = confirm(
+        `Send ${pv.parents} text message${pv.parents === 1 ? "" : "s"} to the parents of ${data.className}?` +
+          (pv.missing ? `\n(${pv.missing} children have no valid parent number and will be skipped.)` : "") +
+          `\n\nExample:\n${pv.sample}`,
+      );
+      if (!ok) return;
+      const r = await sendReportCardSms({ termId: data.term!.id, classId: data.classId, expectedParents: pv.parents });
+      setPubMsg(`${r.sent} sent, ${r.failed} failed.${r.errors.length ? " " + r.errors.join(" ") : ""}`);
+    } catch (e: any) {
+      setPubMsg(e?.message || "Could not send the texts.");
+    } finally {
+      setPubBusy(false);
+    }
+  }
+
   async function unpublish() {
     setPubBusy(true);
     setPubMsg("");
@@ -429,6 +454,11 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
                 <Button type="button" onClick={publish} disabled={pubBusy || totalWeight <= 0 || withScores === 0}>
                   {pubBusy ? "Please wait..." : data.publication ? "Update published cards" : `Publish ${data.className} to parents`}
                 </Button>
+                {data.publication && (
+                  <Button type="button" variant="outline" onClick={textParents} disabled={pubBusy}>
+                    Text parents that cards are ready
+                  </Button>
+                )}
                 {data.publication && (
                   <Button type="button" variant="outline" onClick={unpublish} disabled={pubBusy}>
                     Take off parents&apos; view

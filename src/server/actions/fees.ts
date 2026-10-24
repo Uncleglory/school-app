@@ -321,10 +321,26 @@ export async function recordPayment(data: {
   });
 
   // Notify parents + admins (in-app + email + SMS)
-  const { notifyPayment } = await import("@/lib/notify");
+  const { notifyPayment, sendSms, normalizeNgPhone } = await import("@/lib/notify");
   const studentName = `${invoice.student.firstName} ${invoice.student.lastName}`;
   const amountStr = `₦${data.amount.toLocaleString()}`;
   const balanceStr = `₦${total.minus(newPaid).toNumber().toLocaleString()}`;
+
+  // Parent SMS: only when the proprietor has turned "text parents when a payment is recorded" on.
+  try {
+    const settings = await db.schoolSettings.findFirst({ select: { smsOnPayment: true } });
+    const phone = normalizeNgPhone(invoice.student.parentPhone);
+    if (settings?.smsOnPayment && phone) {
+      const plain = (n: number) => "N" + Math.round(n).toLocaleString("en-NG");
+      const first = invoice.student.firstName;
+      await sendSms({
+        to: phone,
+        message: `Glory Schools: payment of ${plain(data.amount)} received for ${first}. Receipt ${receiptNo}. Balance: ${plain(total.minus(newPaid).toNumber())}.`,
+      });
+    }
+  } catch (e) {
+    console.error("[payment-sms] failed", e);
+  }
 
   for (const g of invoice.student.guardians) {
     await db.notification.create({
@@ -338,7 +354,8 @@ export async function recordPayment(data: {
     });
     notifyPayment({
       recipientEmail: g.parent.user.email,
-      recipientPhone: g.parent.user.phone,
+      // No SMS here: parent texts are sent below, only when the owner has switched them on
+      recipientPhone: null,
       studentName,
       amount: amountStr,
       receiptNo,
