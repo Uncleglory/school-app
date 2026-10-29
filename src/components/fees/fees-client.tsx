@@ -14,6 +14,8 @@ import { PrintArea } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FeesSummary } from "@/components/fees/fees-summary";
+import { FeesCollections } from "@/components/fees/fees-collections";
+import type { CollectionSummary } from "@/lib/fee-collections";
 import { Label } from "@/components/ui/label";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Wallet, FileText, CreditCard, Plus, Zap, Pencil, EyeOff, Banknote, Trash2 } from "lucide-react";
@@ -49,6 +51,7 @@ interface Props {
   years: { id: string; name: string }[];
   terms: { id: string; name: string; academicYearId: string }[];
   classes: { id: string; name: string }[];
+  collections?: CollectionSummary | null;
   userRole: string;
 }
 
@@ -62,7 +65,7 @@ function className(inv: Invoice) {
   return inv.student.class?.name || UNASSIGNED;
 }
 
-export function FeesClient({ structures, invoices, stats, years, terms, classes, userRole }: Props) {
+export function FeesClient({ structures, invoices, stats, years, terms, classes, collections, userRole }: Props) {
   const [tab, setTab] = useState<"overview" | "structures" | "invoices">("overview");
   const [isPending, startTransition] = useTransition();
   const [showCreate, setShowCreate] = useState(false);
@@ -364,6 +367,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
           </Card>
         </div>
         </PrintArea>
+        {collections && <FeesCollections data={collections} />}
         <FeesSummary invoices={invoices} />
         </div>
       )}

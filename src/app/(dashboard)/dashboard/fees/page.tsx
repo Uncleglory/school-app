@@ -8,6 +8,7 @@ import {
   getTerms,
 } from "@/server/actions/fees";
 import { getClassesForFees } from "@/server/actions/receipts";
+import { getCollectionSummary } from "@/server/actions/fee-collections";
 import Link from "next/link";
 import { FeesClient } from "@/components/fees/fees-client";
 
@@ -18,13 +19,16 @@ export default async function FeesPage() {
     redirect("/dashboard");
   }
 
-  const [structures, invoices, stats, years, terms, classes] = await Promise.all([
+  const canSeeCollections = ["ADMIN", "ACCOUNTANT"].includes(session.user.role);
+
+  const [structures, invoices, stats, years, terms, classes, collections] = await Promise.all([
     getFeeStructures(),
     getInvoices(),
     getFeeStats(),
     getAcademicYears(),
     getTerms(),
     getClassesForFees(),
+    canSeeCollections ? getCollectionSummary() : Promise.resolve(null),
   ]);
 
   return (
@@ -61,6 +65,7 @@ export default async function FeesPage() {
         years={JSON.parse(JSON.stringify(years))}
         terms={JSON.parse(JSON.stringify(terms))}
         classes={classes}
+        collections={collections}
         userRole={session.user.role}
       />
     </div>
