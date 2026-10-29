@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getExams, getSubjects, getStudentsByClass } from "@/server/actions/exams";
 import { getAcademicYears, getTerms } from "@/server/actions/fees";
 import { getClasses } from "@/server/actions/attendance";
@@ -25,6 +26,12 @@ export default async function ExamsPage() {
         <p className="text-muted-foreground">
           Create exams, enter marks, publish results and generate report cards.
         </p>
+        <Link
+          href="/dashboard/exams/questions"
+          className="mt-2 inline-block text-sm font-medium underline"
+        >
+          Exam questions →
+        </Link>
       </div>
 
       <ExamsClient
