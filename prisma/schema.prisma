@@ -184,6 +184,7 @@ model Class {
   libraryItems  LibraryItem[]
   feeStructures FeeStructure[]
   reportCardPublications ReportCardPublication[]
+  examQuestions ExamQuestion[]
 }
 
 enum SubjectLevel {
@@ -202,6 +203,7 @@ model Subject {
   materials    TeachingMaterial[]
   libraryItems LibraryItem[]
   results      ExamResult[]
+  examQuestions ExamQuestion[]
 }
 model ClassSubject {
   id        String  @id @default(cuid())
@@ -483,7 +485,8 @@ model Exam {
   isPublished    Boolean   @default(false)
   createdAt      DateTime  @default(now())
 
-  results ExamResult[]
+  results   ExamResult[]
+  questions ExamQuestion[]
 }
 
 model ExamResult {
@@ -506,6 +509,30 @@ model ExamResult {
   @@unique([examId, studentId, subjectId])
   @@index([studentId])
   @@index([examId])
+}
+
+// One question of an exam paper, for a class and subject.
+// section is OBJECTIVE or THEORY; options and correctAnswer are used by objective questions only.
+model ExamQuestion {
+  id            String   @id @default(cuid())
+  examId        String
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  classId       String
+  class         Class    @relation(fields: [classId], references: [id])
+  subjectId     String
+  subject       Subject  @relation(fields: [subjectId], references: [id])
+  section       String
+  number        Int
+  questionText  String
+  optionA       String?
+  optionB       String?
+  optionC       String?
+  optionD       String?
+  correctAnswer String?
+  marks         Int      @default(1)
+  createdAt     DateTime @default(now())
+
+  @@index([examId, classId, subjectId])
 }
 
 // ───────── SCHOOL SETTINGS ─────────
