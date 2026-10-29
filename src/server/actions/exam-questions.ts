@@ -1,0 +1,180 @@
+"use server";
+
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+import { revalidatePath } from "next/cache";
+import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
+
+const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
+
+async function requireAccess(classId: string, subjectId: string) {
+  const session = await auth();
+  if (!session?.user || !ROLES.includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+  if (session.user.role === "TEACHER") {
+    const assignments = await getTeacherAssignments(session.user.id);
+    if (!teacherHasSubjectAssignment(assignments, classId, subjectId)) {
+      throw new Error("You can only work on your assigned class and subject");
+    }
+  }
+  return session;
+}
+
+// Subjects offered by a class (all subjects if the class has none set up yet)
+export async function getClassSubjects(classId: string) {
+  const session = await auth();
+  if (!session?.user || !ROLES.includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+  const teacher =
+    session.user.role === "TEACHER" ? await getTeacherAssignments(session.user.id) : null;
+  if (teacher && !teacher.classIds.includes(classId)) {
+    throw new Error("You can only view your assigned classes");
+  }
+
+  const classSubjects = await db.classSubject.findMany({
+    where: { classId, ...(teacher ? { teacherId: teacher.staffId ?? "none" } : {}) },
+    include: { subject: { select: { id: true, name: true } } },
+  });
+  let subjects = classSubjects.map((cs) => cs.subject);
+  if (subjects.length === 0 && !teacher) {
+    subjects = await db.subject.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
+  }
+  subjects.sort((a, b) => a.name.localeCompare(b.name));
+  return subjects;
+}
+
+// How many objective / theory questions each subject has for this exam and class
+export async function getQuestionCounts(examId: string, classId: string) {
+  const session = await auth();
+  if (!session?.user || !ROLES.includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+  const rows = await db.examQuestion.groupBy({
+    by: ["subjectId", "section"],
+    where: { examId, classId },
+    _count: { _all: true },
+  });
+  const counts: Record<string, { objective: number; theory: number }> = {};
+  for (const r of rows) {
+    const entry = (counts[r.subjectId] ??= { objective: 0, theory: 0 });
+    if (r.section === "OBJECTIVE") entry.objective = r._count._all;
+    else entry.theory = r._count._all;
+  }
+  return counts;
+}
+
+export async function getQuestionSet(examId: string, classId: string, subjectId: string) {
+  await requireAccess(classId, subjectId);
+  const rows = await db.examQuestion.findMany({
+    where: { examId, classId, subjectId },
+    orderBy: [{ section: "asc" }, { number: "asc" }],
+  });
+  return rows.map((q) => ({
+    id: q.id,
+    section: q.section,
+    number: q.number,
+    questionText: q.questionText,
+    optionA: q.optionA,
+    optionB: q.optionB,
+    optionC: q.optionC,
+    optionD: q.optionD,
+    correctAnswer: q.correctAnswer,
+    marks: q.marks,
+  }));
+}
+
+export async function saveQuestions(data: {
+  examId: string;
+  classId: string;
+  subjectId: string;
+  objectiveMarks: number;
+  theoryMarks: number;
+  replace: boolean;
+  questions: {
+    section: "OBJECTIVE" | "THEORY";
+    questionText: string;
+    optionA?: string;
+    optionB?: string;
+    optionC?: string;
+    optionD?: string;
+    correctAnswer?: string;
+  }[];
+}) {
+  await requireAccess(data.classId, data.subjectId);
+
+  if (data.questions.length === 0) throw new Error("There are no questions to save");
+  if (data.questions.length > 200) throw new Error("Save at most 200 questions at a time");
+  for (const m of [data.objectiveMarks, data.theoryMarks]) {
+    if (!Number.isInteger(m) || m < 1 || m > 100) {
+      throw new Error("Marks must be a whole number from 1 to 100");
+    }
+  }
+
+  const [exam, klass, subject] = await Promise.all([
+    db.exam.findUnique({ where: { id: data.examId }, select: { id: true } }),
+    db.class.findUnique({ where: { id: data.classId }, select: { id: true } }),
+    db.subject.findUnique({ where: { id: data.subjectId }, select: { id: true } }),
+  ]);
+  if (!exam || !klass || !subject) throw new Error("Exam, class or subject not found");
+
+  const saved = await db.$transaction(async (tx) => {
+    if (data.replace) {
+      await tx.examQuestion.deleteMany({
+        where: { examId: data.examId, classId: data.classId, subjectId: data.subjectId },
+      });
+    }
+    const existing = await tx.examQuestion.groupBy({
+      by: ["section"],
+      where: { examId: data.examId, classId: data.classId, subjectId: data.subjectId },
+      _max: { number: true },
+    });
+    const next: Record<string, number> = { OBJECTIVE: 0, THEORY: 0 };
+    for (const e of existing) next[e.section] = e._max.number ?? 0;
+
+    const rows = data.questions.map((q) => {
+      const section = q.section === "OBJECTIVE" ? "OBJECTIVE" : "THEORY";
+      next[section] += 1;
+      const text = q.questionText.trim();
+      if (!text) throw new Error("A question has no text");
+      const answer = q.correctAnswer?.trim().toUpperCase() || null;
+      if (answer && !["A", "B", "C", "D"].includes(answer)) {
+        throw new Error("The correct answer must be A, B, C or D");
+      }
+      return {
+        examId: data.examId,
+        classId: data.classId,
+        subjectId: data.subjectId,
+        section,
+        number: next[section],
+        questionText: text,
+        optionA: section === "OBJECTIVE" ? q.optionA?.trim() || null : null,
+        optionB: section === "OBJECTIVE" ? q.optionB?.trim() || null : null,
+        optionC: section === "OBJECTIVE" ? q.optionC?.trim() || null : null,
+        optionD: section === "OBJECTIVE" ? q.optionD?.trim() || null : null,
+        correctAnswer: section === "OBJECTIVE" ? answer : null,
+        marks: section === "OBJECTIVE" ? data.objectiveMarks : data.theoryMarks,
+      };
+    });
+    await tx.examQuestion.createMany({ data: rows });
+    return rows.length;
+  });
+
+  revalidatePath("/dashboard/exams/questions");
+  return { saved };
+}
+
+export async function deleteQuestion(id: string) {
+  const q = await db.examQuestion.findUnique({
+    where: { id },
+    select: { classId: true, subjectId: true },
+  });
+  if (!q) throw new Error("Question not found");
+  await requireAccess(q.classId, q.subjectId);
+  await db.examQuestion.delete({ where: { id } });
+  revalidatePath("/dashboard/exams/questions");
+}
