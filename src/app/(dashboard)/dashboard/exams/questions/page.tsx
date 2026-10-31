@@ -18,7 +18,12 @@ export default async function ExamQuestionsPage() {
         <Link href="/dashboard/exams" className="text-sm text-muted-foreground underline">
           ← Back to Exams
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">Exam Questions</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">Exam Questions</h1>
+          {["ADMIN", "MANAGER"].includes(session.user.role) && (
+            <Link href="/dashboard/exams/bulk-import" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Bulk import papers</Link>
+          )}
+        </div>
         <p className="text-muted-foreground">
           Choose an exam, class and subject, then view, paste in or remove the questions for that paper.
         </p>

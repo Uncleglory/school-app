@@ -1,0 +1,34 @@
+name: Validate school app
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_app
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: ESLint changed examination files
+        run: >-
+          npx eslint
+          src/lib/exam-question-parse.ts
+          src/server/actions/exam-questions.ts
+          src/server/actions/exam-bulk-import.ts
+          src/components/exams/questions-client.tsx
+          src/components/exams/bulk-import-client.tsx
+          'src/app/(dashboard)/dashboard/exams/questions/page.tsx'
+          'src/app/(dashboard)/dashboard/exams/bulk-import/page.tsx'

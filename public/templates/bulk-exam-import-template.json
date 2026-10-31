@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "examName": "First Term Examination",
+  "academicYear": "2026/2027",
+  "term": "First Term",
+  "papers": [
+    {
+      "class": "Primary 1",
+      "subject": "Mathematics",
+      "objective": [
+        {
+          "question": "What is 2 + 3?",
+          "options": {
+            "A": "4",
+            "B": "5",
+            "C": "6",
+            "D": "7"
+          },
+          "answer": "B",
+          "marks": 1
+        }
+      ],
+      "theory": [
+        {
+          "question": "Write the numbers from 1 to 5.",
+          "markingGuide": "Award marks for the correct sequence.",
+          "marks": 5
+        }
+      ]
+    }
+  ]
+}
