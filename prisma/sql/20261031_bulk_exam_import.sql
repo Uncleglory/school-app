@@ -1,6 +1,6 @@
-ALTER TABLE "ExamQuestion" ADD COLUMN "markingGuide" TEXT;
+ALTER TABLE "ExamQuestion" ADD COLUMN IF NOT EXISTS "markingGuide" TEXT;
 
-CREATE TABLE "ExamImportBatch" (
+CREATE TABLE IF NOT EXISTS "ExamImportBatch" (
   "id" TEXT NOT NULL,
   "examId" TEXT NOT NULL,
   "createdById" TEXT NOT NULL,
@@ -14,5 +14,5 @@ CREATE TABLE "ExamImportBatch" (
   CONSTRAINT "ExamImportBatch_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
-CREATE UNIQUE INDEX "ExamImportBatch_examId_contentHash_key" ON "ExamImportBatch"("examId", "contentHash");
-CREATE INDEX "ExamImportBatch_examId_createdAt_idx" ON "ExamImportBatch"("examId", "createdAt");
+CREATE UNIQUE INDEX IF NOT EXISTS "ExamImportBatch_examId_contentHash_key" ON "ExamImportBatch"("examId", "contentHash");
+CREATE INDEX IF NOT EXISTS "ExamImportBatch_examId_createdAt_idx" ON "ExamImportBatch"("examId", "createdAt");
