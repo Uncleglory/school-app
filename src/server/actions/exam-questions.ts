@@ -84,6 +84,7 @@ export async function getQuestionSet(examId: string, classId: string, subjectId:
     optionC: q.optionC,
     optionD: q.optionD,
     correctAnswer: q.correctAnswer,
+    markingGuide: q.markingGuide,
     marks: q.marks,
   }));
 }
@@ -103,6 +104,7 @@ export async function saveQuestions(data: {
     optionC?: string;
     optionD?: string;
     correctAnswer?: string;
+    markingGuide?: string;
   }[];
 }) {
   await requireAccess(data.classId, data.subjectId);
@@ -157,6 +159,7 @@ export async function saveQuestions(data: {
         optionC: section === "OBJECTIVE" ? q.optionC?.trim() || null : null,
         optionD: section === "OBJECTIVE" ? q.optionD?.trim() || null : null,
         correctAnswer: section === "OBJECTIVE" ? answer : null,
+        markingGuide: section === "THEORY" ? q.markingGuide?.trim() || null : null,
         marks: section === "OBJECTIVE" ? data.objectiveMarks : data.theoryMarks,
       };
     });

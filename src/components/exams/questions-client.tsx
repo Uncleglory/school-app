@@ -24,6 +24,7 @@ interface Question {
   optionC: string | null;
   optionD: string | null;
   correctAnswer: string | null;
+  markingGuide: string | null;
   marks: number;
 }
 
@@ -325,6 +326,7 @@ export function QuestionsClient({
                           Delete
                         </button>
                       </div>
+                      {q.markingGuide && <p className="mt-2 whitespace-pre-line rounded bg-muted/40 p-2 text-xs"><strong>Teacher marking guide:</strong> {q.markingGuide}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>
                     </div>
                   ))}

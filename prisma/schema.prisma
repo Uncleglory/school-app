@@ -137,6 +137,7 @@ model User {
   loans             BookLoan[]
   markedAttendances StudentAttendance[] @relation("MarkedBy")
   examResultsEntered ExamResult[]
+  examImports        ExamImportBatch[]
 }
 
 // ───────── ACADEMIC STRUCTURE ─────────
@@ -486,7 +487,8 @@ model Exam {
   createdAt      DateTime  @default(now())
 
   results   ExamResult[]
-  questions ExamQuestion[]
+  questions      ExamQuestion[]
+  importBatches  ExamImportBatch[]
 }
 
 model ExamResult {
@@ -529,10 +531,27 @@ model ExamQuestion {
   optionC       String?
   optionD       String?
   correctAnswer String?
+  markingGuide  String?
   marks         Int      @default(1)
   createdAt     DateTime @default(now())
 
   @@index([examId, classId, subjectId])
+}
+
+model ExamImportBatch {
+  id             String   @id @default(cuid())
+  examId         String
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  fileName       String
+  contentHash    String
+  totalPapers    Int
+  totalQuestions Int
+  createdAt      DateTime @default(now())
+
+  @@unique([examId, contentHash])
+  @@index([examId, createdAt])
 }
 
 // ───────── SCHOOL SETTINGS ─────────
