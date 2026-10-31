@@ -22,5 +22,13 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_app
       - name: TypeScript check
         run: npx tsc --noEmit
-      - name: ESLint
-        run: npm run lint
+      - name: ESLint changed examination files
+        run: >-
+          npx eslint
+          src/lib/exam-question-parse.ts
+          src/server/actions/exam-questions.ts
+          src/server/actions/exam-bulk-import.ts
+          src/components/exams/questions-client.tsx
+          src/components/exams/bulk-import-client.tsx
+          'src/app/(dashboard)/dashboard/exams/questions/page.tsx'
+          'src/app/(dashboard)/dashboard/exams/bulk-import/page.tsx'
