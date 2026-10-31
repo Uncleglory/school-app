@@ -152,7 +152,7 @@ export function StudentLoginsClient({ classes }: { classes: ClassRow[] }) {
         <CardHeader>
           <CardTitle className="text-base">Choose the classes</CardTitle>
           <CardDescription>
-            Students log in with their admission number and a password. Parents of younger children use their child's login.
+            Students log in with their admission number and a password. Parents of younger children use their child&apos;s login.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

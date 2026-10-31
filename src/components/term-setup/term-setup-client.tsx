@@ -173,7 +173,7 @@ export function TermSetupClient({ data }: { data: TermSetupData }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>2. Copy last term's fees</CardTitle>
+          <CardTitle>2. Copy last term&apos;s fees</CardTitle>
           <CardDescription>Copies the fee list (names, classes, amounts) into the new term. No invoice is made. Adjust any amount afterwards on the Fees page.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">

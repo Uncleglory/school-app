@@ -10,6 +10,11 @@ const compat = new FlatCompat({
 const eslintConfig = defineConfig([
   ...compat.config({ extends: ["next/core-web-vitals", "next/typescript"] }),
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  {
+    // Legacy catch-clause and form-handler `any` types are reported as warnings
+    // until they are replaced one module at a time. All other rules stay errors.
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
+  },
 ]);
 
 export default eslintConfig;

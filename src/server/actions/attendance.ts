@@ -2,7 +2,7 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { AttendanceStatus, NotificationType, Role } from "@prisma/client";
+import { AttendanceStatus, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 // ─────────────────────────────────────────────

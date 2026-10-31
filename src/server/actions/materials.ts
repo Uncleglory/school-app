@@ -2,7 +2,7 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { MaterialType, Role } from "@prisma/client";
+import { MaterialType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
 

@@ -96,7 +96,6 @@ export function LearningLibraryClient({
   classes,
   subjects,
   userRole,
-  studentClass,
 }: {
   initialBrowseData: BrowseData;
   classes: { id: string; name: string }[];
@@ -385,7 +384,6 @@ export function LearningLibraryClient({
 
   const noMaterials = browseData.totalItems === 0;
   const currentItems = searching ? searchResults : browseData.items;
-  const currentTotal = searching ? searchTotal : browseData.filteredTotal;
 
   return (
     <div className="space-y-5">

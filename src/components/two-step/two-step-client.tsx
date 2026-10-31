@@ -184,7 +184,7 @@ export function TwoStepClient({ email, enabled, recoveryLeft, channels }: { emai
                 <li>{recoveryLeft} recovery code{recoveryLeft === 1 ? "" : "s"}</li>
               </ul>
               <p className="mt-1 text-xs text-muted-foreground">
-                On the sign-in screen, after your password, tap "Text me a code" or "Email me a code". Each code works once and lasts 10 minutes. Emails may only reach the school's main address until the email domain is verified.
+                On the sign-in screen, after your password, tap &quot;Text me a code&quot; or &quot;Email me a code&quot;. Each code works once and lasts 10 minutes. Emails may only reach the school&apos;s main address until the email domain is verified.
               </p>
             </div>
             <p className="text-sm font-medium">Turn it off</p>

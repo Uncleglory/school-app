@@ -2,7 +2,6 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments } from "@/server/teacher-access";
 
