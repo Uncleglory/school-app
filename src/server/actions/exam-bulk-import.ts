@@ -121,6 +121,8 @@ export async function saveBulkExamImport(examId: string, fileName: string, paylo
   if (!toImport.length) throw new Error("There are no new papers to import. Existing papers were not changed.");
   const questionsImported = toImport.reduce((sum, p) => sum + p.objective.length + p.theory.length, 0);
   const batch = await db.$transaction(async (tx) => {
+    const liveExam = await tx.exam.findUnique({ where: { id: examId }, select: { isPublished: true } });
+    if (!liveExam || liveExam.isPublished) throw new Error("The examination was published or removed after preview. Nothing was imported.");
     const previous = await tx.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash: prepared.contentHash } }, select: { id: true } });
     if (previous) throw new Error("This exact package has already been imported.");
     for (const paper of toImport) {
@@ -133,7 +135,7 @@ export async function saveBulkExamImport(examId: string, fileName: string, paylo
       await tx.examQuestion.createMany({ data: rows });
     }
     return tx.examImportBatch.create({ data: { examId, createdById: prepared.session.user.id, fileName: prepared.cleanName, contentHash: prepared.contentHash, totalPapers: toImport.length, totalQuestions: questionsImported } });
-  });
+  }, { isolationLevel: "Serializable" });
   revalidatePath("/dashboard/exams/questions");
   revalidatePath("/dashboard/exams/bulk-import");
   return { batchId: batch.id, papersImported: toImport.length, papersSkipped: prepared.papers.length - toImport.length, questionsImported };
