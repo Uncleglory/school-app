@@ -24,4 +24,4 @@ The administrator-only importer is available at `/dashboard/exams/bulk-import`. 
 
 ## Database migration
 
-The migration adds a nullable `ExamQuestion.markingGuide` column and an `ExamImportBatch` audit table. It is additive and does not alter or delete existing exam records. Apply it before deploying the application version that uses the new Prisma fields.
+The SQL is also stored at `prisma/sql/20261031_bulk_exam_import.sql` in the repository convention. It adds a nullable `ExamQuestion.markingGuide` column and an `ExamImportBatch` audit table. It is additive and does not alter or delete existing exam records. Apply it to both Neon `production` and `preview-testing` branches before merging/deploying the application version that uses the new Prisma fields.
