@@ -342,7 +342,7 @@ export function AttendanceClient({
         <CardContent className="pt-4 text-sm text-blue-900">
           <p className="font-medium mb-1">How alerts work</p>
           <ul className="list-disc list-inside space-y-0.5 text-blue-800/80">
-            <li>Marking a student <strong>Absent</strong> or <strong>Late</strong> instantly creates notifications for all Admins and the student's parents.</li>
+            <li>Marking a student <strong>Absent</strong> or <strong>Late</strong> instantly creates notifications for all Admins and the student&apos;s parents.</li>
             <li>Marking a staff member <strong>Absent</strong> or <strong>Late</strong> alerts all Admins.</li>
             <li>You can change the status later — the latest mark is kept.</li>
           </ul>

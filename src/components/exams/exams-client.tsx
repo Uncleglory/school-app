@@ -31,7 +31,7 @@ interface Props {
   userRole: string;
 }
 
-export function ExamsClient({ exams, years, terms, subjects, classes, students, userRole }: Props) {
+export function ExamsClient({ exams, years, terms, subjects, students, userRole }: Props) {
   const [isPending, startTransition] = useTransition();
   const [showCreate, setShowCreate] = useState(false);
   const [enterMode, setEnterMode] = useState(false);
