@@ -35,6 +35,7 @@ export const navItems: NavItem[] = [
   { title: "Start of Term", href: "/dashboard/term-setup", icon: CalendarRange, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Fee Clearance", href: "/dashboard/fees/clearance", icon: BadgeCheck, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Exams", href: "/dashboard/exams", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Bulk Exam Import", href: "/dashboard/exams/bulk-import", icon: FileText, roles: ["ADMIN", "MANAGER"] },
   { title: "Results", href: "/dashboard/results", icon: Trophy, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Report Cards", href: "/dashboard/report-cards", icon: FileText, roles: ["ADMIN", "MANAGER"] },
   { title: "Message Parents", href: "/dashboard/messages", icon: MessageSquare, roles: ["ADMIN", "MANAGER"] },
