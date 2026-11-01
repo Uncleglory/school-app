@@ -29,7 +29,9 @@ ADMIN (proprietor), MANAGER (school director / "School Manager"; everything exce
 - New logins must change their password at first sign-in.
 
 ## 4. Where things live (main pages)
-Students, Classes, Attendance (+ Summary), Fees (+ Clearance, Receipts), Exams, Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Reports (Admin/Manager), Settings (Admin), Users (Admin), My Children (parents).
+Students, Classes, Subjects, Attendance (+ Summary), Fees (+ Collections dashboard, Clearance, Receipts), Exams (Questions, By Class, Print, Bulk Import, Report Card), Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Work Hub (tasks, projects, routines; Admin/Manager), File Storage (Admin), Two-Step Login, Reports (Admin), Settings (Admin), Users (Admin), My Children and My Results (parents and students).
+
+Automated jobs: a Friday weekly summary email (Vercel Cron, 16:00 Lagos, protected by `CRON_SECRET`) and a nightly encrypted database backup (section 8).
 
 Printing pages (clearance passes, receipts, report cards, ID cards) share one pattern: a hidden print area plus an `@media print` block that hides the sidebar. Copy that pattern for new printable pages.
 
@@ -48,9 +50,11 @@ Printing pages (clearance passes, receipts, report cards, ID cards) share one pa
 2. New branch from `main` (`feat/...`, `fix/...`, `docs/...`).
 3. If the database needs a change: restore point, then additive SQL, then code.
 4. Commit, push, open a pull request.
-5. Wait for the Vercel preview to report success.
+5. Wait for the Vercel preview and the "Validate school app" check (schema, type check, tests) to report success.
 6. Merge only if the owner has authorised merging (currently they have). Confirm production deployed (`main` status green).
 7. Update this handbook if a rule or page changed.
+
+Do not push straight to `main`, even for small tweaks such as layout or font sizes. A direct push goes live as soon as it builds, and on 1 Nov two direct pushes failed to build before a third fixed them. Tools that only suggest changes (Codex, ChatGPT) must open a pull request, and a pull request marked draft is not ready to merge.
 
 ## 7. Money and messages
 - Fees: Invoice (amount, amountPaid, status UNPAID / PARTIALLY_PAID / PAID / OVERDUE / WAIVED) and Payment (receipt numbers `RCP-...`). Recorded from the paper ledger by the owner via Claude. Never change recorded payments without being asked.
@@ -60,17 +64,20 @@ Printing pages (clearance passes, receipts, report cards, ID cards) share one pa
 
 ## 8. Backups
 - A spreadsheet backup of students, fees, payments and staff is kept in the Drive folder "Glory Schools Backups" (talk2gloryschool@gmail.com), made on request each Friday.
+- A nightly encrypted copy of the whole database runs at 02:30 Lagos time (GitHub Actions workflow "Nightly database backup"). It is kept as a GitHub artifact for 30 days and can also be run on demand from the Actions tab. It uses the read-only `backup_reader` login and two repository secrets (`BACKUP_DATABASE_URL`, `BACKUP_PASSPHRASE`). The passphrase is held by the owner; without it the files cannot be opened.
 - Neon backup branches before risky changes (section 2).
-- Restoring is done from Neon; ask the owner before restoring anything.
+- Restoring is done from Neon or from a decrypted nightly copy; ask the owner before restoring anything.
 
 ## 9. Open items (keep this list current)
-- Request the Africa's Talking sender ID; verify the Resend domain.
-- Upload the remaining student photos (Vercel Blob storage was suspended until 23 Oct); consider a storage upgrade.
-- Teachers to return filled parent-phone sheets; load them into empty `parentPhone` fields only.
-- Correct term dates on the Start of Term page (Admin/Accountant); assign subjects to Creche to Primary 5; teachers create exams and enter scores.
+- Request the Africa's Talking sender ID; verify the Resend domain (parent emails and the Friday summary depend on it).
+- Upload the remaining student photos; check File Storage (Admin) before deciding on a storage upgrade.
+- Teachers to return filled parent-phone sheets; load them into empty `parentPhone` fields only. Several parents share one phone number (siblings); that is expected.
+- Correct term dates on the Start of Term page (Admin/Accountant); teachers create exams and enter scores. No exam scores, teaching materials or published report cards have been entered yet.
+- Exam bank: first-term questions for every class are loaded into the one "First term" exam. Quick Mark (type each pupil's A-D answers, the app marks them against the stored key) is not built yet. Exam papers from the owner are the first step.
 - Run "Require all students to change password" only after ID cards are handed out.
-- Backup automation (nightly) not yet chosen.
-- Admin two-step login not yet built.
+- Two-Step Login is on for one of the two admin accounts. The second admin account and the Manager account have not switched it on yet (menu item "Two-Step Login").
+- Pull request #61 (replace exam papers) is a draft from another assistant and needs the review notes before it can merge. Dependabot upgrades to Prisma 7 and TypeScript 7 are major version jumps: test in a preview first, never merge blindly.
+- No automated tests cover the main app yet; CI runs the schema check and type check, and lints the exam files only.
 
 ## 10. Working with several assistants
 - **Claude** (with GitHub, Vercel, Neon, Drive): builds and applies changes, runs the workflow in section 6.
