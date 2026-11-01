@@ -15,19 +15,15 @@ The administrator-only importer is available at `/dashboard/exams/bulk-import`. 
 - Only ADMIN and MANAGER can preview, import, and view import history.
 - Published exams are blocked.
 - Validation and preview happen before any write.
-- Existing class/subject papers are skipped; they are never replaced or deleted.
+- Append mode skips existing class/subject papers and never replaces them.
+- Replacement mode is a separate, explicit confirmation path. It replaces only the exact class/subject papers in the preview for the selected unpublished exam.
+- Replacement preview fingerprints existing question rows; the server checks the same fingerprints again before and inside a serializable transaction. A changed paper aborts the whole replacement.
 - The exact same package cannot be imported twice into the same exam.
 - All new papers and the import audit record are saved in one transaction.
 - A failed transaction leaves the database unchanged.
-- Primary 1-6, JSS 1-3, and SS 1-3 count conventions (20/25/30 objectives and 5 theory) are warnings, not hard limits.
+- Primary 1-6, JSS 1-3, and SS 1-3 require exactly 20/25/30 objective questions respectively and exactly 5 theory questions.
 - Theory marking guides are stored separately from question text and are shown only in the staff question-management view.
 
 ## Database migration
 
 The SQL is also stored at `prisma/sql/20261031_bulk_exam_import.sql` in the repository convention. It adds a nullable `ExamQuestion.markingGuide` column and an `ExamImportBatch` audit table. It is additive and does not alter or delete existing exam records. Apply it to both Neon `production` and `preview-testing` branches before merging/deploying the application version that uses the new Prisma fields.
-
-## Replacing existing papers
-
-Replacement is handled by the separate administrator-only `replaceBulkExamImport` action. It is intentionally separate from `saveBulkExamImport`, which remains append-only. The replacement action operates only on the selected unpublished examination and the exact class/subject pairs included in the validated package. It checks that the targeted row counts have not changed since preview, deletes and recreates those question rows in one serializable transaction, and records the import batch. It does not delete the parent examination or touch results, students, staff, fees, classes, subjects, or papers not listed in the package.
-
-A dedicated UI preview and explicit confirmation step, plus automated tests for replacement scope, concurrency, published-exam rejection, duplicate batches and transaction rollback, are required before enabling this action in production.
