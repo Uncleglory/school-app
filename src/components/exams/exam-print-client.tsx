@@ -15,12 +15,30 @@ type Paper = Awaited<ReturnType<typeof getPrintablePaper>>;
 
 const SELECT = "flex h-9 w-full rounded-md border px-3 text-sm";
 
-/** KG, Nursery, Prep and similar lower classes need bigger print type. */
+/** Creche, KG1–2, Nursery 1–3 and similar lower classes need bigger print type. */
 function isLowerClass(name: string) {
-  const n = name.toLowerCase().replace(/[._-]/g, " ");
-  return /\b(kg|k\s?g|nursery|nurs|ns|creche|cr\u00e8che|prep|play\s?group|pre\s?nursery|pre\s?school|reception)\b/.test(
-    n
-  );
+  const n = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // strip accents (crèche → creche)
+    .replace(/[._\/\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Creche / Kreche / Kretsch / Crech (any common spelling)
+  if (/\b(creche|crech|kreche|kretch|kretsch|creeche)\b/.test(n)) return true;
+
+  // KG one / KG 1 / KG1 / K G 1 / Kg Two, etc.
+  if (/\bk\s*g\s*(1|2|3|one|two|three)\b/.test(n)) return true;
+  if (/\bkg\s*(1|2|3|one|two|three)\b/.test(n)) return true;
+
+  // Nursery 1–3 / Nursery one / NS1 / Nurs 2, etc.
+  if (/\b(nursery|nurs|ns)\s*(1|2|3|one|two|three)?\b/.test(n)) return true;
+
+  // Other early-years labels sometimes used
+  if (/\b(prep|play\s*group|pre\s*nursery|pre\s*school|reception|toddler)\b/.test(n)) return true;
+
+  return false;
 }
 
 const PRINT_ID = "gs-exam-print-root";
