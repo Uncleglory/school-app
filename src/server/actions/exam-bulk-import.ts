@@ -12,137 +12,25 @@ const objectiveSchema = z.object({
   answer: z.enum(["A", "B", "C", "D"]),
   marks: z.number().int().min(1).max(100).optional(),
 });
-const theorySchema = z.object({
-  question: z.string().trim().min(1),
-  markingGuide: z.string().trim().optional(),
-  marks: z.number().int().min(1).max(100).optional(),
-});
-const packageSchema = z.object({
-  version: z.literal(1),
-  papers: z.array(z.object({
-    class: z.string().trim().min(1),
-    subject: z.string().trim().min(1),
-    objective: z.array(objectiveSchema).default([]),
-    theory: z.array(theorySchema).default([]),
-  })).min(1).max(300),
-}).passthrough();
-
+const theorySchema = z.object({ question: z.string().trim().min(1), markingGuide: z.string().trim().optional(), marks: z.number().int().min(1).max(100).optional() });
+const packageSchema = z.object({ version: z.literal(1), papers: z.array(z.object({ class: z.string().trim().min(1), subject: z.string().trim().min(1), objective: z.array(objectiveSchema).default([]), theory: z.array(theorySchema).default([]) })).min(1).max(300) }).passthrough();
 type PackageData = z.infer<typeof packageSchema>;
-type PreparedPaper = {
-  classId: string; className: string; subjectId: string; subjectName: string;
-  objective: PackageData["papers"][number]["objective"];
-  theory: PackageData["papers"][number]["theory"];
-  existingCount: number;
-};
-
-async function requireAdmin() {
-  const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) throw new Error("Only administrators can bulk import examinations.");
-  return session;
-}
+type Paper = { classId: string; className: string; subjectId: string; subjectName: string; objective: PackageData["papers"][number]["objective"]; theory: PackageData["papers"][number]["theory"]; existingCount: number };
+async function requireAdmin() { const session = await auth(); if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) throw new Error("Only administrators can bulk import examinations."); return session; }
 function normalise(value: string) { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }
-function expectedCounts(className: string) {
-  const n = normalise(className);
-  if (n.includes("primary")) return { objective: 20, theory: 5 };
-  if (n.startsWith("jss") || n.includes("juniorsecondary")) return { objective: 25, theory: 5 };
-  if (n.startsWith("ss") || n.includes("seniorsecondary")) return { objective: 30, theory: 5 };
-  return null;
-}
-
+function expectedCounts(className: string) { const n = normalise(className); if (n.includes("primary")) return { objective: 20, theory: 5 }; if (n.startsWith("jss") || n.includes("juniorsecondary")) return { objective: 25, theory: 5 }; if (n.startsWith("ss") || n.includes("seniorsecondary")) return { objective: 30, theory: 5 }; return null; }
 async function prepareImport(examId: string, fileName: string, raw: unknown) {
-  const session = await requireAdmin();
-  const rawText = JSON.stringify(raw);
-  if (rawText.length > 5_000_000) throw new Error("The import package is larger than 5 MB. Split it into smaller packages.");
-  const parsed = packageSchema.safeParse(raw);
-  if (!parsed.success) throw new Error(`Invalid import package: ${parsed.error.issues.slice(0, 5).map((i) => i.message).join("; ")}`);
-  const payload = parsed.data;
-  const questionTotal = payload.papers.reduce((sum, p) => sum + p.objective.length + p.theory.length, 0);
-  if (questionTotal > 3000) throw new Error("A single import is limited to 3,000 questions. Split the package.");
-
-  const exam = await db.exam.findUnique({ where: { id: examId }, select: { id: true, name: true, isPublished: true } });
-  if (!exam) throw new Error("The selected examination no longer exists.");
-  if (exam.isPublished) throw new Error("This examination is already published. Bulk imports are blocked to protect published papers.");
-
-  const [classes, subjects] = await Promise.all([
-    db.class.findMany({ select: { id: true, name: true } }),
-    db.subject.findMany({ select: { id: true, name: true } }),
-  ]);
-  const classMap = new Map(classes.map((c) => [normalise(c.name), c]));
-  const subjectMap = new Map(subjects.map((s) => [normalise(s.name), s]));
-  const seen = new Set<string>();
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const papers: PreparedPaper[] = [];
-
-  for (const [index, paper] of payload.papers.entries()) {
-    const label = `Paper ${index + 1} (${paper.class} / ${paper.subject})`;
-    const klass = classMap.get(normalise(paper.class));
-    const subject = subjectMap.get(normalise(paper.subject));
-    if (!klass) { errors.push(`${label}: class not found. Use the exact class name shown in the app.`); continue; }
-    if (!subject) { errors.push(`${label}: subject not found. Use the exact subject name shown in the app.`); continue; }
-    const key = `${klass.id}:${subject.id}`;
-    if (seen.has(key)) { errors.push(`${label}: the same class and subject appear more than once in this package.`); continue; }
-    seen.add(key);
-    if (!paper.objective.length && !paper.theory.length) { errors.push(`${label}: no questions were supplied.`); continue; }
-    if (paper.objective.some((q) => !["A", "B", "C", "D"].includes(q.answer))) errors.push(`${label}: an objective answer is invalid.`);
-    const existingCount = await db.examQuestion.count({ where: { examId, classId: klass.id, subjectId: subject.id } });
-    if (existingCount) warnings.push(`${label}: ${existingCount} questions already exist. They will be left untouched and this paper will be skipped.`);
-    const expected = expectedCounts(klass.name);
-    if (expected && (paper.objective.length !== expected.objective || paper.theory.length !== expected.theory)) {
-      warnings.push(`${label}: expected ${expected.objective} objective and ${expected.theory} theory questions; package contains ${paper.objective.length} and ${paper.theory.length}.`);
-    }
-    papers.push({ classId: klass.id, className: klass.name, subjectId: subject.id, subjectName: subject.name, objective: paper.objective, theory: paper.theory, existingCount });
-  }
-  const contentHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
-  const cleanName = (fileName || "bulk-exam-import.json").replaceAll("/", "-").replaceAll(String.fromCharCode(92), "-").slice(0, 160);
-  const previous = await db.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash } }, select: { id: true } });
-  if (previous) errors.push("This exact package has already been imported into this examination.");
-  return { session, exam, payload, papers, errors, warnings, contentHash, cleanName, questionTotal };
+ const session = await requireAdmin(); const rawText = JSON.stringify(raw); if (rawText.length > 5_000_000) throw new Error("The import package is larger than 5 MB. Split it into smaller packages.");
+ const parsed = packageSchema.safeParse(raw); if (!parsed.success) throw new Error(`Invalid import package: ${parsed.error.issues.slice(0,5).map(i=>i.message).join("; ")}`);
+ const payload=parsed.data; const questionTotal=payload.papers.reduce((sum,p)=>sum+p.objective.length+p.theory.length,0); if(questionTotal>3000) throw new Error("A single import is limited to 3,000 questions. Split the package.");
+ const exam=await db.exam.findUnique({where:{id:examId},select:{id:true,name:true,isPublished:true}}); if(!exam) throw new Error("The selected examination no longer exists."); if(exam.isPublished) throw new Error("This examination is already published. Bulk imports are blocked to protect published papers.");
+ const [classes,subjects]=await Promise.all([db.class.findMany({select:{id:true,name:true}}),db.subject.findMany({select:{id:true,name:true}})]); const classMap=new Map(classes.map(c=>[normalise(c.name),c])); const subjectMap=new Map(subjects.map(s=>[normalise(s.name),s]));
+ const seen=new Set<string>(); const errors:string[]=[]; const warnings:string[]=[]; const papers:Paper[]=[];
+ for(const [index,paper] of payload.papers.entries()){const label=`Paper ${index+1} (${paper.class} / ${paper.subject})`;const klass=classMap.get(normalise(paper.class));const subject=subjectMap.get(normalise(paper.subject));if(!klass){errors.push(`${label}: class not found.`);continue;}if(!subject){errors.push(`${label}: subject not found.`);continue;}const key=`${klass.id}:${subject.id}`;if(seen.has(key)){errors.push(`${label}: duplicate class/subject paper.`);continue;}seen.add(key);if(!paper.objective.length&&!paper.theory.length){errors.push(`${label}: no questions supplied.`);continue;}const existingCount=await db.examQuestion.count({where:{examId,classId:klass.id,subjectId:subject.id}});if(existingCount)warnings.push(`${label}: ${existingCount} existing questions will be replaced.`);const expected=expectedCounts(klass.name);if(expected&&(paper.objective.length!==expected.objective||paper.theory.length!==expected.theory))warnings.push(`${label}: expected ${expected.objective} objective and ${expected.theory} theory; received ${paper.objective.length} and ${paper.theory.length}.`);papers.push({classId:klass.id,className:klass.name,subjectId:subject.id,subjectName:subject.name,objective:paper.objective,theory:paper.theory,existingCount});}
+ const contentHash=createHash("sha256").update(JSON.stringify(payload)).digest("hex");const cleanName=(fileName||"bulk-exam-import.json").replaceAll("/","-").replaceAll(String.fromCharCode(92),"-").slice(0,160);const previous=await db.examImportBatch.findUnique({where:{examId_contentHash:{examId,contentHash}},select:{id:true}});if(previous)errors.push("This exact package has already been imported into this examination.");return{session,exam,payload,papers,errors,warnings,contentHash,cleanName,questionTotal};
 }
-
-export async function previewBulkExamImport(examId: string, fileName: string, payload: unknown) {
-  const prepared = await prepareImport(examId, fileName, payload);
-  return {
-    examName: prepared.exam.name,
-    paperCount: prepared.papers.length,
-    questionCount: prepared.questionTotal,
-    importablePapers: prepared.papers.filter((p) => p.existingCount === 0).length,
-    skippedPapers: prepared.papers.filter((p) => p.existingCount > 0).length,
-    errors: prepared.errors,
-    warnings: prepared.warnings,
-    papers: prepared.papers.map((p) => ({ className: p.className, subjectName: p.subjectName, objectiveCount: p.objective.length, theoryCount: p.theory.length, existingCount: p.existingCount })),
-  };
-}
-
-export async function saveBulkExamImport(examId: string, fileName: string, payload: unknown) {
-  const prepared = await prepareImport(examId, fileName, payload);
-  if (prepared.errors.length) throw new Error(prepared.errors.join(" "));
-  const toImport = prepared.papers.filter((p) => p.existingCount === 0);
-  if (!toImport.length) throw new Error("There are no new papers to import. Existing papers were not changed.");
-  const questionsImported = toImport.reduce((sum, p) => sum + p.objective.length + p.theory.length, 0);
-  const batch = await db.$transaction(async (tx) => {
-    const liveExam = await tx.exam.findUnique({ where: { id: examId }, select: { isPublished: true } });
-    if (!liveExam || liveExam.isPublished) throw new Error("The examination was published or removed after preview. Nothing was imported.");
-    const previous = await tx.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash: prepared.contentHash } }, select: { id: true } });
-    if (previous) throw new Error("This exact package has already been imported.");
-    for (const paper of toImport) {
-      const concurrentCount = await tx.examQuestion.count({ where: { examId, classId: paper.classId, subjectId: paper.subjectId } });
-      if (concurrentCount) throw new Error(`${paper.className} / ${paper.subjectName} gained questions after preview. Nothing was imported; preview the package again.`);
-      const rows = [
-        ...paper.objective.map((q, i) => ({ examId, classId: paper.classId, subjectId: paper.subjectId, section: "OBJECTIVE", number: i + 1, questionText: q.question, optionA: q.options.A, optionB: q.options.B, optionC: q.options.C, optionD: q.options.D, correctAnswer: q.answer, markingGuide: null, marks: q.marks ?? 1 })),
-        ...paper.theory.map((q, i) => ({ examId, classId: paper.classId, subjectId: paper.subjectId, section: "THEORY", number: i + 1, questionText: q.question, optionA: null, optionB: null, optionC: null, optionD: null, correctAnswer: null, markingGuide: q.markingGuide || null, marks: q.marks ?? 15 })),
-      ];
-      await tx.examQuestion.createMany({ data: rows });
-    }
-    return tx.examImportBatch.create({ data: { examId, createdById: prepared.session.user.id, fileName: prepared.cleanName, contentHash: prepared.contentHash, totalPapers: toImport.length, totalQuestions: questionsImported } });
-  }, { isolationLevel: "Serializable" });
-  revalidatePath("/dashboard/exams/questions");
-  revalidatePath("/dashboard/exams/bulk-import");
-  return { batchId: batch.id, papersImported: toImport.length, papersSkipped: prepared.papers.length - toImport.length, questionsImported };
-}
-
-export async function getBulkExamImportHistory(examId: string) {
-  await requireAdmin();
-  const rows = await db.examImportBatch.findMany({ where: { examId }, orderBy: { createdAt: "desc" }, take: 20, include: { createdBy: { select: { firstName: true, lastName: true } } } });
-  return rows.map((r) => ({ id: r.id, fileName: r.fileName, totalPapers: r.totalPapers, totalQuestions: r.totalQuestions, createdAt: r.createdAt.toISOString(), createdBy: `${r.createdBy.firstName} ${r.createdBy.lastName}` }));
-}
+export async function previewBulkExamImport(examId:string,fileName:string,payload:unknown){const p=await prepareImport(examId,fileName,payload);return{examName:p.exam.name,paperCount:p.papers.length,questionCount:p.questionTotal,importablePapers:p.papers.filter(x=>x.existingCount===0).length,skippedPapers:p.papers.filter(x=>x.existingCount>0).length,errors:p.errors,warnings:p.warnings,papers:p.papers.map(x=>({className:x.className,subjectName:x.subjectName,objectiveCount:x.objective.length,theoryCount:x.theory.length,existingCount:x.existingCount}))};}
+export async function saveBulkExamImport(examId:string,fileName:string,payload:unknown){const p=await prepareImport(examId,fileName,payload);if(p.errors.length)throw new Error(p.errors.join(" "));const todo=p.papers.filter(x=>x.existingCount===0);if(!todo.length)throw new Error("There are no new papers to import.");const questionsImported=todo.reduce((s,x)=>s+x.objective.length+x.theory.length,0);const batch=await db.$transaction(async tx=>{const live=await tx.exam.findUnique({where:{id:examId},select:{isPublished:true}});if(!live||live.isPublished)throw new Error("Exam published or removed after preview.");const prior=await tx.examImportBatch.findUnique({where:{examId_contentHash:{examId,contentHash:p.contentHash}},select:{id:true}});if(prior)throw new Error("This exact package has already been imported.");for(const paper of todo){const n=await tx.examQuestion.count({where:{examId,classId:paper.classId,subjectId:paper.subjectId}});if(n)throw new Error("Questions changed after preview; preview again.");await tx.examQuestion.createMany({data:rowsFor(examId,paper)});}return tx.examImportBatch.create({data:{examId,createdById:p.session.user.id,fileName:p.cleanName,contentHash:p.contentHash,totalPapers:todo.length,totalQuestions:questionsImported}});},{isolationLevel:"Serializable"});revalidatePath("/dashboard/exams/questions");revalidatePath("/dashboard/exams/bulk-import");return{batchId:batch.id,papersImported:todo.length,papersSkipped:p.papers.length-todo.length,questionsImported};}
+function rowsFor(examId:string,paper:Paper){return[...paper.objective.map((q,i)=>({examId,classId:paper.classId,subjectId:paper.subjectId,section:"OBJECTIVE",number:i+1,questionText:q.question,optionA:q.options.A,optionB:q.options.B,optionC:q.options.C,optionD:q.options.D,correctAnswer:q.answer,markingGuide:null,marks:q.marks??1})),...paper.theory.map((q,i)=>({examId,classId:paper.classId,subjectId:paper.subjectId,section:"THEORY",number:i+1,questionText:q.question,optionA:null,optionB:null,optionC:null,optionD:null,correctAnswer:null,markingGuide:q.markingGuide||null,marks:q.marks??15}))];}
+export async function replaceBulkExamImport(examId:string,fileName:string,payload:unknown){const p=await prepareImport(examId,fileName,payload);if(p.errors.length)throw new Error(p.errors.join(" "));if(!p.papers.length)throw new Error("No valid papers to replace.");const total=p.papers.reduce((s,x)=>s+x.objective.length+x.theory.length,0);const batch=await db.$transaction(async tx=>{const live=await tx.exam.findUnique({where:{id:examId},select:{isPublished:true}});if(!live||live.isPublished)throw new Error("Exam published or removed after preview; nothing replaced.");const prior=await tx.examImportBatch.findUnique({where:{examId_contentHash:{examId,contentHash:p.contentHash}},select:{id:true}});if(prior)throw new Error("This exact package has already been imported.");for(const paper of p.papers){const current=await tx.examQuestion.count({where:{examId,classId:paper.classId,subjectId:paper.subjectId}});if(current!==paper.existingCount)throw new Error(`${paper.className} / ${paper.subjectName} changed after preview; nothing replaced.`);await tx.examQuestion.deleteMany({where:{examId,classId:paper.classId,subjectId:paper.subjectId}});await tx.examQuestion.createMany({data:rowsFor(examId,paper)});}return tx.examImportBatch.create({data:{examId,createdById:p.session.user.id,fileName:p.cleanName,contentHash:p.contentHash,totalPapers:p.papers.length,totalQuestions:total}});},{isolationLevel:"Serializable"});revalidatePath("/dashboard/exams/questions");revalidatePath("/dashboard/exams/bulk-import");return{batchId:batch.id,papersReplaced:p.papers.length,questionsImported:total};}
+export async function getBulkExamImportHistory(examId:string){await requireAdmin();const rows=await db.examImportBatch.findMany({where:{examId},orderBy:{createdAt:"desc"},take:20,include:{createdBy:{select:{firstName:true,lastName:true}}}});return rows.map(r=>({id:r.id,fileName:r.fileName,totalPapers:r.totalPapers,totalQuestions:r.totalQuestions,createdAt:r.createdAt.toISOString(),createdBy:`${r.createdBy.firstName} ${r.createdBy.lastName}`}));}
