@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -8,7 +9,13 @@ import {
 } from "@/server/actions/exam-print";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Printer, Loader2, ArrowLeft, CheckSquare, Square } from "lucide-react";
+import {
+  Printer,
+  Loader2,
+  ArrowLeft,
+  CheckSquare,
+  Square,
+} from "lucide-react";
 
 type Summary = Awaited<ReturnType<typeof getExamSummaryForClass>>;
 type Paper = Awaited<ReturnType<typeof getPrintablePaper>>;
@@ -17,10 +24,16 @@ const SELECT =
   "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
 function paperKey(examId: string, subjectId: string) {
-  return `\( {examId}:: \){subjectId}`;
+  return `${examId}::${subjectId}`;
 }
 
-function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
+function PaperBody({
+  paper,
+  large,
+}: {
+  paper: Paper;
+  large: boolean;
+}) {
   return (
     <div
       className={large ? "text-base leading-relaxed" : "text-sm"}
@@ -30,21 +43,39 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
         <h1 className={large ? "text-2xl font-bold" : "text-xl font-bold"}>
           Glory Schools, Okuku
         </h1>
+
         <p className={`gs-exam-meta mt-1 ${large ? "text-sm" : "text-xs"}`}>
           {paper.exam.name}
           {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {paper.exam.year}
         </p>
-        <p className={`gs-exam-subject mt-2 font-bold ${large ? "text-lg" : "text-base"}`}>
+
+        <p
+          className={`gs-exam-subject mt-2 font-bold ${
+            large ? "text-lg" : "text-base"
+          }`}
+        >
           {paper.subject.name}
-          {paper.subject.code ? ` (${paper.subject.code})` : ""} — {paper.className}
+          {paper.subject.code ? ` (${paper.subject.code})` : ""} —{" "}
+          {paper.className}
         </p>
+
         <p className={`mt-1 text-gray-600 ${large ? "text-sm" : "text-xs"}`}>
-          {paper.objective.length > 0 && <span>{paper.objective.length} objective</span>}
+          {paper.objective.length > 0 && (
+            <span>{paper.objective.length} objective</span>
+          )}
           {paper.objective.length > 0 && paper.theory.length > 0 && " · "}
-          {paper.theory.length > 0 && <span>{paper.theory.length} theory</span>}
-          {" · Total marks: "}{paper.totalMarks}
+          {paper.theory.length > 0 && (
+            <span>{paper.theory.length} theory</span>
+          )}
+          {" · Total marks: "}
+          {paper.totalMarks}
         </p>
-        <p className={`gs-exam-pupil mt-4 text-left ${large ? "text-sm" : "text-xs"}`}>
+
+        <p
+          className={`gs-exam-pupil mt-4 text-left ${
+            large ? "text-sm" : "text-xs"
+          }`}
+        >
           Name: ________________________________
           &nbsp;&nbsp; Class: ______________
           &nbsp;&nbsp; Date: ____________
@@ -53,19 +84,29 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
 
       {paper.objective.length > 0 && (
         <section className="mb-8">
-          <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${large ? "text-base" : "text-sm"}`}>
+          <h2
+            className={`gs-section mb-4 font-bold uppercase tracking-wide ${
+              large ? "text-base" : "text-sm"
+            }`}
+          >
             Section A — Objective
             {large ? " (Choose the correct answer)" : ""}
           </h2>
+
           <div className={large ? "space-y-5" : "space-y-3"}>
             {paper.objective.map((q) => (
               <div key={`obj-${q.number}`} className="gs-q">
-                <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
+                <p
+                  className={`gs-q-text font-semibold ${
+                    large ? "text-base" : "text-sm"
+                  }`}
+                >
                   {q.number}. {q.questionText}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
                 </p>
+
                 <div
                   className={`gs-opts ${
                     large
@@ -73,10 +114,26 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
                       : "mt-1 grid grid-cols-2 gap-x-6 gap-y-0.5 pl-3"
                   }`}
                 >
-                  {q.optionA && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>A. {q.optionA}</div>}
-                  {q.optionB && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>B. {q.optionB}</div>}
-                  {q.optionC && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>C. {q.optionC}</div>}
-                  {q.optionD && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>D. {q.optionD}</div>}
+                  {q.optionA && (
+                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                      A. {q.optionA}
+                    </div>
+                  )}
+                  {q.optionB && (
+                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                      B. {q.optionB}
+                    </div>
+                  )}
+                  {q.optionC && (
+                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                      C. {q.optionC}
+                    </div>
+                  )}
+                  {q.optionD && (
+                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                      D. {q.optionD}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -86,24 +143,36 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
 
       {paper.theory.length > 0 && (
         <section>
-          <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${large ? "text-base" : "text-sm"}`}>
+          <h2
+            className={`gs-section mb-4 font-bold uppercase tracking-wide ${
+              large ? "text-base" : "text-sm"
+            }`}
+          >
             Section B — Theory
             {large ? " (Answer in the spaces)" : ""}
           </h2>
+
           <div className={large ? "space-y-7" : "space-y-4"}>
             {paper.theory.map((q) => (
               <div key={`th-${q.number}`} className="gs-q">
-                <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
+                <p
+                  className={`gs-q-text font-semibold ${
+                    large ? "text-base" : "text-sm"
+                  }`}
+                >
                   {q.number}. {q.questionText}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
                 </p>
+
                 <div className="gs-lines mt-3">
                   {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
                     <div
                       key={i}
-                      className={`gs-line border-b border-gray-400 ${large ? "mb-2 h-7" : "mb-1 h-5"}`}
+                      className={`gs-line border-b border-gray-400 ${
+                        large ? "mb-2 h-7" : "mb-1 h-5"
+                      }`}
                     />
                   ))}
                 </div>
@@ -120,28 +189,39 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
   );
 }
 
-/** Creche, KG1–2, Nursery 1–3 and similar lower classes need bigger print type. */
+/** Detect lower classes requiring larger print. */
 function isLowerClass(name: string) {
   const n = name
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // strip accents (crèche → creche)
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[._\/\-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  // Creche / Kreche / Kretsch / Crech (any common spelling)
-  if (/\b(creche|crech|kreche|kretch|kretsch|creeche)\b/.test(n)) return true;
+  if (/\b(creche|crech|kreche|kretch|kretsch|creeche)\b/.test(n)) {
+    return true;
+  }
 
-  // KG one / KG 1 / KG1 / K G 1 / Kg Two, etc.
-  if (/\bk\s*g\s*(1|2|3|one|two|three)\b/.test(n)) return true;
-  if (/\bkg\s*(1|2|3|one|two|three)\b/.test(n)) return true;
+  if (/\bk\s*g\s*(1|2|3|one|two|three)\b/.test(n)) {
+    return true;
+  }
 
-  // Nursery 1–3 / Nursery one / NS1 / Nurs 2, etc.
-  if (/\b(nursery|nurs|ns)\s*(1|2|3|one|two|three)?\b/.test(n)) return true;
+  if (/\bkg\s*(1|2|3|one|two|three)\b/.test(n)) {
+    return true;
+  }
 
-  // Other early-years labels sometimes used
-  if (/\b(prep|play\s*group|pre\s*nursery|pre\s*school|reception|toddler)\b/.test(n)) return true;
+  if (/\b(nursery|nurs|ns)\s*(1|2|3|one|two|three)?\b/.test(n)) {
+    return true;
+  }
+
+  if (
+    /\b(prep|play\s*group|pre\s*nursery|pre\s*school|reception|toddler)\b/.test(
+      n
+    )
+  ) {
+    return true;
+  }
 
   return false;
 }
@@ -150,21 +230,41 @@ const PRINT_ID = "gs-exam-print-root";
 
 function printExamPaper(el: HTMLElement | null, large: boolean) {
   if (!el) return;
+
   document.getElementById(PRINT_ID)?.remove();
   document.getElementById("gs-exam-print-style")?.remove();
 
   const style = document.createElement("style");
   style.id = "gs-exam-print-style";
+
   const base = large ? 16 : 11;
   const title = large ? 22 : 16;
   const q = large ? 16 : 11;
   const opt = large ? 15 : 10.5;
+
   style.textContent = `
-@media screen { #${PRINT_ID} { display: none !important; } }
+@media screen {
+  #${PRINT_ID} {
+    display: none !important;
+  }
+}
+
 @media print {
-  @page { size: A4 portrait; margin: ${large ? "14mm" : "10mm 12mm"}; }
-  body > *:not(#${PRINT_ID}) { display: none !important; }
-  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  @page {
+    size: A4 portrait;
+    margin: ${large ? "14mm" : "10mm 12mm"};
+  }
+
+  body > *:not(#${PRINT_ID}) {
+    display: none !important;
+  }
+
+  html, body {
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   #${PRINT_ID} {
     display: block !important;
     color: #000 !important;
@@ -173,42 +273,106 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     font-size: ${base}px;
     line-height: ${large ? 1.45 : 1.28};
   }
-  #${PRINT_ID} h1 { font-size: ${title}px; margin: 0 0 3px; font-weight: 700; }
-  #${PRINT_ID} .gs-exam-meta { font-size: ${large ? 14 : 10}px; margin: 1px 0; }
-  #${PRINT_ID} .gs-exam-subject { font-size: ${large ? 18 : 13}px; font-weight: 700; margin: 6px 0 3px; }
-  #${PRINT_ID} .gs-exam-pupil { font-size: ${large ? 14 : 10}px; margin-top: 8px; }
-  #${PRINT_ID} .gs-section { font-size: ${large ? 15 : 11}px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.04em; margin: ${large ? 18 : 10}px 0 ${large ? 10 : 6}px; border-bottom: 1px solid #333; padding-bottom: 2px; }
-  #${PRINT_ID} .gs-q { font-size: ${q}px; margin: 0 0 ${large ? 14 : 7}px; break-inside: avoid; page-break-inside: avoid; }
-  #${PRINT_ID} .gs-q-text { font-weight: 600; margin-bottom: ${large ? 4 : 2}px; }
-  /* Higher classes: tight 2-column options so A B C D sit side-by-side */
+
+  #${PRINT_ID} h1 {
+    font-size: ${title}px;
+    margin: 0 0 3px;
+    font-weight: 700;
+  }
+
+  #${PRINT_ID} .gs-exam-meta {
+    font-size: ${large ? 14 : 10}px;
+    margin: 1px 0;
+  }
+
+  #${PRINT_ID} .gs-exam-subject {
+    font-size: ${large ? 18 : 13}px;
+    font-weight: 700;
+    margin: 6px 0 3px;
+  }
+
+  #${PRINT_ID} .gs-exam-pupil {
+    font-size: ${large ? 14 : 10}px;
+    margin-top: 8px;
+  }
+
+  #${PRINT_ID} .gs-section {
+    font-size: ${large ? 15 : 11}px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: ${large ? 18 : 10}px 0 ${large ? 10 : 6}px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 2px;
+  }
+
+  #${PRINT_ID} .gs-q {
+    font-size: ${q}px;
+    margin: 0 0 ${large ? 14 : 7}px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #${PRINT_ID} .gs-q-text {
+    font-weight: 600;
+    margin-bottom: ${large ? 4 : 2}px;
+  }
+
   #${PRINT_ID} .gs-opts {
     margin: ${large ? "4px 0 0 12px" : "2px 0 0 8px"};
-    ${large
-      ? ""
-      : "display: grid !important; grid-template-columns: 1fr 1fr; gap: 1px 14px;"}
+    ${
+      large
+        ? ""
+        : "display: grid !important; grid-template-columns: 1fr 1fr; gap: 1px 14px;"
+    }
   }
+
   #${PRINT_ID} .gs-opt {
     font-size: ${opt}px;
     margin: ${large ? "4px 0" : "0"};
     line-height: 1.25;
   }
-  #${PRINT_ID} .gs-lines { margin-top: ${large ? 8 : 4}px; }
+
+  #${PRINT_ID} .gs-lines {
+    margin-top: ${large ? 8 : 4}px;
+  }
+
   #${PRINT_ID} .gs-line {
     border-bottom: 1px solid #999;
     height: ${large ? 28 : 18}px;
     margin-bottom: ${large ? 4 : 2}px;
   }
-  #${PRINT_ID} .gs-footer { text-align: center; font-size: 10px; color: #555; margin-top: 16px; }
-  #${PRINT_ID} .gs-paper-break { page-break-after: always; break-after: page; }
-  #${PRINT_ID} .gs-paper-break:last-child { page-break-after: auto; break-after: auto; }
-}`;
+
+  #${PRINT_ID} .gs-footer {
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    margin-top: 16px;
+  }
+
+  #${PRINT_ID} .gs-paper-break {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  #${PRINT_ID} .gs-paper-break:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+`;
+
   document.head.appendChild(style);
 
   const root = document.createElement("div");
   root.id = PRINT_ID;
+
   const clone = el.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll("button, input, select, textarea, .no-print").forEach((n) => n.remove());
+
+  clone
+    .querySelectorAll("button, input, select, textarea, .no-print")
+    .forEach((n) => n.remove());
+
   root.appendChild(clone);
   document.body.appendChild(root);
 
@@ -217,11 +381,10 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     style.remove();
     window.removeEventListener("afterprint", cleanup);
   };
+
   window.addEventListener("afterprint", cleanup);
   window.print();
 }
-
-
 
 export function ExamPrintClient({
   classes,
@@ -235,19 +398,34 @@ export function ExamPrintClient({
   initialSubjectId?: string;
 }) {
   const [classId, setClassId] = useState(initialClassId);
-  const [summary, setSummary] = useState**Summary:**
-(null);
+
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [paper, setPaper] = useState<Paper | null>(null);
   const [batchPapers, setBatchPapers] = useState<Paper[] | null>(null);
+
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
+
   const [isPending, startTransition] = useTransition();
+
   const printRef = useRef<HTMLDivElement>(null);
   const batchRef = useRef<HTMLDivElement>(null);
 
   const allPaperKeys = useMemo(() => {
-    if (!summary) return [] as { key: string; examId: string; subjectId: string }[];
-    const list: { key: string; examId: string; subjectId: string }[] = [];
+    if (!summary) {
+      return [] as {
+        key: string;
+        examId: string;
+        subjectId: string;
+      }[];
+    }
+
+    const list: {
+      key: string;
+      examId: string;
+      subjectId: string;
+    }[] = [];
+
     for (const exam of summary.exams) {
       for (const p of exam.papers) {
         list.push({
@@ -257,6 +435,7 @@ export function ExamPrintClient({
         });
       }
     }
+
     return list;
   }, [summary]);
 
@@ -267,37 +446,56 @@ export function ExamPrintClient({
     setBatchPapers(null);
     setSelected(new Set());
     setMessage("");
+
     if (!nextClass) return;
+
     startTransition(async () => {
       try {
         const data = await getExamSummaryForClass(nextClass);
+
         setSummary(data);
-        // default: select every ready paper for batch print
+
         const keys = new Set<string>();
+
         for (const exam of data.exams) {
-          for (const p of exam.papers) keys.add(paperKey(exam.examId, p.subjectId));
+          for (const p of exam.papers) {
+            keys.add(paperKey(exam.examId, p.subjectId));
+          }
         }
+
         setSelected(keys);
+
         if (data.exams.length === 0) {
           setMessage("No exam papers are ready for this class yet.");
         }
       } catch (err) {
-        setMessage(err instanceof Error ? err.message : "Could not load papers.");
+        setMessage(
+          err instanceof Error ? err.message : "Could not load papers."
+        );
       }
     });
   }
 
   function loadPaper(examId: string, subjectId: string) {
     if (!classId || !examId || !subjectId) return;
+
     setPaper(null);
     setBatchPapers(null);
     setMessage("");
+
     startTransition(async () => {
       try {
-        const data = await getPrintablePaper(examId, classId, subjectId);
+        const data = await getPrintablePaper(
+          examId,
+          classId,
+          subjectId
+        );
+
         setPaper(data);
       } catch (err) {
-        setMessage(err instanceof Error ? err.message : "Could not load paper.");
+        setMessage(
+          err instanceof Error ? err.message : "Could not load paper."
+        );
       }
     });
   }
@@ -305,8 +503,13 @@ export function ExamPrintClient({
   function toggle(key: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+
       return next;
     });
   }
@@ -324,30 +527,47 @@ export function ExamPrintClient({
       setMessage("Select at least one paper to print.");
       return;
     }
+
     const papers = allPaperKeys
       .filter((p) => keys.has(p.key))
-      .map((p) => ({ examId: p.examId, subjectId: p.subjectId }));
+      .map((p) => ({
+        examId: p.examId,
+        subjectId: p.subjectId,
+      }));
+
     setPaper(null);
     setMessage("");
+
     startTransition(async () => {
       try {
         const data = await getPrintablePapersBatch(classId, papers);
+
         setBatchPapers(data);
-        // allow React to paint, then open print dialog
+
         requestAnimationFrame(() => {
           setTimeout(() => {
-            const large = data.some((p) => isLowerClass(p.className));
+            const large = data.some((p) =>
+              isLowerClass(p.className)
+            );
+
             printExamPaper(batchRef.current, large);
           }, 150);
         });
       } catch (err) {
-        setMessage(err instanceof Error ? err.message : "Could not prepare batch print.");
+        setMessage(
+          err instanceof Error
+            ? err.message
+            : "Could not prepare batch print."
+        );
       }
     });
   }
 
   useEffect(() => {
-    if (initialClassId) loadSummary(initialClassId);
+    if (initialClassId) {
+      loadSummary(initialClassId);
+    }
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -355,15 +575,18 @@ export function ExamPrintClient({
     if (summary && initialExamId && initialSubjectId) {
       loadPaper(initialExamId, initialSubjectId);
     }
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary]);
 
   const large = paper ? isLowerClass(paper.className) : false;
+
   const selectedCount = selected.size;
   const totalCount = allPaperKeys.length;
 
   function handlePrintOne() {
     if (!paper || !printRef.current) return;
+
     printExamPaper(printRef.current, large);
   }
 
@@ -372,13 +595,17 @@ export function ExamPrintClient({
       <div className="gold-card rounded-xl border border-gold/25 bg-white p-6 shadow-sm">
         <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
           <div className="space-y-2">
-            <Label className="text-base font-bold text-navy">Choose class</Label>
+            <Label className="text-base font-bold text-navy">
+              Choose class
+            </Label>
+
             <select
               value={classId}
               onChange={(e) => loadSummary(e.target.value)}
               className={SELECT}
             >
               <option value="">Select a class…</option>
+
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -386,8 +613,10 @@ export function ExamPrintClient({
               ))}
             </select>
           </div>
+
           <p className="text-base font-medium text-muted-foreground">
-            Tick the papers you want, or use <strong>Print all</strong> at the bottom to print every
+            Tick the papers you want, or use{" "}
+            <strong>Print all</strong> at the bottom to print every
             ready paper for this class in one batch.
           </p>
         </div>
@@ -412,6 +641,7 @@ export function ExamPrintClient({
             <h2 className="font-display text-2xl font-bold text-navy">
               Ready papers for {summary.className}
             </h2>
+
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -422,6 +652,7 @@ export function ExamPrintClient({
                 <CheckSquare className="mr-1.5 h-4 w-4 text-gold" />
                 Select all
               </Button>
+
               <Button
                 type="button"
                 variant="outline"
@@ -440,16 +671,21 @@ export function ExamPrintClient({
               className="gold-card overflow-hidden rounded-xl border border-gold/20 bg-white shadow-sm"
             >
               <div className="border-b border-gold/20 bg-navy px-5 py-4 text-ivory">
-                <h3 className="text-lg font-bold">{exam.examName}</h3>
+                <h3 className="text-lg font-bold">
+                  {exam.examName}
+                </h3>
+
                 <p className="mt-0.5 text-sm font-medium text-gold-soft">
                   {exam.year}
                   {exam.term ? ` · ${exam.term}` : ""}
                 </p>
               </div>
+
               <div className="divide-y divide-gold/15">
                 {exam.papers.map((p) => {
                   const key = paperKey(exam.examId, p.subjectId);
                   const checked = selected.has(key);
+
                   return (
                     <div
                       key={p.subjectId}
@@ -462,17 +698,25 @@ export function ExamPrintClient({
                           onChange={() => toggle(key)}
                           className="mt-1.5 h-5 w-5 accent-[var(--color-gold)]"
                         />
+
                         <span>
-                          <span className="block text-lg font-bold text-navy">{p.subjectName}</span>
+                          <span className="block text-lg font-bold text-navy">
+                            {p.subjectName}
+                          </span>
+
                           <span className="mt-0.5 block text-sm font-semibold text-muted-foreground">
-                            {p.objective} objective · {p.theory} theory · {p.totalMarks} marks
+                            {p.objective} objective · {p.theory} theory ·{" "}
+                            {p.totalMarks} marks
                           </span>
                         </span>
                       </label>
+
                       <Button
                         className="h-11 border-2 border-gold/50 bg-white px-4 text-base font-bold text-navy hover:bg-secondary"
                         variant="outline"
-                        onClick={() => loadPaper(exam.examId, p.subjectId)}
+                        onClick={() =>
+                          loadPaper(exam.examId, p.subjectId)
+                        }
                         disabled={isPending}
                       >
                         <Printer className="mr-2 h-5 w-5 text-gold" />
@@ -485,15 +729,19 @@ export function ExamPrintClient({
             </div>
           ))}
 
-          {/* Batch print bar at the bottom */}
           <div className="sticky bottom-3 z-10 rounded-xl border-2 border-gold bg-navy p-5 text-ivory shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-display text-xl font-bold text-gold">Batch print</p>
+                <p className="font-display text-xl font-bold text-gold">
+                  Batch print
+                </p>
+
                 <p className="mt-1 text-base font-medium text-ivory/85">
-                  {selectedCount} of {totalCount} paper{totalCount === 1 ? "" : "s"} selected
+                  {selectedCount} of {totalCount} paper
+                  {totalCount === 1 ? "" : "s"} selected
                 </p>
               </div>
+
               <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
@@ -504,12 +752,16 @@ export function ExamPrintClient({
                   <Printer className="mr-2 h-5 w-5" />
                   Print selected ({selectedCount})
                 </Button>
+
                 <Button
                   type="button"
                   className="h-12 border-2 border-gold bg-transparent px-6 text-base font-bold text-gold hover:bg-gold/15"
                   disabled={isPending || totalCount === 0}
                   onClick={() => {
-                    const all = new Set(allPaperKeys.map((p) => p.key));
+                    const all = new Set(
+                      allPaperKeys.map((p) => p.key)
+                    );
+
                     setSelected(all);
                     runBatchPrint(all);
                   }}
@@ -534,12 +786,14 @@ export function ExamPrintClient({
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to list
             </Button>
+
             <div className="flex flex-wrap items-center gap-3">
               {large && (
                 <span className="rounded-full bg-gold/25 px-3 py-1.5 text-sm font-bold text-navy">
                   Large print for {paper.className}
                 </span>
               )}
+
               <Button
                 className="h-11 bg-gold px-6 text-base font-bold text-navy hover:bg-gold/90"
                 onClick={handlePrintOne}
@@ -552,20 +806,25 @@ export function ExamPrintClient({
 
           <div
             ref={printRef}
-            className={`rounded-xl border-2 border-gold/30 bg-white p-6 text-black shadow-sm`}
+            className="rounded-xl border-2 border-gold/30 bg-white p-6 text-black shadow-sm"
           >
             <PaperBody paper={paper} large={large} />
           </div>
         </div>
       )}
 
-      {/* Hidden batch render target for multi-paper print */}
       {batchPapers && batchPapers.length > 0 && (
         <div className="sr-only" aria-hidden>
           <div ref={batchRef}>
             {batchPapers.map((p, i) => (
-              <div key={`\( {p.exam.id}- \){p.subject.id}-${i}`} className="gs-paper-break">
-                <PaperBody paper={p} large={isLowerClass(p.className)} />
+              <div
+                key={`${p.exam.id}-${p.subject.id}-${i}`}
+                className="gs-paper-break"
+              >
+                <PaperBody
+                  paper={p}
+                  large={isLowerClass(p.className)}
+                />
               </div>
             ))}
           </div>
