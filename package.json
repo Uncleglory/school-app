@@ -11,7 +11,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:exam-import": "tsx --test tests/exam-import-safety.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",
