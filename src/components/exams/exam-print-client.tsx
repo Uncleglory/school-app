@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -57,7 +58,7 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
             Section A — Objective
             {large ? " (Choose the correct answer)" : ""}
           </h2>
-          <div className={large ? "space-y-5" : "space-y-4"}>
+          <div className={large ? "space-y-5" : "space-y-3"}>
             {paper.objective.map((q) => (
               <div key={`obj-${q.number}`} className="gs-q">
                 <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
@@ -70,7 +71,7 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
                   className={`gs-opts ${
                     large
                       ? "mt-2 space-y-1.5 pl-2"
-                      : "mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-3"
+                      : "mt-1 grid grid-cols-2 gap-x-6 gap-y-0.5 pl-3"
                   }`}
                 >
                   {q.optionA && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>A. {q.optionA}</div>}
@@ -90,7 +91,7 @@ function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
             Section B — Theory
             {large ? " (Answer in the spaces)" : ""}
           </h2>
-          <div className={large ? "space-y-7" : "space-y-5"}>
+          <div className={large ? "space-y-7" : "space-y-4"}>
             {paper.theory.map((q) => (
               <div key={`th-${q.number}`} className="gs-q">
                 <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
@@ -155,14 +156,14 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
 
   const style = document.createElement("style");
   style.id = "gs-exam-print-style";
-  const base = large ? 16 : 13;
-  const title = large ? 22 : 18;
-  const q = large ? 16 : 13;
-  const opt = large ? 15 : 12;
+  const base = large ? 16 : 11;
+  const title = large ? 22 : 16;
+  const q = large ? 16 : 11;
+  const opt = large ? 15 : 10.5;
   style.textContent = `
 @media screen { #${PRINT_ID} { display: none !important; } }
 @media print {
-  @page { size: A4 portrait; margin: ${large ? "14mm" : "12mm"}; }
+  @page { size: A4 portrait; margin: ${large ? "14mm" : "10mm 12mm"}; }
   body > *:not(#${PRINT_ID}) { display: none !important; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
   #${PRINT_ID} {
@@ -171,25 +172,35 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     background: #fff !important;
     font-family: "Times New Roman", Times, serif;
     font-size: ${base}px;
-    line-height: 1.45;
+    line-height: ${large ? 1.45 : 1.28};
   }
-  #${PRINT_ID} h1 { font-size: ${title}px; margin: 0 0 4px; font-weight: 700; }
-  #${PRINT_ID} .gs-exam-meta { font-size: ${large ? 14 : 12}px; margin: 2px 0; }
-  #${PRINT_ID} .gs-exam-subject { font-size: ${large ? 18 : 15}px; font-weight: 700; margin: 8px 0 4px; }
-  #${PRINT_ID} .gs-exam-pupil { font-size: ${large ? 14 : 12}px; margin-top: 10px; }
-  #${PRINT_ID} .gs-section { font-size: ${large ? 15 : 13}px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.04em; margin: 18px 0 10px; border-bottom: 1px solid #333; padding-bottom: 3px; }
-  #${PRINT_ID} .gs-q { font-size: ${q}px; margin: 0 0 ${large ? 16 : 12}px; break-inside: avoid; }
-  #${PRINT_ID} .gs-q-text { font-weight: 600; margin-bottom: 4px; }
-  #${PRINT_ID} .gs-opts { margin: 4px 0 0 ${large ? 12 : 10}px; }
-  #${PRINT_ID} .gs-opt { font-size: ${opt}px; margin: ${large ? 4 : 2}px 0; }
-  #${PRINT_ID} .gs-lines { margin-top: 8px; }
+  #${PRINT_ID} h1 { font-size: ${title}px; margin: 0 0 3px; font-weight: 700; }
+  #${PRINT_ID} .gs-exam-meta { font-size: ${large ? 14 : 10}px; margin: 1px 0; }
+  #${PRINT_ID} .gs-exam-subject { font-size: ${large ? 18 : 13}px; font-weight: 700; margin: 6px 0 3px; }
+  #${PRINT_ID} .gs-exam-pupil { font-size: ${large ? 14 : 10}px; margin-top: 8px; }
+  #${PRINT_ID} .gs-section { font-size: ${large ? 15 : 11}px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; margin: ${large ? 18 : 10}px 0 ${large ? 10 : 6}px; border-bottom: 1px solid #333; padding-bottom: 2px; }
+  #${PRINT_ID} .gs-q { font-size: ${q}px; margin: 0 0 ${large ? 14 : 7}px; break-inside: avoid; page-break-inside: avoid; }
+  #${PRINT_ID} .gs-q-text { font-weight: 600; margin-bottom: ${large ? 4 : 2}px; }
+  /* Higher classes: tight 2-column options so A B C D sit side-by-side */
+  #${PRINT_ID} .gs-opts {
+    margin: ${large ? "4px 0 0 12px" : "2px 0 0 8px"};
+    ${large
+      ? ""
+      : "display: grid !important; grid-template-columns: 1fr 1fr; gap: 1px 14px;"}
+  }
+  #${PRINT_ID} .gs-opt {
+    font-size: ${opt}px;
+    margin: ${large ? "4px 0" : "0"};
+    line-height: 1.25;
+  }
+  #${PRINT_ID} .gs-lines { margin-top: ${large ? 8 : 4}px; }
   #${PRINT_ID} .gs-line {
     border-bottom: 1px solid #999;
-    height: ${large ? 28 : 22}px;
-    margin-bottom: 4px;
+    height: ${large ? 28 : 18}px;
+    margin-bottom: ${large ? 4 : 2}px;
   }
-  #${PRINT_ID} .gs-footer { text-align: center; font-size: 11px; color: #555; margin-top: 24px; }
+  #${PRINT_ID} .gs-footer { text-align: center; font-size: 10px; color: #555; margin-top: 16px; }
   #${PRINT_ID} .gs-paper-break { page-break-after: always; break-after: page; }
   #${PRINT_ID} .gs-paper-break:last-child { page-break-after: auto; break-after: auto; }
 }`;
@@ -480,8 +491,7 @@ export function ExamPrintClient({
               <div>
                 <p className="font-display text-xl font-bold text-gold">Batch print</p>
                 <p className="mt-1 text-base font-medium text-ivory/85">
-                  {selectedCount} of {totalCount} paper{totalCount === 1 ? "" : "s"} selected for{" "}
-                  {summary.className}
+                  {selectedCount} of {totalCount} paper{totalCount === 1 ? "" : "s"} selected
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -492,7 +502,7 @@ export function ExamPrintClient({
                   onClick={() => runBatchPrint(selected)}
                 >
                   <Printer className="mr-2 h-5 w-5" />
-                  {isPending ? "Preparing…" : `Print selected (${selectedCount})`}
+                  Print selected ({selectedCount})
                 </Button>
                 <Button
                   type="button"
@@ -564,3 +574,9 @@ export function ExamPrintClient({
     </div>
   );
 }
+
+
+
+
+
+School Hub Progress Check for Exams - Grok
