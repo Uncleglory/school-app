@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet, Book, BookOpen,
-  Settings, Bell, ClipboardList, BarChart3, School, KeyRound, BookMarked, Library, Trophy,
+  Settings, Bell, ClipboardList, BarChart3, Printer, School, KeyRound, BookMarked, Library, Trophy,
   MessageSquare, Globe, ListChecks, BadgeCheck, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
 } from "lucide-react";
 import { Role } from "@prisma/client";
@@ -35,6 +35,8 @@ export const navItems: NavItem[] = [
   { title: "Start of Term", href: "/dashboard/term-setup", icon: CalendarRange, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Fee Clearance", href: "/dashboard/fees/clearance", icon: BadgeCheck, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Exams", href: "/dashboard/exams", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Exams by Class", href: "/dashboard/exams/by-class", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+  { title: "Print Exam", href: "/dashboard/exams/print", icon: Printer, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Bulk Exam Import", href: "/dashboard/exams/bulk-import", icon: FileText, roles: ["ADMIN", "MANAGER"] },
   { title: "Results", href: "/dashboard/results", icon: Trophy, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Report Cards", href: "/dashboard/report-cards", icon: FileText, roles: ["ADMIN", "MANAGER"] },

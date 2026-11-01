@@ -26,12 +26,17 @@ export default async function ExamsPage() {
         <p className="text-muted-foreground">
           Create exams, enter marks, publish results and generate report cards.
         </p>
-        <Link
-          href="/dashboard/exams/questions"
-          className="mt-2 inline-block text-sm font-medium underline"
-        >
-          Exam questions →
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+          <Link href="/dashboard/exams/questions" className="underline">
+            Exam questions →
+          </Link>
+          <Link href="/dashboard/exams/by-class" className="underline">
+            Exams by class →
+          </Link>
+          <Link href="/dashboard/exams/print" className="underline">
+            Print exam →
+          </Link>
+        </div>
       </div>
 
       <ExamsClient
