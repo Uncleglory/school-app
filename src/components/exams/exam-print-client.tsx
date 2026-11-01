@@ -5,7 +5,6 @@ import {
   getExamSummaryForClass,
   getPrintablePaper,
 } from "@/server/actions/exam-print";
-import { printElement } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +14,77 @@ type Summary = Awaited<ReturnType<typeof getExamSummaryForClass>>;
 type Paper = Awaited<ReturnType<typeof getPrintablePaper>>;
 
 const SELECT = "flex h-9 w-full rounded-md border px-3 text-sm";
+
+/** KG, Nursery, Prep and similar lower classes need bigger print type. */
+function isLowerClass(name: string) {
+  const n = name.toLowerCase().replace(/[._-]/g, " ");
+  return /\b(kg|k\s?g|nursery|nurs|ns|creche|cr\u00e8che|prep|play\s?group|pre\s?nursery|pre\s?school|reception)\b/.test(
+    n
+  );
+}
+
+const PRINT_ID = "gs-exam-print-root";
+
+function printExamPaper(el: HTMLElement | null, large: boolean) {
+  if (!el) return;
+  document.getElementById(PRINT_ID)?.remove();
+  document.getElementById("gs-exam-print-style")?.remove();
+
+  const style = document.createElement("style");
+  style.id = "gs-exam-print-style";
+  const base = large ? 16 : 13;
+  const title = large ? 22 : 18;
+  const q = large ? 16 : 13;
+  const opt = large ? 15 : 12;
+  style.textContent = `
+@media screen { #${PRINT_ID} { display: none !important; } }
+@media print {
+  @page { size: A4 portrait; margin: ${large ? "14mm" : "12mm"}; }
+  body > *:not(#${PRINT_ID}) { display: none !important; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #${PRINT_ID} {
+    display: block !important;
+    color: #000 !important;
+    background: #fff !important;
+    font-family: "Times New Roman", Times, serif;
+    font-size: ${base}px;
+    line-height: 1.45;
+  }
+  #${PRINT_ID} h1 { font-size: ${title}px; margin: 0 0 4px; font-weight: 700; }
+  #${PRINT_ID} .gs-exam-meta { font-size: ${large ? 14 : 12}px; margin: 2px 0; }
+  #${PRINT_ID} .gs-exam-subject { font-size: ${large ? 18 : 15}px; font-weight: 700; margin: 8px 0 4px; }
+  #${PRINT_ID} .gs-exam-pupil { font-size: ${large ? 14 : 12}px; margin-top: 10px; }
+  #${PRINT_ID} .gs-section { font-size: ${large ? 15 : 13}px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; margin: 18px 0 10px; border-bottom: 1px solid #333; padding-bottom: 3px; }
+  #${PRINT_ID} .gs-q { font-size: ${q}px; margin: 0 0 ${large ? 16 : 12}px; break-inside: avoid; }
+  #${PRINT_ID} .gs-q-text { font-weight: 600; margin-bottom: 4px; }
+  #${PRINT_ID} .gs-opts { margin: 4px 0 0 ${large ? 12 : 10}px; }
+  #${PRINT_ID} .gs-opt { font-size: ${opt}px; margin: ${large ? 4 : 2}px 0; }
+  #${PRINT_ID} .gs-lines { margin-top: 8px; }
+  #${PRINT_ID} .gs-line {
+    border-bottom: 1px solid #999;
+    height: ${large ? 28 : 22}px;
+    margin-bottom: 4px;
+  }
+  #${PRINT_ID} .gs-footer { text-align: center; font-size: 11px; color: #555; margin-top: 24px; }
+}`;
+  document.head.appendChild(style);
+
+  const root = document.createElement("div");
+  root.id = PRINT_ID;
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll("button, input, select, textarea, .no-print").forEach((n) => n.remove());
+  root.appendChild(clone);
+  document.body.appendChild(root);
+
+  const cleanup = () => {
+    root.remove();
+    style.remove();
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+}
 
 export function ExamPrintClient({
   classes,
@@ -79,10 +149,11 @@ export function ExamPrintClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary]);
 
+  const large = paper ? isLowerClass(paper.className) : false;
+
   function handlePrint() {
     if (!paper || !printRef.current) return;
-    const title = `${paper.subject.name} — ${paper.className} — ${paper.exam.name}`;
-    printElement(printRef.current, title);
+    printExamPaper(printRef.current, large);
   }
 
   return (
@@ -106,7 +177,8 @@ export function ExamPrintClient({
           </div>
           <p className="self-end text-sm text-muted-foreground">
             Only papers already loaded in the app are shown. Marking guides and
-            answers are never included on the printed sheet.
+            answers are never included. KG and Nursery papers print in a larger,
+            clearer type.
           </p>
         </CardContent>
       </Card>
@@ -169,89 +241,146 @@ export function ExamPrintClient({
             <Button variant="outline" size="sm" onClick={() => setPaper(null)}>
               ← Back to list
             </Button>
-            <Button size="sm" onClick={handlePrint}>
-              <Printer className="mr-1.5 h-4 w-4" />
-              Print this paper
-            </Button>
+            <div className="flex items-center gap-3">
+              {large && (
+                <span className="text-xs text-muted-foreground">
+                  Large print for {paper.className}
+                </span>
+              )}
+              <Button size="sm" onClick={handlePrint}>
+                <Printer className="mr-1.5 h-4 w-4" />
+                Print this paper
+              </Button>
+            </div>
           </div>
 
+          {/* On-screen preview mirrors print sizing for lower classes */}
           <div
             ref={printRef}
-            className="rounded-md border bg-white p-6 text-black shadow-sm"
+            className={`rounded-md border bg-white text-black shadow-sm ${
+              large ? "p-8 text-base leading-relaxed" : "p-6 text-sm"
+            }`}
+            style={{ fontFamily: '"Times New Roman", Times, serif' }}
           >
-            <div className="mb-6 border-b pb-4 text-center">
-              <h1 className="text-xl font-bold tracking-tight">
+            <div className="mb-6 border-b border-black/20 pb-4 text-center">
+              <h1 className={large ? "text-2xl font-bold" : "text-xl font-bold"}>
                 Glory Schools, Okuku
               </h1>
-              <p className="mt-1 text-sm">
+              <p className={`gs-exam-meta mt-1 ${large ? "text-sm" : "text-xs"}`}>
                 {paper.exam.name}
-                {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {" "}
-                {paper.exam.year}
+                {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {paper.exam.year}
               </p>
-              <p className="mt-2 text-base font-semibold">
+              <p className={`gs-exam-subject mt-2 font-bold ${large ? "text-lg" : "text-base"}`}>
                 {paper.subject.name}
-                {paper.subject.code ? ` (${paper.subject.code})` : ""} —{" "}
-                {paper.className}
+                {paper.subject.code ? ` (${paper.subject.code})` : ""} — {paper.className}
               </p>
-              <p className="mt-1 text-xs text-gray-600">
-                {paper.questionCount} questions · Total marks: {paper.totalMarks}
+              <p className={`mt-1 text-gray-600 ${large ? "text-sm" : "text-xs"}`}>
+                {paper.objective.length > 0 && (
+                  <span>{paper.objective.length} objective</span>
+                )}
+                {paper.objective.length > 0 && paper.theory.length > 0 && " · "}
+                {paper.theory.length > 0 && <span>{paper.theory.length} theory</span>}
+                {" · Total marks: "}{paper.totalMarks}
               </p>
-              <p className="mt-3 text-left text-xs">
-                Name: _______________________________ &nbsp;&nbsp; Admission No:
-                ______________ &nbsp;&nbsp; Date: ____________
+              <p
+                className={`gs-exam-pupil mt-4 text-left ${
+                  large ? "text-sm" : "text-xs"
+                }`}
+              >
+                Name: ________________________________
+                &nbsp;&nbsp; Class: ______________
+                &nbsp;&nbsp; Date: ____________
               </p>
             </div>
 
             {paper.objective.length > 0 && (
-              <section className="mb-6">
-                <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+              <section className="mb-8">
+                <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${
+                  large ? "text-base" : "text-sm"
+                }`}>
                   Section A — Objective
+                  {large ? " (Choose the correct answer)" : ""}
                 </h2>
-                <ol className="space-y-4">
+                <div className={large ? "space-y-5" : "space-y-4"}>
                   {paper.objective.map((q) => (
-                    <li key={`obj-${q.number}`} className="text-sm">
-                      <p className="font-medium">
+                    <div key={`obj-${q.number}`} className="gs-q">
+                      <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
                         {q.number}. {q.questionText}{" "}
-                        <span className="text-xs font-normal text-gray-500">
+                        <span className="font-normal text-gray-500">
                           ({q.marks} mark{q.marks === 1 ? "" : "s"})
                         </span>
                       </p>
-                      <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-4 text-sm">
-                        {q.optionA && <span>A. {q.optionA}</span>}
-                        {q.optionB && <span>B. {q.optionB}</span>}
-                        {q.optionC && <span>C. {q.optionC}</span>}
-                        {q.optionD && <span>D. {q.optionD}</span>}
+                      {/* Lower classes: options stacked one per line for easy reading */}
+                      <div
+                        className={`gs-opts ${
+                          large
+                            ? "mt-2 space-y-1.5 pl-2"
+                            : "mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-3"
+                        }`}
+                      >
+                        {q.optionA && (
+                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                            A. {q.optionA}
+                          </div>
+                        )}
+                        {q.optionB && (
+                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                            B. {q.optionB}
+                          </div>
+                        )}
+                        {q.optionC && (
+                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                            C. {q.optionC}
+                          </div>
+                        )}
+                        {q.optionD && (
+                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                            D. {q.optionD}
+                          </div>
+                        )}
                       </div>
-                    </li>
+                    </div>
                   ))}
-                </ol>
+                </div>
               </section>
             )}
 
             {paper.theory.length > 0 && (
               <section>
-                <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+                <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${
+                  large ? "text-base" : "text-sm"
+                }`}>
                   Section B — Theory
+                  {large ? " (Answer in the spaces)" : ""}
                 </h2>
-                <ol className="space-y-5">
+                <div className={large ? "space-y-7" : "space-y-5"}>
                   {paper.theory.map((q) => (
-                    <li key={`th-${q.number}`} className="text-sm">
-                      <p className="font-medium">
+                    <div key={`th-${q.number}`} className="gs-q">
+                      <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
                         {q.number}. {q.questionText}{" "}
-                        <span className="text-xs font-normal text-gray-500">
+                        <span className="font-normal text-gray-500">
                           ({q.marks} mark{q.marks === 1 ? "" : "s"})
                         </span>
                       </p>
-                      <div className="mt-2 h-16 border-b border-dashed border-gray-300" />
-                      <div className="mt-1 h-16 border-b border-dashed border-gray-300" />
-                    </li>
+                      <div className="gs-lines mt-3">
+                        {/* More / taller answer lines for lower classes */}
+                        {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className={`gs-line border-b border-gray-400 ${
+                              large ? "mb-2 h-7" : "mb-1 h-5"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </ol>
+                </div>
               </section>
             )}
 
-            <p className="mt-8 text-center text-xs text-gray-500">
-              End of paper — printed from Glory Schools 360
+            <p className="gs-footer mt-10 text-center text-xs text-gray-500">
+              End of paper — Glory Schools 360
             </p>
           </div>
         </div>
