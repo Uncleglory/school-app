@@ -13,20 +13,32 @@ export default async function ExamQuestionsPage() {
   const [exams, classes] = await Promise.all([getExams(), getClasses()]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/dashboard/exams" className="text-sm text-muted-foreground underline">
+    <div className="space-y-8">
+      <div className="rounded-xl border border-gold/25 bg-navy px-6 py-7 text-ivory shadow-sm">
+        <Link
+          href="/dashboard/exams"
+          className="text-sm font-semibold text-gold-soft underline-offset-2 hover:underline"
+        >
           ← Back to Exams
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="mt-2 text-2xl font-bold tracking-tight">Exam Questions</h1>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-gold sm:text-4xl">
+              Exam Questions
+            </h1>
+            <p className="mt-2 max-w-2xl text-base font-medium text-ivory/85">
+              Choose an exam, class and subject, then view, paste or remove questions for that paper.
+            </p>
+          </div>
           {["ADMIN", "MANAGER"].includes(session.user.role) && (
-            <Link href="/dashboard/exams/bulk-import" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Bulk import papers</Link>
+            <Link
+              href="/dashboard/exams/bulk-import"
+              className="inline-flex h-11 items-center rounded-lg bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
+            >
+              Bulk import papers
+            </Link>
           )}
         </div>
-        <p className="text-muted-foreground">
-          Choose an exam, class and subject, then view, paste in or remove the questions for that paper.
-        </p>
       </div>
 
       <QuestionsClient

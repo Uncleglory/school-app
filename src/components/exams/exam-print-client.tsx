@@ -5,15 +5,15 @@ import {
   getExamSummaryForClass,
   getPrintablePaper,
 } from "@/server/actions/exam-print";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Printer } from "lucide-react";
+import { Printer, Loader2, ArrowLeft } from "lucide-react";
 
 type Summary = Awaited<ReturnType<typeof getExamSummaryForClass>>;
 type Paper = Awaited<ReturnType<typeof getPrintablePaper>>;
 
-const SELECT = "flex h-9 w-full rounded-md border px-3 text-sm";
+const SELECT =
+  "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
 /** Creche, KG1–2, Nursery 1–3 and similar lower classes need bigger print type. */
 function isLowerClass(name: string) {
@@ -104,6 +104,7 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   window.print();
 }
 
+
 export function ExamPrintClient({
   classes,
   initialClassId = "",
@@ -175,17 +176,17 @@ export function ExamPrintClient({
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>Class</Label>
+    <div className="space-y-6">
+      <div className="gold-card rounded-xl border border-gold/25 bg-white p-6 shadow-sm">
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+          <div className="space-y-2">
+            <Label className="text-base font-bold text-navy">Choose class</Label>
             <select
               value={classId}
               onChange={(e) => loadSummary(e.target.value)}
               className={SELECT}
             >
-              <option value="">Choose a class</option>
+              <option value="">Select a class…</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -193,89 +194,101 @@ export function ExamPrintClient({
               ))}
             </select>
           </div>
-          <p className="self-end text-sm text-muted-foreground">
+          <p className="text-base font-medium text-muted-foreground">
             Only papers already loaded in the app are shown. Marking guides and
-            answers are never included. KG and Nursery papers print in a larger,
-            clearer type.
+            answers are never printed. Creche, KG and Nursery use large type.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {message && (
-        <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">{message}</p>
+        <p className="rounded-lg border border-gold/30 bg-secondary px-4 py-3 text-base font-medium text-navy">
+          {message}
+        </p>
       )}
 
       {isPending && !paper && (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="flex items-center gap-2 text-base font-medium text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin text-gold" />
+          Loading…
+        </p>
       )}
 
       {summary && summary.exams.length > 0 && !paper && (
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">
+        <div className="space-y-5">
+          <h2 className="font-display text-2xl font-bold text-navy">
             Ready papers for {summary.className}
           </h2>
           {summary.exams.map((exam) => (
-            <Card key={exam.examId}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">
-                  {exam.examName}
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">
-                    {exam.year}
-                    {exam.term ? ` · ${exam.term}` : ""}
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
+            <div
+              key={exam.examId}
+              className="gold-card overflow-hidden rounded-xl border border-gold/20 bg-white shadow-sm"
+            >
+              <div className="border-b border-gold/20 bg-navy px-5 py-4 text-ivory">
+                <h3 className="text-lg font-bold">{exam.examName}</h3>
+                <p className="mt-0.5 text-sm font-medium text-gold-soft">
+                  {exam.year}
+                  {exam.term ? ` · ${exam.term}` : ""}
+                </p>
+              </div>
+              <div className="divide-y divide-gold/15">
                 {exam.papers.map((p) => (
                   <div
                     key={p.subjectId}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b py-2 last:border-0"
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-secondary/50"
                   >
                     <div>
-                      <span className="font-medium">{p.subjectName}</span>
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        {p.objective} obj · {p.theory} theory · {p.totalMarks} marks
-                      </span>
+                      <p className="text-lg font-bold text-navy">{p.subjectName}</p>
+                      <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
+                        {p.objective} objective · {p.theory} theory · {p.totalMarks} marks
+                      </p>
                     </div>
                     <Button
-                      size="sm"
+                      className="h-11 bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
                       onClick={() => loadPaper(exam.examId, p.subjectId)}
                       disabled={isPending}
                     >
-                      <Printer className="mr-1.5 h-4 w-4" />
+                      <Printer className="mr-2 h-5 w-5" />
                       Prepare print
                     </Button>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           ))}
         </div>
       )}
 
       {paper && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <Button variant="outline" size="sm" onClick={() => setPaper(null)}>
-              ← Back to list
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <Button
+              variant="outline"
+              className="h-11 border-2 border-navy/20 text-base font-bold text-navy"
+              onClick={() => setPaper(null)}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to list
             </Button>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {large && (
-                <span className="text-xs text-muted-foreground">
+                <span className="rounded-full bg-gold/25 px-3 py-1.5 text-sm font-bold text-navy">
                   Large print for {paper.className}
                 </span>
               )}
-              <Button size="sm" onClick={handlePrint}>
-                <Printer className="mr-1.5 h-4 w-4" />
+              <Button
+                className="h-11 bg-gold px-6 text-base font-bold text-navy hover:bg-gold/90"
+                onClick={handlePrint}
+              >
+                <Printer className="mr-2 h-5 w-5" />
                 Print this paper
               </Button>
             </div>
           </div>
 
-          {/* On-screen preview mirrors print sizing for lower classes */}
           <div
             ref={printRef}
-            className={`rounded-md border bg-white text-black shadow-sm ${
+            className={`rounded-xl border-2 border-gold/30 bg-white text-black shadow-sm ${
               large ? "p-8 text-base leading-relaxed" : "p-6 text-sm"
             }`}
             style={{ fontFamily: '"Times New Roman", Times, serif' }}
@@ -328,7 +341,6 @@ export function ExamPrintClient({
                           ({q.marks} mark{q.marks === 1 ? "" : "s"})
                         </span>
                       </p>
-                      {/* Lower classes: options stacked one per line for easy reading */}
                       <div
                         className={`gs-opts ${
                           large
@@ -381,7 +393,6 @@ export function ExamPrintClient({
                         </span>
                       </p>
                       <div className="gs-lines mt-3">
-                        {/* More / taller answer lines for lower classes */}
                         {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
                           <div
                             key={i}
