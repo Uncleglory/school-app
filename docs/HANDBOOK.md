@@ -29,7 +29,7 @@ ADMIN (proprietor), MANAGER (school director / "School Manager"; everything exce
 - New logins must change their password at first sign-in.
 
 ## 4. Where things live (main pages)
-Students, Classes, Subjects, Attendance (+ Summary), Fees (+ Collections dashboard, Clearance, Receipts), Exams (Questions, By Class, Print, Bulk Import, Report Card), Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Work Hub (tasks, projects, routines; Admin/Manager), File Storage (Admin), Two-Step Login, Reports (Admin), Settings (Admin), Users (Admin), My Children and My Results (parents and students).
+Students, Classes, Subjects, Attendance (+ Summary), Fees (+ Collections dashboard, Clearance, Receipts), Exams (Questions, By Class, Print, Bulk Import, Report Card), Quick Mark (type each pupil's A-D answers; the app marks them against the stored key; Admin/Manager/Teacher), Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Work Hub (tasks, projects, routines; Admin/Manager), File Storage (Admin), Two-Step Login, Reports (Admin), Settings (Admin), Users (Admin), My Children and My Results (parents and students).
 
 Automated jobs: a Friday weekly summary email (Vercel Cron, 16:00 Lagos, protected by `CRON_SECRET`) and a nightly encrypted database backup (section 8).
 
@@ -73,7 +73,7 @@ Do not push straight to `main`, even for small tweaks such as layout or font siz
 - Upload the remaining student photos; check File Storage (Admin) before deciding on a storage upgrade.
 - Teachers to return filled parent-phone sheets; load them into empty `parentPhone` fields only. Several parents share one phone number (siblings); that is expected.
 - Correct term dates on the Start of Term page (Admin/Accountant); teachers create exams and enter scores. No exam scores, teaching materials or published report cards have been entered yet.
-- Exam bank: first-term questions for every class are loaded into the one "First term" exam. Quick Mark (type each pupil's A-D answers, the app marks them against the stored key) is not built yet. Exam papers from the owner are the first step.
+- Exam bank: first-term questions for every class are loaded into the one "First term" exam. Quick Mark is built (page `/dashboard/quick-mark`): it saves each pupil's objective plus theory marks into Results as a score out of 100. It does not store the typed letters, only the final score. Before real use, confirm the paper totals shown on the page match the printed papers (stored theory marks differ by level: JSS 15 each, SSS 10 each, Primary 2 each).
 - Run "Require all students to change password" only after ID cards are handed out.
 - Two-Step Login is on for one of the two admin accounts. The second admin account and the Manager account have not switched it on yet (menu item "Two-Step Login").
 - Pull request #61 (replace exam papers) is a draft from another assistant and needs the review notes before it can merge. Dependabot upgrades to Prisma 7 and TypeScript 7 are major version jumps: test in a preview first, never merge blindly.
