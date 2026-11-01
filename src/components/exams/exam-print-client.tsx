@@ -107,32 +107,29 @@ function PaperBody({
                   </span>
                 </p>
 
-                <div
-                  className={`gs-opts ${
-                    large
-                      ? "mt-2 space-y-1.5 pl-2"
-                      : "mt-1 grid grid-cols-2 gap-x-6 gap-y-0.5 pl-3"
-                  }`}
-                >
+                <div className="gs-opts">
                   {q.optionA && (
-                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                    <span className="gs-opt">
                       A. {q.optionA}
-                    </div>
+                    </span>
                   )}
+
                   {q.optionB && (
-                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                    <span className="gs-opt">
                       B. {q.optionB}
-                    </div>
+                    </span>
                   )}
+
                   {q.optionC && (
-                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                    <span className="gs-opt">
                       C. {q.optionC}
-                    </div>
+                    </span>
                   )}
+
                   {q.optionD && (
-                    <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
+                    <span className="gs-opt">
                       D. {q.optionD}
-                    </div>
+                    </span>
                   )}
                 </div>
               </div>
@@ -240,7 +237,9 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   const base = large ? 16 : 11;
   const title = large ? 22 : 16;
   const q = large ? 16 : 11;
-  const opt = large ? 15 : 10.5;
+
+  // Objective option font: 15px for lower classes, 12px for other classes.
+  const opt = large ? 15 : 12;
 
   style.textContent = `
 @media screen {
@@ -318,19 +317,26 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     margin-bottom: ${large ? 4 : 2}px;
   }
 
+  /* Keep A, B, C and D together, starting from the left. */
   #${PRINT_ID} .gs-opts {
-    margin: ${large ? "4px 0 0 12px" : "2px 0 0 8px"};
-    ${
-      large
-        ? ""
-        : "display: grid !important; grid-template-columns: 1fr 1fr; gap: 1px 14px;"
-    }
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    align-items: baseline;
+    gap: 14px;
+    width: 100%;
+    margin: ${large ? "4px 0 0 8px" : "2px 0 0 8px"};
+    padding: 0;
   }
 
   #${PRINT_ID} .gs-opt {
-    font-size: ${opt}px;
-    margin: ${large ? "4px 0" : "0"};
+    display: inline-block !important;
+    flex: 0 1 auto;
+    font-size: ${opt}px !important;
+    margin: 0 !important;
     line-height: 1.25;
+    white-space: nowrap;
   }
 
   #${PRINT_ID} .gs-lines {
