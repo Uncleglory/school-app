@@ -1,19 +1,124 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   getExamSummaryForClass,
   getPrintablePaper,
+  getPrintablePapersBatch,
 } from "@/server/actions/exam-print";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Printer, Loader2, ArrowLeft } from "lucide-react";
+import { Printer, Loader2, ArrowLeft, CheckSquare, Square } from "lucide-react";
 
 type Summary = Awaited<ReturnType<typeof getExamSummaryForClass>>;
 type Paper = Awaited<ReturnType<typeof getPrintablePaper>>;
 
 const SELECT =
   "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
+
+function paperKey(examId: string, subjectId: string) {
+  return `${examId}::${subjectId}`;
+}
+
+function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
+  return (
+    <div
+      className={large ? "text-base leading-relaxed" : "text-sm"}
+      style={{ fontFamily: '"Times New Roman", Times, serif' }}
+    >
+      <div className="mb-6 border-b border-black/20 pb-4 text-center">
+        <h1 className={large ? "text-2xl font-bold" : "text-xl font-bold"}>
+          Glory Schools, Okuku
+        </h1>
+        <p className={`gs-exam-meta mt-1 ${large ? "text-sm" : "text-xs"}`}>
+          {paper.exam.name}
+          {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {paper.exam.year}
+        </p>
+        <p className={`gs-exam-subject mt-2 font-bold ${large ? "text-lg" : "text-base"}`}>
+          {paper.subject.name}
+          {paper.subject.code ? ` (${paper.subject.code})` : ""} — {paper.className}
+        </p>
+        <p className={`mt-1 text-gray-600 ${large ? "text-sm" : "text-xs"}`}>
+          {paper.objective.length > 0 && <span>{paper.objective.length} objective</span>}
+          {paper.objective.length > 0 && paper.theory.length > 0 && " · "}
+          {paper.theory.length > 0 && <span>{paper.theory.length} theory</span>}
+          {" · Total marks: "}{paper.totalMarks}
+        </p>
+        <p className={`gs-exam-pupil mt-4 text-left ${large ? "text-sm" : "text-xs"}`}>
+          Name: ________________________________
+          &nbsp;&nbsp; Class: ______________
+          &nbsp;&nbsp; Date: ____________
+        </p>
+      </div>
+
+      {paper.objective.length > 0 && (
+        <section className="mb-8">
+          <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${large ? "text-base" : "text-sm"}`}>
+            Section A — Objective
+            {large ? " (Choose the correct answer)" : ""}
+          </h2>
+          <div className={large ? "space-y-5" : "space-y-4"}>
+            {paper.objective.map((q) => (
+              <div key={`obj-${q.number}`} className="gs-q">
+                <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
+                  {q.number}. {q.questionText}{" "}
+                  <span className="font-normal text-gray-500">
+                    ({q.marks} mark{q.marks === 1 ? "" : "s"})
+                  </span>
+                </p>
+                <div
+                  className={`gs-opts ${
+                    large
+                      ? "mt-2 space-y-1.5 pl-2"
+                      : "mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-3"
+                  }`}
+                >
+                  {q.optionA && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>A. {q.optionA}</div>}
+                  {q.optionB && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>B. {q.optionB}</div>}
+                  {q.optionC && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>C. {q.optionC}</div>}
+                  {q.optionD && <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>D. {q.optionD}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {paper.theory.length > 0 && (
+        <section>
+          <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${large ? "text-base" : "text-sm"}`}>
+            Section B — Theory
+            {large ? " (Answer in the spaces)" : ""}
+          </h2>
+          <div className={large ? "space-y-7" : "space-y-5"}>
+            {paper.theory.map((q) => (
+              <div key={`th-${q.number}`} className="gs-q">
+                <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
+                  {q.number}. {q.questionText}{" "}
+                  <span className="font-normal text-gray-500">
+                    ({q.marks} mark{q.marks === 1 ? "" : "s"})
+                  </span>
+                </p>
+                <div className="gs-lines mt-3">
+                  {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={`gs-line border-b border-gray-400 ${large ? "mb-2 h-7" : "mb-1 h-5"}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <p className="gs-footer mt-10 text-center text-xs text-gray-500">
+        End of paper — Glory Schools 360
+      </p>
+    </div>
+  );
+}
 
 /** Creche, KG1–2, Nursery 1–3 and similar lower classes need bigger print type. */
 function isLowerClass(name: string) {
@@ -85,6 +190,8 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     margin-bottom: 4px;
   }
   #${PRINT_ID} .gs-footer { text-align: center; font-size: 11px; color: #555; margin-top: 24px; }
+  #${PRINT_ID} .gs-paper-break { page-break-after: always; break-after: page; }
+  #${PRINT_ID} .gs-paper-break:last-child { page-break-after: auto; break-after: auto; }
 }`;
   document.head.appendChild(style);
 
@@ -105,6 +212,7 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
 }
 
 
+
 export function ExamPrintClient({
   classes,
   initialClassId = "",
@@ -119,20 +227,46 @@ export function ExamPrintClient({
   const [classId, setClassId] = useState(initialClassId);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [paper, setPaper] = useState<Paper | null>(null);
+  const [batchPapers, setBatchPapers] = useState<Paper[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
   const printRef = useRef<HTMLDivElement>(null);
+  const batchRef = useRef<HTMLDivElement>(null);
+
+  const allPaperKeys = useMemo(() => {
+    if (!summary) return [] as { key: string; examId: string; subjectId: string }[];
+    const list: { key: string; examId: string; subjectId: string }[] = [];
+    for (const exam of summary.exams) {
+      for (const p of exam.papers) {
+        list.push({
+          key: paperKey(exam.examId, p.subjectId),
+          examId: exam.examId,
+          subjectId: p.subjectId,
+        });
+      }
+    }
+    return list;
+  }, [summary]);
 
   function loadSummary(nextClass: string) {
     setClassId(nextClass);
     setSummary(null);
     setPaper(null);
+    setBatchPapers(null);
+    setSelected(new Set());
     setMessage("");
     if (!nextClass) return;
     startTransition(async () => {
       try {
         const data = await getExamSummaryForClass(nextClass);
         setSummary(data);
+        // default: select every ready paper for batch print
+        const keys = new Set<string>();
+        for (const exam of data.exams) {
+          for (const p of exam.papers) keys.add(paperKey(exam.examId, p.subjectId));
+        }
+        setSelected(keys);
         if (data.exams.length === 0) {
           setMessage("No exam papers are ready for this class yet.");
         }
@@ -145,6 +279,7 @@ export function ExamPrintClient({
   function loadPaper(examId: string, subjectId: string) {
     if (!classId || !examId || !subjectId) return;
     setPaper(null);
+    setBatchPapers(null);
     setMessage("");
     startTransition(async () => {
       try {
@@ -152,6 +287,50 @@ export function ExamPrintClient({
         setPaper(data);
       } catch (err) {
         setMessage(err instanceof Error ? err.message : "Could not load paper.");
+      }
+    });
+  }
+
+  function toggle(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function selectAll() {
+    setSelected(new Set(allPaperKeys.map((p) => p.key)));
+  }
+
+  function selectNone() {
+    setSelected(new Set());
+  }
+
+  function runBatchPrint(keys: Set<string>) {
+    if (!classId || keys.size === 0) {
+      setMessage("Select at least one paper to print.");
+      return;
+    }
+    const papers = allPaperKeys
+      .filter((p) => keys.has(p.key))
+      .map((p) => ({ examId: p.examId, subjectId: p.subjectId }));
+    setPaper(null);
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const data = await getPrintablePapersBatch(classId, papers);
+        setBatchPapers(data);
+        // allow React to paint, then open print dialog
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            const large = data.some((p) => isLowerClass(p.className));
+            printExamPaper(batchRef.current, large);
+          }, 150);
+        });
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : "Could not prepare batch print.");
       }
     });
   }
@@ -169,8 +348,10 @@ export function ExamPrintClient({
   }, [summary]);
 
   const large = paper ? isLowerClass(paper.className) : false;
+  const selectedCount = selected.size;
+  const totalCount = allPaperKeys.length;
 
-  function handlePrint() {
+  function handlePrintOne() {
     if (!paper || !printRef.current) return;
     printExamPaper(printRef.current, large);
   }
@@ -195,8 +376,8 @@ export function ExamPrintClient({
             </select>
           </div>
           <p className="text-base font-medium text-muted-foreground">
-            Only papers already loaded in the app are shown. Marking guides and
-            answers are never printed. Creche, KG and Nursery use large type.
+            Tick the papers you want, or use <strong>Print all</strong> at the bottom to print every
+            ready paper for this class in one batch.
           </p>
         </div>
       </div>
@@ -207,7 +388,7 @@ export function ExamPrintClient({
         </p>
       )}
 
-      {isPending && !paper && (
+      {isPending && !paper && !batchPapers && (
         <p className="flex items-center gap-2 text-base font-medium text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin text-gold" />
           Loading…
@@ -216,9 +397,32 @@ export function ExamPrintClient({
 
       {summary && summary.exams.length > 0 && !paper && (
         <div className="space-y-5">
-          <h2 className="font-display text-2xl font-bold text-navy">
-            Ready papers for {summary.className}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-2xl font-bold text-navy">
+              Ready papers for {summary.className}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 border-2 border-navy/20 text-sm font-bold text-navy"
+                onClick={selectAll}
+              >
+                <CheckSquare className="mr-1.5 h-4 w-4 text-gold" />
+                Select all
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 border-2 border-navy/20 text-sm font-bold text-navy"
+                onClick={selectNone}
+              >
+                <Square className="mr-1.5 h-4 w-4" />
+                Clear
+              </Button>
+            </div>
+          </div>
+
           {summary.exams.map((exam) => (
             <div
               key={exam.examId}
@@ -232,30 +436,80 @@ export function ExamPrintClient({
                 </p>
               </div>
               <div className="divide-y divide-gold/15">
-                {exam.papers.map((p) => (
-                  <div
-                    key={p.subjectId}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-secondary/50"
-                  >
-                    <div>
-                      <p className="text-lg font-bold text-navy">{p.subjectName}</p>
-                      <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
-                        {p.objective} objective · {p.theory} theory · {p.totalMarks} marks
-                      </p>
-                    </div>
-                    <Button
-                      className="h-11 bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
-                      onClick={() => loadPaper(exam.examId, p.subjectId)}
-                      disabled={isPending}
+                {exam.papers.map((p) => {
+                  const key = paperKey(exam.examId, p.subjectId);
+                  const checked = selected.has(key);
+                  return (
+                    <div
+                      key={p.subjectId}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-secondary/50"
                     >
-                      <Printer className="mr-2 h-5 w-5" />
-                      Prepare print
-                    </Button>
-                  </div>
-                ))}
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggle(key)}
+                          className="mt-1.5 h-5 w-5 accent-[var(--color-gold)]"
+                        />
+                        <span>
+                          <span className="block text-lg font-bold text-navy">{p.subjectName}</span>
+                          <span className="mt-0.5 block text-sm font-semibold text-muted-foreground">
+                            {p.objective} objective · {p.theory} theory · {p.totalMarks} marks
+                          </span>
+                        </span>
+                      </label>
+                      <Button
+                        className="h-11 border-2 border-gold/50 bg-white px-4 text-base font-bold text-navy hover:bg-secondary"
+                        variant="outline"
+                        onClick={() => loadPaper(exam.examId, p.subjectId)}
+                        disabled={isPending}
+                      >
+                        <Printer className="mr-2 h-5 w-5 text-gold" />
+                        Preview
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
+
+          {/* Batch print bar at the bottom */}
+          <div className="sticky bottom-3 z-10 rounded-xl border-2 border-gold bg-navy p-5 text-ivory shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="font-display text-xl font-bold text-gold">Batch print</p>
+                <p className="mt-1 text-base font-medium text-ivory/85">
+                  {selectedCount} of {totalCount} paper{totalCount === 1 ? "" : "s"} selected for{" "}
+                  {summary.className}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  className="h-12 bg-gold px-6 text-base font-bold text-navy hover:bg-gold/90"
+                  disabled={isPending || selectedCount === 0}
+                  onClick={() => runBatchPrint(selected)}
+                >
+                  <Printer className="mr-2 h-5 w-5" />
+                  {isPending ? "Preparing…" : `Print selected (${selectedCount})`}
+                </Button>
+                <Button
+                  type="button"
+                  className="h-12 border-2 border-gold bg-transparent px-6 text-base font-bold text-gold hover:bg-gold/15"
+                  disabled={isPending || totalCount === 0}
+                  onClick={() => {
+                    const all = new Set(allPaperKeys.map((p) => p.key));
+                    setSelected(all);
+                    runBatchPrint(all);
+                  }}
+                >
+                  <Printer className="mr-2 h-5 w-5" />
+                  Print all
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -278,7 +532,7 @@ export function ExamPrintClient({
               )}
               <Button
                 className="h-11 bg-gold px-6 text-base font-bold text-navy hover:bg-gold/90"
-                onClick={handlePrint}
+                onClick={handlePrintOne}
               >
                 <Printer className="mr-2 h-5 w-5" />
                 Print this paper
@@ -288,129 +542,22 @@ export function ExamPrintClient({
 
           <div
             ref={printRef}
-            className={`rounded-xl border-2 border-gold/30 bg-white text-black shadow-sm ${
-              large ? "p-8 text-base leading-relaxed" : "p-6 text-sm"
-            }`}
-            style={{ fontFamily: '"Times New Roman", Times, serif' }}
+            className={`rounded-xl border-2 border-gold/30 bg-white p-6 text-black shadow-sm`}
           >
-            <div className="mb-6 border-b border-black/20 pb-4 text-center">
-              <h1 className={large ? "text-2xl font-bold" : "text-xl font-bold"}>
-                Glory Schools, Okuku
-              </h1>
-              <p className={`gs-exam-meta mt-1 ${large ? "text-sm" : "text-xs"}`}>
-                {paper.exam.name}
-                {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {paper.exam.year}
-              </p>
-              <p className={`gs-exam-subject mt-2 font-bold ${large ? "text-lg" : "text-base"}`}>
-                {paper.subject.name}
-                {paper.subject.code ? ` (${paper.subject.code})` : ""} — {paper.className}
-              </p>
-              <p className={`mt-1 text-gray-600 ${large ? "text-sm" : "text-xs"}`}>
-                {paper.objective.length > 0 && (
-                  <span>{paper.objective.length} objective</span>
-                )}
-                {paper.objective.length > 0 && paper.theory.length > 0 && " · "}
-                {paper.theory.length > 0 && <span>{paper.theory.length} theory</span>}
-                {" · Total marks: "}{paper.totalMarks}
-              </p>
-              <p
-                className={`gs-exam-pupil mt-4 text-left ${
-                  large ? "text-sm" : "text-xs"
-                }`}
-              >
-                Name: ________________________________
-                &nbsp;&nbsp; Class: ______________
-                &nbsp;&nbsp; Date: ____________
-              </p>
-            </div>
+            <PaperBody paper={paper} large={large} />
+          </div>
+        </div>
+      )}
 
-            {paper.objective.length > 0 && (
-              <section className="mb-8">
-                <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${
-                  large ? "text-base" : "text-sm"
-                }`}>
-                  Section A — Objective
-                  {large ? " (Choose the correct answer)" : ""}
-                </h2>
-                <div className={large ? "space-y-5" : "space-y-4"}>
-                  {paper.objective.map((q) => (
-                    <div key={`obj-${q.number}`} className="gs-q">
-                      <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
-                        {q.number}. {q.questionText}{" "}
-                        <span className="font-normal text-gray-500">
-                          ({q.marks} mark{q.marks === 1 ? "" : "s"})
-                        </span>
-                      </p>
-                      <div
-                        className={`gs-opts ${
-                          large
-                            ? "mt-2 space-y-1.5 pl-2"
-                            : "mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-3"
-                        }`}
-                      >
-                        {q.optionA && (
-                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
-                            A. {q.optionA}
-                          </div>
-                        )}
-                        {q.optionB && (
-                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
-                            B. {q.optionB}
-                          </div>
-                        )}
-                        {q.optionC && (
-                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
-                            C. {q.optionC}
-                          </div>
-                        )}
-                        {q.optionD && (
-                          <div className={`gs-opt ${large ? "text-[15px]" : "text-sm"}`}>
-                            D. {q.optionD}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {paper.theory.length > 0 && (
-              <section>
-                <h2 className={`gs-section mb-4 font-bold uppercase tracking-wide ${
-                  large ? "text-base" : "text-sm"
-                }`}>
-                  Section B — Theory
-                  {large ? " (Answer in the spaces)" : ""}
-                </h2>
-                <div className={large ? "space-y-7" : "space-y-5"}>
-                  {paper.theory.map((q) => (
-                    <div key={`th-${q.number}`} className="gs-q">
-                      <p className={`gs-q-text font-semibold ${large ? "text-base" : "text-sm"}`}>
-                        {q.number}. {q.questionText}{" "}
-                        <span className="font-normal text-gray-500">
-                          ({q.marks} mark{q.marks === 1 ? "" : "s"})
-                        </span>
-                      </p>
-                      <div className="gs-lines mt-3">
-                        {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
-                          <div
-                            key={i}
-                            className={`gs-line border-b border-gray-400 ${
-                              large ? "mb-2 h-7" : "mb-1 h-5"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <p className="gs-footer mt-10 text-center text-xs text-gray-500">
-              End of paper — Glory Schools 360
-            </p>
+      {/* Hidden batch render target for multi-paper print */}
+      {batchPapers && batchPapers.length > 0 && (
+        <div className="sr-only" aria-hidden>
+          <div ref={batchRef}>
+            {batchPapers.map((p, i) => (
+              <div key={`${p.exam.id}-${p.subject.id}-${i}`} className="gs-paper-break">
+                <PaperBody paper={p} large={isLowerClass(p.className)} />
+              </div>
+            ))}
           </div>
         </div>
       )}

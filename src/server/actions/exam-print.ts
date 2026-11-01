@@ -199,3 +199,34 @@ export async function getClassesWithExamPapers() {
   const countMap = Object.fromEntries(rows.map((r) => [r.classId, r._count._all]));
   return classes.map((c) => ({ ...c, questionCount: countMap[c.id] ?? 0 }));
 }
+
+/** Load several papers at once for batch printing (no answers / no marking guides) */
+export async function getPrintablePapersBatch(
+  classId: string,
+  papers: { examId: string; subjectId: string }[]
+) {
+  await requireStaff();
+  if (!classId) throw new Error("Class is required");
+  if (!papers.length) throw new Error("Select at least one paper");
+  if (papers.length > 40) throw new Error("Print at most 40 papers at a time");
+
+  // De-duplicate
+  const seen = new Set<string>();
+  const unique = papers.filter((p) => {
+    const key = `${p.examId}::${p.subjectId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const results = [];
+  for (const p of unique) {
+    try {
+      results.push(await getPrintablePaper(p.examId, classId, p.subjectId));
+    } catch {
+      // skip empty / missing papers
+    }
+  }
+  if (results.length === 0) throw new Error("None of the selected papers have questions loaded");
+  return results;
+}
