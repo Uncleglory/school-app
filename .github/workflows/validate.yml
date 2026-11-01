@@ -22,9 +22,16 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_app
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Quick Mark tests
+        run: npm run test:quick-mark
       - name: ESLint changed examination files
         run: >-
           npx eslint
+          src/lib/quick-mark.ts
+          tests/quick-mark.test.ts
+          src/server/actions/quick-mark.ts
+          src/components/quick-mark/quick-mark-client.tsx
+          'src/app/(dashboard)/dashboard/quick-mark/page.tsx'
           src/lib/exam-question-parse.ts
           src/server/actions/exam-questions.ts
           src/server/actions/exam-bulk-import.ts
