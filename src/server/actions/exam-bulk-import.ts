@@ -5,7 +5,6 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertExamUnpublished, assertNoDuplicatePackage, assertReplacementSnapshot, expectedCounts, fingerprintQuestionRows, replacementQuestionScope } from "@/lib/exam-import-safety";
 
 const objectiveSchema = z.object({
   question: z.string().trim().min(1),
@@ -33,7 +32,7 @@ type PreparedPaper = {
   classId: string; className: string; subjectId: string; subjectName: string;
   objective: PackageData["papers"][number]["objective"];
   theory: PackageData["papers"][number]["theory"];
-  existingCount: number; existingFingerprint: string;
+  existingCount: number;
 };
 
 async function requireAdmin() {
@@ -42,9 +41,15 @@ async function requireAdmin() {
   return session;
 }
 function normalise(value: string) { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }
+function expectedCounts(className: string) {
+  const n = normalise(className);
+  if (n.includes("primary")) return { objective: 20, theory: 5 };
+  if (n.startsWith("jss") || n.includes("juniorsecondary")) return { objective: 25, theory: 5 };
+  if (n.startsWith("ss") || n.includes("seniorsecondary")) return { objective: 30, theory: 5 };
+  return null;
+}
 
-
-async function prepareImport(examId: string, fileName: string, raw: unknown) {
+async function prepareImport(examId: string, fileName: string, raw: unknown, mode: "append" | "replace" = "append") {
   const session = await requireAdmin();
   const rawText = JSON.stringify(raw);
   if (rawText.length > 5_000_000) throw new Error("The import package is larger than 5 MB. Split it into smaller packages.");
@@ -80,56 +85,51 @@ async function prepareImport(examId: string, fileName: string, raw: unknown) {
     seen.add(key);
     if (!paper.objective.length && !paper.theory.length) { errors.push(`${label}: no questions were supplied.`); continue; }
     if (paper.objective.some((q) => !["A", "B", "C", "D"].includes(q.answer))) errors.push(`${label}: an objective answer is invalid.`);
-    const existingRows = await db.examQuestion.findMany({
-      where: { examId, classId: klass.id, subjectId: subject.id },
-      select: { id: true, section: true, number: true, questionText: true, optionA: true, optionB: true, optionC: true, optionD: true, correctAnswer: true, markingGuide: true, marks: true, createdAt: true },
-      orderBy: [{ section: "asc" }, { number: "asc" }, { id: "asc" }],
-    });
-    const existingCount = existingRows.length;
-    const existingFingerprint = fingerprintQuestionRows(existingRows);
-    if (existingCount) warnings.push(`${label}: ${existingCount} questions currently exist. Append mode skips them; replacement mode can replace only these selected papers after confirmation.`);
+    const existingCount = await db.examQuestion.count({ where: { examId, classId: klass.id, subjectId: subject.id } });
+    if (existingCount && mode === "replace") warnings.push(`${label}: ${existingCount} existing questions will be replaced atomically for this paper.`);
+    else if (existingCount) warnings.push(`${label}: ${existingCount} questions already exist. They will be left untouched and this paper will be skipped.`);
     const expected = expectedCounts(klass.name);
     if (expected && paper.objective.length !== expected.objective) {
       errors.push(`${label}: objective count must be exactly ${expected.objective}; package contains ${paper.objective.length}.`);
     }
     if (expected && paper.theory.length !== expected.theory) {
-      errors.push(`${label}: theory count must be exactly ${expected.theory}; package contains ${paper.theory.length}.`);
+      warnings.push(`${label}: expected ${expected.theory} theory questions; package contains ${paper.theory.length}.`);
     }
-    papers.push({ classId: klass.id, className: klass.name, subjectId: subject.id, subjectName: subject.name, objective: paper.objective, theory: paper.theory, existingCount, existingFingerprint });
+    papers.push({ classId: klass.id, className: klass.name, subjectId: subject.id, subjectName: subject.name, objective: paper.objective, theory: paper.theory, existingCount });
   }
-  const contentHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  const contentHash = createHash("sha256").update(mode === "append" ? JSON.stringify(payload) : JSON.stringify({ mode, payload })).digest("hex");
   const cleanName = (fileName || "bulk-exam-import.json").replaceAll("/", "-").replaceAll(String.fromCharCode(92), "-").slice(0, 160);
   const previous = await db.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash } }, select: { id: true } });
   if (previous) errors.push("This exact package has already been imported into this examination.");
-  return { session, exam, payload, papers, errors, warnings, contentHash, cleanName, questionTotal };
+  return { session, exam, payload, papers, errors, warnings, contentHash, cleanName, questionTotal, mode };
 }
 
-export async function previewBulkExamImport(examId: string, fileName: string, payload: unknown) {
-  const prepared = await prepareImport(examId, fileName, payload);
+export async function previewBulkExamImport(examId: string, fileName: string, payload: unknown, mode: "append" | "replace" = "append") {
+  const prepared = await prepareImport(examId, fileName, payload, mode);
   return {
     examName: prepared.exam.name,
+    mode: prepared.mode,
     paperCount: prepared.papers.length,
     questionCount: prepared.questionTotal,
     importablePapers: prepared.papers.filter((p) => p.existingCount === 0).length,
     skippedPapers: prepared.papers.filter((p) => p.existingCount > 0).length,
     errors: prepared.errors,
     warnings: prepared.warnings,
-    papers: prepared.papers.map((p) => ({ className: p.className, subjectName: p.subjectName, objectiveCount: p.objective.length, theoryCount: p.theory.length, existingCount: p.existingCount, existingFingerprint: p.existingFingerprint })),
+    papers: prepared.papers.map((p) => ({ className: p.className, subjectName: p.subjectName, objectiveCount: p.objective.length, theoryCount: p.theory.length, existingCount: p.existingCount })),
   };
 }
 
 export async function saveBulkExamImport(examId: string, fileName: string, payload: unknown) {
-  const prepared = await prepareImport(examId, fileName, payload);
+  const prepared = await prepareImport(examId, fileName, payload, "append");
   if (prepared.errors.length) throw new Error(prepared.errors.join(" "));
   const toImport = prepared.papers.filter((p) => p.existingCount === 0);
   if (!toImport.length) throw new Error("There are no new papers to import. Existing papers were not changed.");
   const questionsImported = toImport.reduce((sum, p) => sum + p.objective.length + p.theory.length, 0);
   const batch = await db.$transaction(async (tx) => {
     const liveExam = await tx.exam.findUnique({ where: { id: examId }, select: { isPublished: true } });
-    if (!liveExam) throw new Error("The examination was removed after preview. Nothing was imported.");
-    assertExamUnpublished(liveExam.isPublished, "The examination was published after preview. Nothing was imported.");
+    if (!liveExam || liveExam.isPublished) throw new Error("The examination was published or removed after preview. Nothing was imported.");
     const previous = await tx.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash: prepared.contentHash } }, select: { id: true } });
-    assertNoDuplicatePackage(Boolean(previous));
+    if (previous) throw new Error("This exact package has already been imported.");
     for (const paper of toImport) {
       const concurrentCount = await tx.examQuestion.count({ where: { examId, classId: paper.classId, subjectId: paper.subjectId } });
       if (concurrentCount) throw new Error(`${paper.className} / ${paper.subjectName} gained questions after preview. Nothing was imported; preview the package again.`);
@@ -155,40 +155,21 @@ export async function getBulkExamImportHistory(examId: string) {
 
 // Explicit replacement path. This is intentionally separate from the append-only importer.
 // It replaces question rows only for the class/subject papers included in this package.
-const replacementSnapshotSchema = z.array(z.object({
-  className: z.string().trim().min(1),
-  subjectName: z.string().trim().min(1),
-  existingFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-})).min(1).max(300);
-
-export async function replaceBulkExamImport(examId: string, fileName: string, payload: unknown, expectedSnapshots: unknown) {
-  const prepared = await prepareImport(examId, fileName, payload);
+export async function replaceBulkExamImport(examId: string, fileName: string, payload: unknown) {
+  const prepared = await prepareImport(examId, fileName, payload, "replace");
   if (prepared.errors.length) throw new Error(prepared.errors.join(" "));
   const papers = prepared.papers;
   if (!papers.length) throw new Error("There are no valid papers to replace.");
-  const snapshots = replacementSnapshotSchema.safeParse(expectedSnapshots);
-  if (!snapshots.success) throw new Error("Replacement preview is missing or invalid. Preview the package again before replacing.");
-  const expectedByPaper = new Map(snapshots.data.map((item) => [`${normalise(item.className)}:${normalise(item.subjectName)}`, item.existingFingerprint]));
-  if (expectedByPaper.size !== papers.length || papers.some((paper) => expectedByPaper.get(`${normalise(paper.className)}:${normalise(paper.subjectName)}`) !== paper.existingFingerprint)) {
-    throw new Error("Questions changed since the replacement preview. Nothing was replaced; preview the package again.");
-  }
   const questionsImported = papers.reduce((sum, p) => sum + p.objective.length + p.theory.length, 0);
   const batch = await db.$transaction(async (tx) => {
     const liveExam = await tx.exam.findUnique({ where: { id: examId }, select: { isPublished: true } });
-    if (!liveExam) throw new Error("The examination was removed after preview. Nothing was replaced.");
-    assertExamUnpublished(liveExam.isPublished, "The examination was published after preview. Nothing was replaced.");
+    if (!liveExam || liveExam.isPublished) throw new Error("The examination was published or removed after preview. Nothing was replaced.");
     const previous = await tx.examImportBatch.findUnique({ where: { examId_contentHash: { examId, contentHash: prepared.contentHash } }, select: { id: true } });
-    assertNoDuplicatePackage(Boolean(previous));
+    if (previous) throw new Error("This exact package has already been imported into this examination.");
     for (const paper of papers) {
-      const scope = replacementQuestionScope(examId, paper.classId, paper.subjectId);
-      const currentRows = await tx.examQuestion.findMany({
-        where: scope,
-        select: { id: true, section: true, number: true, questionText: true, optionA: true, optionB: true, optionC: true, optionD: true, correctAnswer: true, markingGuide: true, marks: true, createdAt: true },
-        orderBy: [{ section: "asc" }, { number: "asc" }, { id: "asc" }],
-      });
-      const currentFingerprint = fingerprintQuestionRows(currentRows);
-      assertReplacementSnapshot(paper.existingFingerprint, currentFingerprint, `${paper.className} / ${paper.subjectName}`);
-      await tx.examQuestion.deleteMany({ where: scope });
+      const currentCount = await tx.examQuestion.count({ where: { examId, classId: paper.classId, subjectId: paper.subjectId } });
+      if (currentCount !== paper.existingCount) throw new Error(`${paper.className} / ${paper.subjectName} changed after preview. Nothing was replaced; preview again.`);
+      await tx.examQuestion.deleteMany({ where: { examId, classId: paper.classId, subjectId: paper.subjectId } });
       const rows = [
         ...paper.objective.map((q, i) => ({ examId, classId: paper.classId, subjectId: paper.subjectId, section: "OBJECTIVE", number: i + 1, questionText: q.question, optionA: q.options.A, optionB: q.options.B, optionC: q.options.C, optionD: q.options.D, correctAnswer: q.answer, markingGuide: null, marks: q.marks ?? 1 })),
         ...paper.theory.map((q, i) => ({ examId, classId: paper.classId, subjectId: paper.subjectId, section: "THEORY", number: i + 1, questionText: q.question, optionA: null, optionB: null, optionC: null, optionD: null, correctAnswer: null, markingGuide: q.markingGuide || null, marks: q.marks ?? 15 })),
