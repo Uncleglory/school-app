@@ -88,8 +88,11 @@ async function prepareImport(examId: string, fileName: string, raw: unknown) {
     const existingCount = await db.examQuestion.count({ where: { examId, classId: klass.id, subjectId: subject.id } });
     if (existingCount) warnings.push(`${label}: ${existingCount} questions already exist. They will be left untouched and this paper will be skipped.`);
     const expected = expectedCounts(klass.name);
-    if (expected && (paper.objective.length !== expected.objective || paper.theory.length !== expected.theory)) {
-      warnings.push(`${label}: expected ${expected.objective} objective and ${expected.theory} theory questions; package contains ${paper.objective.length} and ${paper.theory.length}.`);
+    if (expected && paper.objective.length !== expected.objective) {
+      errors.push(`${label}: objective count must be exactly ${expected.objective}; package contains ${paper.objective.length}.`);
+    }
+    if (expected && paper.theory.length !== expected.theory) {
+      warnings.push(`${label}: expected ${expected.theory} theory questions; package contains ${paper.theory.length}.`);
     }
     papers.push({ classId: klass.id, className: klass.name, subjectId: subject.id, subjectName: subject.name, objective: paper.objective, theory: paper.theory, existingCount });
   }
