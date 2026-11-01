@@ -22,10 +22,14 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_app
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Exam import safety tests
+        run: npm run test:exam-import
       - name: ESLint changed examination files
         run: >-
           npx eslint
           src/lib/exam-question-parse.ts
+          src/lib/exam-import-safety.ts
+          tests/exam-import-safety.test.ts
           src/server/actions/exam-questions.ts
           src/server/actions/exam-bulk-import.ts
           src/components/exams/questions-client.tsx
