@@ -28,7 +28,7 @@ interface Question {
   marks: number;
 }
 
-const SELECT = "flex h-9 w-full rounded-md border px-3 text-sm";
+const SELECT = "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
 export function QuestionsClient({
   exams,
@@ -146,10 +146,10 @@ export function QuestionsClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-3">
+      <Card className="gold-card border-gold/25 shadow-sm">
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <Label>Exam</Label>
+            <Label className="text-base font-bold text-navy">Exam</Label>
             <select value={examId} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
               <option value="">Choose an exam</option>
               {exams.map((ex) => (
@@ -162,7 +162,7 @@ export function QuestionsClient({
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label>Class</Label>
+            <Label className="text-base font-bold text-navy">Class</Label>
             <select value={classId} onChange={(e) => chooseClass(e.target.value)} className={SELECT}>
               <option value="">Choose a class</option>
               {classes.map((c) => (
@@ -173,7 +173,7 @@ export function QuestionsClient({
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label>Subject</Label>
+            <Label className="text-base font-bold text-navy">Subject</Label>
             <select
               value={subjectId}
               onChange={(e) => load(e.target.value)}

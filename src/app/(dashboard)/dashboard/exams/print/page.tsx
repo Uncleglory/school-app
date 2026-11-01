@@ -17,15 +17,19 @@ export default async function ExamPrintPage({
   const classes = await getClasses();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/dashboard/exams" className="text-sm text-muted-foreground underline">
+    <div className="space-y-8">
+      <div className="rounded-xl border border-gold/25 bg-navy px-6 py-7 text-ivory shadow-sm">
+        <Link
+          href="/dashboard/exams"
+          className="text-sm font-semibold text-gold-soft underline-offset-2 hover:underline"
+        >
           ← Back to Exams
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">Print Exam</h1>
-        <p className="text-muted-foreground">
-          Choose a class, then print any paper that is already loaded in the app. Marking guides and
-          correct answers are never included — only what students should see.
+        <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-gold sm:text-4xl">
+          Print Exam
+        </h1>
+        <p className="mt-2 max-w-2xl text-base font-medium text-ivory/85">
+          Print only what is loaded in the app. Marking guides and correct answers are never included.
         </p>
       </div>
 

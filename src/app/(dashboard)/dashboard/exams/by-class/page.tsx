@@ -12,15 +12,19 @@ export default async function ExamByClassPage() {
   const classes = await getClasses();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/dashboard/exams" className="text-sm text-muted-foreground underline">
+    <div className="space-y-8">
+      <div className="rounded-xl border border-gold/25 bg-navy px-6 py-7 text-ivory shadow-sm">
+        <Link
+          href="/dashboard/exams"
+          className="text-sm font-semibold text-gold-soft underline-offset-2 hover:underline"
+        >
           ← Back to Exams
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">Exams by Class</h1>
-        <p className="text-muted-foreground">
-          Pick a class to see every exam paper that has been loaded for it. Open or print any paper
-          directly from here.
+        <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-gold sm:text-4xl">
+          Exams by Class
+        </h1>
+        <p className="mt-2 max-w-2xl text-base font-medium text-ivory/85">
+          Pick a class to see every exam paper loaded for it. Open or print any paper from one place.
         </p>
       </div>
 
