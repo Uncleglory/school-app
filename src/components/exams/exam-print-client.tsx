@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -18,7 +17,7 @@ const SELECT =
   "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
 function paperKey(examId: string, subjectId: string) {
-  return `${examId}::${subjectId}`;
+  return `\( {examId}:: \){subjectId}`;
 }
 
 function PaperBody({ paper, large }: { paper: Paper; large: boolean }) {
@@ -236,7 +235,8 @@ export function ExamPrintClient({
   initialSubjectId?: string;
 }) {
   const [classId, setClassId] = useState(initialClassId);
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [summary, setSummary] = useState**Summary:**
+(null);
   const [paper, setPaper] = useState<Paper | null>(null);
   const [batchPapers, setBatchPapers] = useState<Paper[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -564,7 +564,7 @@ export function ExamPrintClient({
         <div className="sr-only" aria-hidden>
           <div ref={batchRef}>
             {batchPapers.map((p, i) => (
-              <div key={`${p.exam.id}-${p.subject.id}-${i}`} className="gs-paper-break">
+              <div key={`\( {p.exam.id}- \){p.subject.id}-${i}`} className="gs-paper-break">
                 <PaperBody paper={p} large={isLowerClass(p.className)} />
               </div>
             ))}
@@ -574,9 +574,3 @@ export function ExamPrintClient({
     </div>
   );
 }
-
-
-
-
-
-School Hub Progress Check for Exams - Grok
