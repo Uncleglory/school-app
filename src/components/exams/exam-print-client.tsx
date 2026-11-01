@@ -109,27 +109,19 @@ function PaperBody({
 
                 <div className="gs-opts">
                   {q.optionA && (
-                    <span className="gs-opt">
-                      A. {q.optionA}
-                    </span>
+                    <span className="gs-opt">A. {q.optionA}</span>
                   )}
 
                   {q.optionB && (
-                    <span className="gs-opt">
-                      B. {q.optionB}
-                    </span>
+                    <span className="gs-opt">B. {q.optionB}</span>
                   )}
 
                   {q.optionC && (
-                    <span className="gs-opt">
-                      C. {q.optionC}
-                    </span>
+                    <span className="gs-opt">C. {q.optionC}</span>
                   )}
 
                   {q.optionD && (
-                    <span className="gs-opt">
-                      D. {q.optionD}
-                    </span>
+                    <span className="gs-opt">D. {q.optionD}</span>
                   )}
                 </div>
               </div>
@@ -234,12 +226,11 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   const style = document.createElement("style");
   style.id = "gs-exam-print-style";
 
-  const base = large ? 16 : 11;
-  const title = large ? 22 : 16;
-  const q = large ? 16 : 11;
-
-  // Objective option font: 15px for lower classes, 12px for other classes.
-  const opt = large ? 15 : 12;
+  // Print font sizes are in points (pt), like Microsoft Word.
+  const base = large ? 14 : 12;
+  const title = large ? 22 : 18;
+  const q = large ? 16 : 12;
+  const opt = large ? 14 : 11;
 
   style.textContent = `
 @media screen {
@@ -269,34 +260,34 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     color: #000 !important;
     background: #fff !important;
     font-family: "Times New Roman", Times, serif;
-    font-size: ${base}px;
-    line-height: ${large ? 1.45 : 1.28};
+    font-size: ${base}pt;
+    line-height: ${large ? 1.45 : 1.35};
   }
 
   #${PRINT_ID} h1 {
-    font-size: ${title}px;
+    font-size: ${title}pt;
     margin: 0 0 3px;
     font-weight: 700;
   }
 
   #${PRINT_ID} .gs-exam-meta {
-    font-size: ${large ? 14 : 10}px;
+    font-size: ${large ? 14 : 10}pt;
     margin: 1px 0;
   }
 
   #${PRINT_ID} .gs-exam-subject {
-    font-size: ${large ? 18 : 13}px;
+    font-size: ${large ? 18 : 13}pt;
     font-weight: 700;
     margin: 6px 0 3px;
   }
 
   #${PRINT_ID} .gs-exam-pupil {
-    font-size: ${large ? 14 : 10}px;
+    font-size: ${large ? 14 : 10}pt;
     margin-top: 8px;
   }
 
   #${PRINT_ID} .gs-section {
-    font-size: ${large ? 15 : 11}px;
+    font-size: ${large ? 15 : 11}pt;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -306,36 +297,37 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   }
 
   #${PRINT_ID} .gs-q {
-    font-size: ${q}px;
+    font-size: ${q}pt;
     margin: 0 0 ${large ? 14 : 7}px;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
   #${PRINT_ID} .gs-q-text {
+    font-size: ${q}pt !important;
     font-weight: 600;
     margin-bottom: ${large ? 4 : 2}px;
   }
 
-  /* Keep A, B, C and D together, starting from the left. */
+  /* Keep A, B, C and D on one horizontal line where space permits. */
   #${PRINT_ID} .gs-opts {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
     align-items: baseline;
-    gap: 14px;
+    gap: ${large ? 12 : 10}px;
     width: 100%;
-    margin: ${large ? "4px 0 0 8px" : "2px 0 0 8px"};
+    margin: ${large ? "4px 0 0 8px" : "3px 0 0 8px"};
     padding: 0;
   }
 
   #${PRINT_ID} .gs-opt {
     display: inline-block !important;
     flex: 0 1 auto;
-    font-size: ${opt}px !important;
+    font-size: ${opt}pt !important;
     margin: 0 !important;
-    line-height: 1.25;
+    line-height: 1.3;
     white-space: nowrap;
   }
 
@@ -351,7 +343,7 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
 
   #${PRINT_ID} .gs-footer {
     text-align: center;
-    font-size: 10px;
+    font-size: 10pt;
     color: #555;
     margin-top: 16px;
   }
