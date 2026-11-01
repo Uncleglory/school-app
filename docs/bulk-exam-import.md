@@ -26,8 +26,8 @@ The administrator-only importer is available at `/dashboard/exams/bulk-import`. 
 
 The SQL is also stored at `prisma/sql/20261031_bulk_exam_import.sql` in the repository convention. It adds a nullable `ExamQuestion.markingGuide` column and an `ExamImportBatch` audit table. It is additive and does not alter or delete existing exam records. Apply it to both Neon `production` and `preview-testing` branches before merging/deploying the application version that uses the new Prisma fields.
 
-## Replacing existing papers safely
+## Replacing existing papers
 
-To replace existing questions for the exact class/subject papers in a package, prefix the uploaded JSON filename with `REPLACE-` (for example, `REPLACE-primary-1.json`). The preview reports the replacement mode and identifies the existing question counts.
+Replacement is handled by the separate administrator-only `replaceBulkExamImport` action. It is intentionally separate from `saveBulkExamImport`, which remains append-only. The replacement action operates only on the selected unpublished examination and the exact class/subject pairs included in the validated package. It checks that the targeted row counts have not changed since preview, deletes and recreates those question rows in one serializable transaction, and records the import batch. It does not delete the parent examination or touch results, students, staff, fees, classes, subjects, or papers not listed in the package.
 
-Replacement runs in the same serializable transaction as the new insert. It deletes only `ExamQuestion` rows matching the selected examination, class, and subject pairs present in that package, then inserts the replacement questions. It does not delete the parent examination, exam results, students, staff, fees, classes, subjects, or any papers not listed in the package. If any targeted paper changes after preview, the transaction aborts without writing.
+A dedicated UI preview and explicit confirmation step, plus automated tests for replacement scope, concurrency, published-exam rejection, duplicate batches and transaction rollback, are required before enabling this action in production.
