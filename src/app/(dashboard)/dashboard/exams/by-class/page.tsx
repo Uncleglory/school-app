@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getClasses } from "@/server/actions/attendance";
 import { ExamSummaryClient } from "@/components/exams/exam-summary-client";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 export default async function ExamByClassPage() {
   const session = await auth();
@@ -24,11 +25,11 @@ export default async function ExamByClassPage() {
           Exams by Class
         </h1>
         <p className="mt-2 max-w-2xl text-base font-medium text-ivory/85">
-          Pick a class to see every exam paper loaded for it. Open or print any paper from one place.
+          Pick a class to see every exam paper loaded for it.{canManageExamQuestions(session.user.role) ? " Open or print any paper from one place." : " You can read the papers you teach; printing and editing are for the administrator."}
         </p>
       </div>
 
-      <ExamSummaryClient classes={classes} />
+      <ExamSummaryClient classes={classes} canPrint={canManageExamQuestions(session.user.role)} />
     </div>
   );
 }

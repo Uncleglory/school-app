@@ -37,7 +37,7 @@ type PreparedPaper = {
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) throw new Error("Only administrators can bulk import examinations.");
+  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only the administrator can bulk import examinations.");
   return session;
 }
 function normalise(value: string) { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }

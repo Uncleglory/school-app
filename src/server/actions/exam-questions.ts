@@ -4,9 +4,20 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment, teacherSubjectIdsForClass } from "@/server/teacher-access";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
+// Adding, changing and deleting questions is for the administrator only.
+async function requireQuestionAdmin() {
+  const session = await auth();
+  if (!session?.user || !canManageExamQuestions(session.user.role)) {
+    throw new Error("Only the administrator can add, edit or delete exam questions.");
+  }
+  return session;
+}
+
+// Reading questions: staff may read the papers they are assigned to.
 async function requireAccess(classId: string, subjectId: string) {
   const session = await auth();
   if (!session?.user || !ROLES.includes(session.user.role)) {
@@ -107,7 +118,7 @@ export async function saveQuestions(data: {
     markingGuide?: string;
   }[];
 }) {
-  await requireAccess(data.classId, data.subjectId);
+  await requireQuestionAdmin();
 
   if (data.questions.length === 0) throw new Error("There are no questions to save");
   if (data.questions.length > 200) throw new Error("Save at most 200 questions at a time");
@@ -172,12 +183,12 @@ export async function saveQuestions(data: {
 }
 
 export async function deleteQuestion(id: string) {
+  await requireQuestionAdmin();
   const q = await db.examQuestion.findUnique({
     where: { id },
-    select: { classId: true, subjectId: true },
+    select: { id: true },
   });
   if (!q) throw new Error("Question not found");
-  await requireAccess(q.classId, q.subjectId);
   await db.examQuestion.delete({ where: { id } });
   revalidatePath("/dashboard/exams/questions");
 }

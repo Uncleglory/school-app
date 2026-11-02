@@ -14,8 +14,10 @@ const SELECT =
 
 export function ExamSummaryClient({
   classes,
+  canPrint,
 }: {
   classes: { id: string; name: string }[];
+  canPrint: boolean;
 }) {
   const [classId, setClassId] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -59,12 +61,14 @@ export function ExamSummaryClient({
               ))}
             </select>
           </div>
-          <Link href="/dashboard/exams/print">
-            <Button className="h-12 bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90">
-              <Printer className="mr-2 h-5 w-5" />
-              Print Exam
-            </Button>
-          </Link>
+          {canPrint && (
+            <Link href="/dashboard/exams/print">
+              <Button className="h-12 bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90">
+                <Printer className="mr-2 h-5 w-5" />
+                Print Exam
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 

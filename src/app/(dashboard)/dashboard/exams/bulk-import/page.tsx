@@ -7,7 +7,7 @@ import { BulkExamImportClient } from "@/components/exams/bulk-import-client";
 export default async function BulkExamImportPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (!["ADMIN", "MANAGER"].includes(session.user.role)) redirect("/dashboard");
+  if (session.user.role !== "ADMIN") redirect("/dashboard");
   const exams = await getExams();
   return <div className="space-y-6">
     <div><Link href="/dashboard/exams/questions" className="text-sm text-muted-foreground underline">← Back to Exam Questions</Link>

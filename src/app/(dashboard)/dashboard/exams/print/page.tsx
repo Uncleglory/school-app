@@ -11,7 +11,7 @@ export default async function ExamPrintPage({
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (!["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) redirect("/dashboard");
+  if (session.user.role !== "ADMIN") redirect("/dashboard");
 
   const params = await searchParams;
   const classes = await getClasses();

@@ -5,6 +5,7 @@ import { getExams, getSubjects, getStudentsByClass } from "@/server/actions/exam
 import { getAcademicYears, getTerms } from "@/server/actions/fees";
 import { getClasses } from "@/server/actions/attendance";
 import { ExamsClient } from "@/components/exams/exams-client";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 export default async function ExamsPage() {
   const session = await auth();
@@ -33,9 +34,11 @@ export default async function ExamsPage() {
           <Link href="/dashboard/exams/by-class" className="underline">
             Exams by class →
           </Link>
-          <Link href="/dashboard/exams/print" className="underline">
-            Print exam →
-          </Link>
+          {canManageExamQuestions(session.user.role) && (
+            <Link href="/dashboard/exams/print" className="underline">
+              Print exam →
+            </Link>
+          )}
         </div>
       </div>
 
