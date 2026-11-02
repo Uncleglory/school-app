@@ -6,6 +6,7 @@ import { getClasses } from "@/server/actions/attendance";
 import { db } from "@/lib/db";
 import { getTeacherAssignments } from "@/server/teacher-access";
 import { QuestionsClient } from "@/components/exams/questions-client";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 export default async function ExamQuestionsPage() {
   const session = await auth();
@@ -42,7 +43,7 @@ export default async function ExamQuestionsPage() {
               Choose an exam, class and subject, then view, paste or remove questions for that paper.
             </p>
           </div>
-          {["ADMIN", "MANAGER"].includes(session.user.role) && (
+          {canManageExamQuestions(session.user.role) && (
             <Link
               href="/dashboard/exams/bulk-import"
               className="inline-flex h-11 items-center rounded-lg bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
@@ -61,6 +62,7 @@ export default async function ExamQuestionsPage() {
           year: e.academicYear?.name ?? null,
         }))}
         classes={classes}
+        canEdit={canManageExamQuestions(session.user.role)}
       />
     </div>
   );

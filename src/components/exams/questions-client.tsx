@@ -33,9 +33,11 @@ const SELECT = "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-
 export function QuestionsClient({
   exams,
   classes,
+  canEdit,
 }: {
   exams: { id: string; name: string; term: string | null; year: string | null }[];
   classes: { id: string; name: string }[];
+  canEdit: boolean;
 }) {
   const [examId, setExamId] = useState("");
   const [classId, setClassId] = useState("");
@@ -205,6 +207,7 @@ export function QuestionsClient({
 
       {ready && (
         <>
+          {canEdit ? (
           <Card>
             <CardContent className="space-y-3 pt-6">
               <div>
@@ -261,8 +264,13 @@ export function QuestionsClient({
               </div>
             </CardContent>
           </Card>
+          ) : (
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm print:hidden">
+              Read only. Only the administrator can add, edit, delete, print or download exam questions.
+            </p>
+          )}
 
-          <Card>
+          <Card className={canEdit ? "" : "print:hidden select-none"}>
             <CardContent className="space-y-4 pt-6">
               <h2 className="text-lg font-semibold">
                 Saved questions
@@ -283,14 +291,16 @@ export function QuestionsClient({
                         <p className="font-medium">
                           {q.number}. {q.questionText}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(q.id)}
-                          disabled={isPending}
-                          className="text-xs text-red-600 underline"
-                        >
-                          Delete
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(q.id)}
+                            disabled={isPending}
+                            className="text-xs text-red-600 underline"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                       <ul className="mt-1 space-y-0.5">
                         {(["A", "B", "C", "D"] as const).map((letter) => (
@@ -317,14 +327,16 @@ export function QuestionsClient({
                         <p className="whitespace-pre-line font-medium">
                           {q.number}. {q.questionText}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(q.id)}
-                          disabled={isPending}
-                          className="text-xs text-red-600 underline"
-                        >
-                          Delete
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(q.id)}
+                            disabled={isPending}
+                            className="text-xs text-red-600 underline"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                       {q.markingGuide && <p className="mt-2 whitespace-pre-line rounded bg-muted/40 p-2 text-xs"><strong>Teacher marking guide:</strong> {q.markingGuide}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>

@@ -26,9 +26,15 @@ jobs:
         run: npm run test:quick-mark
       - name: Class level tests
         run: npm run test:class-level
+      - name: Exam permission tests
+        run: npm run test:exam-permissions
       - name: ESLint changed examination files
         run: >-
           npx eslint
+          src/lib/exam-permissions.ts
+          tests/exam-permissions.test.ts
+          src/server/actions/exam-print.ts
+          src/components/exams/exam-summary-client.tsx
           src/lib/class-level.ts
           src/server/teacher-access.ts
           tests/class-level.test.ts

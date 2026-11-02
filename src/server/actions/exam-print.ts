@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 const STAFF_ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -9,6 +10,15 @@ async function requireStaff() {
   const session = await auth();
   if (!session?.user || !STAFF_ROLES.includes(session.user.role)) {
     throw new Error("Unauthorized");
+  }
+  return session;
+}
+
+// Printing exam papers is for the administrator only.
+async function requirePrintAdmin() {
+  const session = await auth();
+  if (!session?.user || !canManageExamQuestions(session.user.role)) {
+    throw new Error("Only the administrator can print exam papers.");
   }
   return session;
 }
@@ -131,7 +141,7 @@ export async function getPrintablePaper(
   classId: string,
   subjectId: string
 ) {
-  await requireStaff();
+  await requirePrintAdmin();
 
   const [exam, klass, subject, questions] = await Promise.all([
     db.exam.findUnique({
@@ -185,7 +195,7 @@ export async function getPrintablePaper(
 
 /** List of classes that already have at least one exam paper loaded */
 export async function getClassesWithExamPapers() {
-  await requireStaff();
+  await requirePrintAdmin();
   const rows = await db.examQuestion.groupBy({
     by: ["classId"],
     _count: { _all: true },
@@ -205,7 +215,7 @@ export async function getPrintablePapersBatch(
   classId: string,
   papers: { examId: string; subjectId: string }[]
 ) {
-  await requireStaff();
+  await requirePrintAdmin();
   if (!classId) throw new Error("Class is required");
   if (!papers.length) throw new Error("Select at least one paper");
   if (papers.length > 40) throw new Error("Print at most 40 papers at a time");
