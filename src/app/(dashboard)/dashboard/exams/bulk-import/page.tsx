@@ -3,11 +3,12 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { getExams } from "@/server/actions/exams";
 import { BulkExamImportClient } from "@/components/exams/bulk-import-client";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 export default async function BulkExamImportPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "ADMIN") redirect("/dashboard");
+  if (!canManageExamQuestions(session.user.role)) redirect("/dashboard");
   const exams = await getExams();
   return <div className="space-y-6">
     <div><Link href="/dashboard/exams/questions" className="text-sm text-muted-foreground underline">← Back to Exam Questions</Link>

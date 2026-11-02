@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 const objectiveSchema = z.object({
   question: z.string().trim().min(1),
@@ -37,7 +38,7 @@ type PreparedPaper = {
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only the administrator can bulk import examinations.");
+  if (!session?.user || !canManageExamQuestions(session.user.role)) throw new Error("Only the administrator or the school manager can bulk import examinations.");
   return session;
 }
 function normalise(value: string) { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }
