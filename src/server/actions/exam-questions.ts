@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
+import { getTeacherAssignments, teacherHasSubjectAssignment, teacherSubjectIdsForClass } from "@/server/teacher-access";
 
 const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -34,7 +34,7 @@ export async function getClassSubjects(classId: string) {
   }
 
   const classSubjects = await db.classSubject.findMany({
-    where: { classId, ...(teacher ? { teacherId: teacher.staffId ?? "none" } : {}) },
+    where: { classId, ...(teacher ? { subjectId: { in: teacherSubjectIdsForClass(teacher, classId) } } : {}) },
     include: { subject: { select: { id: true, name: true } } },
   });
   let subjects = classSubjects.map((cs) => cs.subject);
