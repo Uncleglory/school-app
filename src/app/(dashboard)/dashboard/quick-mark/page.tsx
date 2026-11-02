@@ -2,6 +2,8 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { getExams } from "@/server/actions/exams";
 import { getClasses } from "@/server/actions/attendance";
+import { db } from "@/lib/db";
+import { getTeacherAssignments } from "@/server/teacher-access";
 import { QuickMarkClient } from "@/components/quick-mark/quick-mark-client";
 
 export default async function QuickMarkPage() {
@@ -9,7 +11,17 @@ export default async function QuickMarkPage() {
   if (!session?.user) redirect("/login");
   if (!["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) redirect("/dashboard");
 
-  const [exams, classes] = await Promise.all([getExams(), getClasses()]);
+  // Teachers see every class they are assigned to (form class or subject teaching),
+  // not just their own form class like the attendance list does.
+  const exams = await getExams();
+  const classes =
+    session.user.role === "TEACHER"
+      ? await db.class.findMany({
+          where: { id: { in: (await getTeacherAssignments(session.user.id)).classIds } },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : await getClasses();
 
   return (
     <div className="space-y-6">
