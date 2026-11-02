@@ -24,9 +24,14 @@ jobs:
         run: npx tsc --noEmit
       - name: Quick Mark tests
         run: npm run test:quick-mark
+      - name: Class level tests
+        run: npm run test:class-level
       - name: ESLint changed examination files
         run: >-
           npx eslint
+          src/lib/class-level.ts
+          src/server/teacher-access.ts
+          tests/class-level.test.ts
           src/lib/quick-mark.ts
           tests/quick-mark.test.ts
           src/server/actions/quick-mark.ts

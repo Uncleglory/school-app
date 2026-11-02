@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { ExamType, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { Decimal } from "@prisma/client/runtime/library";
-import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
+import { getTeacherAssignments, teacherHasSubjectAssignment, teacherSubjectIdsForClass } from "@/server/teacher-access";
 
 function calculateGrade(score: number, maxScore: number = 100): string {
   const pct = (score / maxScore) * 100;
@@ -248,7 +248,7 @@ export async function getSubjects() {
     const assignments = await getTeacherAssignments(session.user.id);
     if (!assignments.staffId) return [];
     return db.subject.findMany({
-      where: { classes: { some: { teacherId: assignments.staffId } } },
+      where: { id: { in: Array.from(new Set(assignments.teaching.map((t) => t.subjectId))) } },
       orderBy: { name: "asc" },
     });
   }
@@ -306,7 +306,7 @@ export async function getClassResultsGrid(examId: string, classId: string) {
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     db.classSubject.findMany({
-      where: { classId, ...(teacherAssignments ? { teacherId: teacherAssignments.staffId! } : {}) },
+      where: { classId, ...(teacherAssignments ? { subjectId: { in: teacherSubjectIdsForClass(teacherAssignments, classId) } } : {}) },
       include: { subject: { select: { id: true, name: true } } },
     }),
     db.examResult.findMany({
