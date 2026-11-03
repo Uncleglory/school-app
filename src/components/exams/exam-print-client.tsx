@@ -8,6 +8,8 @@ import {
   getPrintablePapersBatch,
 } from "@/server/actions/exam-print";
 import { Button } from "@/components/ui/button";
+import { illustrate } from "@/lib/exam-pictures";
+import { OptionLabel, QuestionPicture } from "@/components/exams/question-picture";
 import { Label } from "@/components/ui/label";
 import {
   Printer,
@@ -94,38 +96,51 @@ function PaperBody({
           </h2>
 
           <div className={large ? "space-y-5" : "space-y-3"}>
-            {paper.objective.map((q) => (
+            {paper.objective.map((q) => {
+              const v = illustrate({
+                className: paper.className,
+                text: q.questionText,
+                options: [q.optionA, q.optionB, q.optionC, q.optionD],
+              });
+              return (
               <div key={`obj-${q.number}`} className="gs-q">
                 <p
                   className={`gs-q-text font-semibold ${
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  {q.number}. {q.questionText}{" "}
+                  {q.number}. {v.text}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
                 </p>
 
+                {v.picture && (
+                  <div className="gs-pic">
+                    <QuestionPicture picture={v.picture} scale={large ? 1 : 0.85} />
+                  </div>
+                )}
+
                 <div className="gs-opts">
                   {q.optionA && (
-                    <span className="gs-opt">A. {q.optionA}</span>
+                    <span className="gs-opt">A. <OptionLabel text={q.optionA} lower={v.lower} /></span>
                   )}
 
                   {q.optionB && (
-                    <span className="gs-opt">B. {q.optionB}</span>
+                    <span className="gs-opt">B. <OptionLabel text={q.optionB} lower={v.lower} /></span>
                   )}
 
                   {q.optionC && (
-                    <span className="gs-opt">C. {q.optionC}</span>
+                    <span className="gs-opt">C. <OptionLabel text={q.optionC} lower={v.lower} /></span>
                   )}
 
                   {q.optionD && (
-                    <span className="gs-opt">D. {q.optionD}</span>
+                    <span className="gs-opt">D. <OptionLabel text={q.optionD} lower={v.lower} /></span>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -142,18 +157,26 @@ function PaperBody({
           </h2>
 
           <div className={large ? "space-y-7" : "space-y-4"}>
-            {paper.theory.map((q) => (
+            {paper.theory.map((q) => {
+              const v = illustrate({ className: paper.className, text: q.questionText });
+              return (
               <div key={`th-${q.number}`} className="gs-q">
                 <p
                   className={`gs-q-text font-semibold ${
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  {q.number}. {q.questionText}{" "}
+                  {q.number}. {v.text}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
                 </p>
+
+                {v.picture && (
+                  <div className="gs-pic">
+                    <QuestionPicture picture={v.picture} scale={large ? 1 : 0.85} />
+                  </div>
+                )}
 
                 <div className="gs-lines mt-3">
                   {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
@@ -166,7 +189,8 @@ function PaperBody({
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -307,6 +331,16 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     font-size: ${q}pt !important;
     font-weight: 600;
     margin-bottom: ${large ? 4 : 2}px;
+  }
+
+  /* Drawn pictures keep their colours on paper. */
+  #${PRINT_ID} .gs-pic {
+    margin: ${large ? 8 : 5}px 0 ${large ? 8 : 5}px 8px;
+  }
+
+  #${PRINT_ID} svg {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   /* Keep A, B, C and D on one horizontal line where space permits. */

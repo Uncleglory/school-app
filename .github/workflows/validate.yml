@@ -28,6 +28,8 @@ jobs:
         run: npm run test:class-level
       - name: Exam permission tests
         run: npm run test:exam-permissions
+      - name: Exam picture tests
+        run: npm run test:exam-pictures
       - name: ESLint changed examination files
         run: >-
           npx eslint

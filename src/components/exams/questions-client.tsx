@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { illustrate } from "@/lib/exam-pictures";
+import { OptionLabel, QuestionPicture } from "@/components/exams/question-picture";
 
 interface Question {
   id: string;
@@ -145,6 +147,7 @@ export function QuestionsClient({
   const ready = !!examId && !!classId && !!subjectId;
   const objective = (questions ?? []).filter((q) => q.section === "OBJECTIVE");
   const theory = (questions ?? []).filter((q) => q.section === "THEORY");
+  const className = classes.find((c) => c.id === classId)?.name ?? "";
 
   return (
     <div className="space-y-4">
@@ -285,11 +288,20 @@ export function QuestionsClient({
               {objective.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold uppercase text-muted-foreground">Objective</h3>
-                  {objective.map((q) => (
+                  {objective.map((q) => {
+                    const v = illustrate({
+                      className,
+                      text: q.questionText,
+                      options: [q.optionA, q.optionB, q.optionC, q.optionD],
+                      correct: q.correctAnswer,
+                      guide: q.markingGuide,
+                      withAnswers: true,
+                    });
+                    return (
                     <div key={q.id} className="rounded-md border p-3 text-sm">
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-medium">
-                          {q.number}. {q.questionText}
+                          {q.number}. {v.text}
                         </p>
                         {canEdit && (
                           <button
@@ -302,30 +314,49 @@ export function QuestionsClient({
                           </button>
                         )}
                       </div>
+                      {v.picture && (
+                        <div className="mt-2">
+                          <QuestionPicture picture={v.picture} scale={0.9} />
+                        </div>
+                      )}
                       <ul className="mt-1 space-y-0.5">
                         {(["A", "B", "C", "D"] as const).map((letter) => (
                           <li
                             key={letter}
                             className={q.correctAnswer === letter ? "font-semibold" : ""}
                           >
-                            {letter}. {q[`option${letter}` as "optionA"]}
+                            {letter}. <OptionLabel text={q[`option${letter}` as "optionA"] ?? ""} lower={v.lower} />
                             {q.correctAnswer === letter ? "  ✓" : ""}
                           </li>
                         ))}
                       </ul>
+                      {v.answerPicture && (
+                        <div className="mt-2 rounded border border-green-300 bg-green-50 p-2">
+                          <p className="mb-1 text-xs font-semibold text-green-800">Answer picture (teacher only)</p>
+                          <QuestionPicture picture={v.answerPicture} scale={0.8} />
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               {theory.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold uppercase text-muted-foreground">Theory</h3>
-                  {theory.map((q) => (
+                  {theory.map((q) => {
+                    const v = illustrate({
+                      className,
+                      text: q.questionText,
+                      guide: q.markingGuide,
+                      withAnswers: true,
+                    });
+                    return (
                     <div key={q.id} className="rounded-md border p-3 text-sm">
                       <div className="flex items-start justify-between gap-3">
                         <p className="whitespace-pre-line font-medium">
-                          {q.number}. {q.questionText}
+                          {q.number}. {v.text}
                         </p>
                         {canEdit && (
                           <button
@@ -338,10 +369,22 @@ export function QuestionsClient({
                           </button>
                         )}
                       </div>
+                      {v.picture && (
+                        <div className="mt-2">
+                          <QuestionPicture picture={v.picture} scale={0.9} />
+                        </div>
+                      )}
                       {q.markingGuide && <p className="mt-2 whitespace-pre-line rounded bg-muted/40 p-2 text-xs"><strong>Teacher marking guide:</strong> {q.markingGuide}</p>}
+                      {v.answerPicture && (
+                        <div className="mt-2 rounded border border-green-300 bg-green-50 p-2">
+                          <p className="mb-1 text-xs font-semibold text-green-800">Answer picture (teacher only)</p>
+                          <QuestionPicture picture={v.answerPicture} scale={0.8} />
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
