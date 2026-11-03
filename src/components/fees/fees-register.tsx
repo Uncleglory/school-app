@@ -248,8 +248,8 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
           <p className="text-[11px] text-muted-foreground">This report combines every non-waived invoice currently recorded for each listed student. It does not alter invoices or payment records.</p>
         </div>
       </PrintArea>
-      <div className="hidden">
-        <PrintArea title="School Fees Payment Register" printAllChildren={
+      <div>
+        <PrintArea showPrint={false} title="School Fees Payment Register" printAllChildren={
           <div className="space-y-3">
             <div><h3 className="text-lg font-bold">GLORY SCHOOLS</h3><p className="text-xs">School Fees Payment Register · Okuku, Osun State · ALL CLASSES</p></div>
             <div className="grid grid-cols-2 gap-2 text-sm">

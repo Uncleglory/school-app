@@ -26,6 +26,7 @@ export function printElement(el: HTMLElement | null, title: string) {
   const root = document.createElement("div");
   root.id = ID;
   const clone = el.cloneNode(true) as HTMLElement;
+  clone.style.display = "block";
   clone.querySelectorAll("button, input, select, textarea, .no-print").forEach((n) => n.remove());
   const head = document.createElement("div");
   const when = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
@@ -42,16 +43,16 @@ export function printElement(el: HTMLElement | null, title: string) {
   window.print();
 }
 
-export function PrintArea({ title, children, printAllChildren }: { title: string; children: React.ReactNode; printAllChildren?: React.ReactNode }) {
+export function PrintArea({ title, children, printAllChildren, showPrint = true }: { title: string; children: React.ReactNode; printAllChildren?: React.ReactNode; showPrint?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLDivElement>(null);
   return (
     <div>
       <style>{CSS}</style>
       <div className="mb-1 flex justify-end gap-2">
-        <button type="button" onClick={() => printElement(ref.current, title)} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted">
+        {showPrint ? <button type="button" onClick={() => printElement(ref.current, title)} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted">
           <Printer className="h-3.5 w-3.5" /> Print
-        </button>
+        </button> : null}
         {printAllChildren ? (
           <button type="button" onClick={() => printElement(allRef.current, `${title} — All Classes`)} className="inline-flex items-center gap-1 rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:opacity-90">
             <Printer className="h-3.5 w-3.5" /> Print All
