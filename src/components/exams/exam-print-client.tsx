@@ -27,6 +27,84 @@ function paperKey(examId: string, subjectId: string) {
   return `${examId}::${subjectId}`;
 }
 
+const KID_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+const OPT_COLORS = ["#ef4444", "#22c55e", "#3b82f6", "#f59e0b"];
+
+/** Fun picture strip for lower-class papers, chosen from the subject name. */
+function subjectPictures(name: string) {
+  const n = name.toLowerCase();
+  const map: [RegExp, string][] = [
+    [/math|number|numeracy|arithmetic/, "🔢➕🧮"],
+    [/english|phonics|literacy|letter|language|verbal|reading|writing/, "🔤📖✏️"],
+    [/science|nature|environment/, "🔬🌱🐞"],
+    [/social|citizen|civic|culture|history/, "🏠🇳🇬👨‍👩‍👧"],
+    [/health|hygiene|physical/, "🍎🧼🏃"],
+    [/art|craft|drawing|colour|color/, "🎨🖍️✂️"],
+    [/music|rhythm|song/, "🎵🥁🎶"],
+    [/bible|christian|crk|islamic|irk|religio/, "🙏📖⭐"],
+    [/computer|digital|ict/, "💻🖱️⌨️"],
+    [/yoruba|igbo|hausa/, "🗣️📚🌍"],
+    [/practical|vocational|life/, "🧵🍳🛠️"],
+  ];
+  for (const [re, pics] of map) if (re.test(n)) return pics;
+  return "⭐🌈📚";
+}
+
+function QNum({ n, large }: { n: number; large: boolean }) {
+  if (!large) return <>{n}. </>;
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "1.7em",
+        height: "1.7em",
+        borderRadius: "50%",
+        background: KID_COLORS[(n - 1) % KID_COLORS.length],
+        color: "#fff",
+        fontWeight: 700,
+        fontSize: "0.85em",
+        marginRight: 8,
+      }}
+    >
+      {n}
+    </span>
+  );
+}
+
+function Opt({ i, letter, text, large }: { i: number; letter: string; text: string; large: boolean }) {
+  if (!large) {
+    return (
+      <span className="gs-opt">
+        {letter}. {text}
+      </span>
+    );
+  }
+  return (
+    <span className="gs-opt">
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: "1.5em",
+          height: "1.5em",
+          borderRadius: "50%",
+          background: OPT_COLORS[i],
+          color: "#fff",
+          fontWeight: 700,
+          fontSize: "0.85em",
+          marginRight: 6,
+        }}
+      >
+        {letter}
+      </span>
+      {text}
+    </span>
+  );
+}
+
 function PaperBody({
   paper,
   large,
@@ -36,11 +114,29 @@ function PaperBody({
 }) {
   return (
     <div
-      className={large ? "text-base leading-relaxed" : "text-sm"}
-      style={{ fontFamily: '"Times New Roman", Times, serif' }}
+      className={large ? "gs-kids text-base leading-relaxed" : "text-sm"}
+      style={{
+        fontFamily: large
+          ? '"Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif'
+          : '"Times New Roman", Times, serif',
+      }}
     >
       <div className="mb-6 border-b border-black/20 pb-4 text-center">
-        <h1 className={large ? "text-2xl font-bold" : "text-xl font-bold"}>
+        {large && (
+          <div
+            style={{
+              height: 10,
+              borderRadius: 6,
+              marginBottom: 10,
+              background:
+                "linear-gradient(90deg,#ef4444,#f59e0b,#eab308,#22c55e,#3b82f6,#a855f7)",
+            }}
+          />
+        )}
+        <h1
+          className={large ? "text-2xl font-bold" : "text-xl font-bold"}
+          style={large ? { color: "#1e3a8a" } : undefined}
+        >
           Glory Schools, Okuku
         </h1>
 
@@ -53,11 +149,29 @@ function PaperBody({
           className={`gs-exam-subject mt-2 font-bold ${
             large ? "text-lg" : "text-base"
           }`}
+          style={
+            large
+              ? {
+                  display: "inline-block",
+                  background: "#fef3c7",
+                  border: "2px solid #f59e0b",
+                  color: "#92400e",
+                  borderRadius: 999,
+                  padding: "4px 18px",
+                }
+              : undefined
+          }
         >
           {paper.subject.name}
           {paper.subject.code ? ` (${paper.subject.code})` : ""} —{" "}
           {paper.className}
         </p>
+
+        {large && (
+          <p className="gs-pics mt-2" style={{ fontSize: 28, letterSpacing: 8 }}>
+            {subjectPictures(paper.subject.name)}
+          </p>
+        )}
 
         <p className={`mt-1 text-gray-600 ${large ? "text-sm" : "text-xs"}`}>
           {paper.objective.length > 0 && (
@@ -88,6 +202,11 @@ function PaperBody({
             className={`gs-section mb-4 font-bold uppercase tracking-wide ${
               large ? "text-base" : "text-sm"
             }`}
+            style={
+              large
+                ? { background: "#dbeafe", color: "#1d4ed8", borderRadius: 10, padding: "6px 14px", borderBottom: "none" }
+                : undefined
+            }
           >
             Section A — Objective
             {large ? " (Choose the correct answer)" : ""}
@@ -101,7 +220,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  {q.number}. {q.questionText}{" "}
+                  <QNum n={q.number} large={large} />{q.questionText}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
@@ -109,19 +228,19 @@ function PaperBody({
 
                 <div className="gs-opts">
                   {q.optionA && (
-                    <span className="gs-opt">A. {q.optionA}</span>
+                    <Opt i={0} letter="A" text={q.optionA} large={large} />
                   )}
 
                   {q.optionB && (
-                    <span className="gs-opt">B. {q.optionB}</span>
+                    <Opt i={1} letter="B" text={q.optionB} large={large} />
                   )}
 
                   {q.optionC && (
-                    <span className="gs-opt">C. {q.optionC}</span>
+                    <Opt i={2} letter="C" text={q.optionC} large={large} />
                   )}
 
                   {q.optionD && (
-                    <span className="gs-opt">D. {q.optionD}</span>
+                    <Opt i={3} letter="D" text={q.optionD} large={large} />
                   )}
                 </div>
               </div>
@@ -136,6 +255,11 @@ function PaperBody({
             className={`gs-section mb-4 font-bold uppercase tracking-wide ${
               large ? "text-base" : "text-sm"
             }`}
+            style={
+              large
+                ? { background: "#fce7f3", color: "#be185d", borderRadius: 10, padding: "6px 14px", borderBottom: "none" }
+                : undefined
+            }
           >
             Section B — Theory
             {large ? " (Answer in the spaces)" : ""}
@@ -149,7 +273,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  {q.number}. {q.questionText}{" "}
+                  <QNum n={q.number} large={large} />{q.questionText}{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
@@ -162,6 +286,11 @@ function PaperBody({
                       className={`gs-line border-b border-gray-400 ${
                         large ? "mb-2 h-7" : "mb-1 h-5"
                       }`}
+                      style={
+                        large
+                          ? { borderBottomStyle: "dashed", borderColor: KID_COLORS[i % KID_COLORS.length] }
+                          : undefined
+                      }
                     />
                   ))}
                 </div>
@@ -172,7 +301,7 @@ function PaperBody({
       )}
 
       <p className="gs-footer mt-10 text-center text-xs text-gray-500">
-        End of paper — Glory Schools 360
+        {large ? "🌟 Well done! 🌟 " : ""}End of paper — Glory Schools 360
       </p>
     </div>
   );
@@ -346,6 +475,39 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     font-size: 10pt;
     color: #555;
     margin-top: 16px;
+  }
+
+  ${
+    large
+      ? `
+  #${PRINT_ID}, #${PRINT_ID} * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #${PRINT_ID} .gs-pics {
+    font-size: 26pt;
+    letter-spacing: 8px;
+    margin: 4px 0;
+  }
+  #${PRINT_ID} .gs-kids {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", Arial, sans-serif;
+  }
+  #${PRINT_ID} .gs-section {
+    border-bottom: none;
+    padding: 6px 14px;
+  }
+  #${PRINT_ID} .gs-opts {
+    flex-wrap: wrap !important;
+    gap: 8px 18px;
+  }
+  #${PRINT_ID} .gs-opt {
+    white-space: normal;
+  }
+  #${PRINT_ID} .gs-line {
+    border-bottom-style: dashed;
+  }
+`
+      : ""
   }
 
   #${PRINT_ID} .gs-paper-break {
