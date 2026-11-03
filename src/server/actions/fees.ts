@@ -349,7 +349,7 @@ export async function recordPayment(data: {
         type: "PAYMENT_RECEIVED",
         title: `Payment received — ${receiptNo}`,
         message: `Payment of ${amountStr} received for ${studentName} (${invoice.number}). New balance: ${balanceStr}`,
-        link: `/dashboard/fees?invoice=${invoice.id}`,
+        link: "/dashboard/my-children",
       },
     });
     notifyPayment({
