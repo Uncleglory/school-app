@@ -1,0 +1,240 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { PrintArea } from "@/components/print/print-area";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/utils";
+
+type RegisterInvoice = {
+  amount: number | string | { toString(): string };
+  amountPaid: number | string | { toString(): string };
+  status: string;
+  student: {
+    firstName: string;
+    lastName: string;
+    admissionNo: string;
+    class: { name: string } | null;
+  };
+};
+
+type RegisterRow = {
+  key: string;
+  student: string;
+  admissionNo: string;
+  className: string;
+  billed: number;
+  paid: number;
+  balance: number;
+  status: "FULLY PAID" | "PARTIALLY PAID" | "NOT PAID";
+};
+
+const classSort = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
+  const [selectedClass, setSelectedClass] = useState("ALL");
+  const [selectedStatus, setSelectedStatus] = useState("ALL");
+  const [search, setSearch] = useState("");
+
+  const rows = useMemo(() => {
+    const grouped = new Map<string, RegisterRow>();
+    for (const invoice of invoices) {
+      if (invoice.status === "WAIVED") continue;
+      const student = invoice.student;
+      const key = student.admissionNo;
+      const row = grouped.get(key) ?? {
+        key,
+        student: [student.firstName, student.lastName].filter(Boolean).join(" "),
+        admissionNo: student.admissionNo,
+        className: student.class?.name || "Unassigned",
+        billed: 0,
+        paid: 0,
+        balance: 0,
+        status: "NOT PAID" as const,
+      };
+      row.billed += Number(invoice.amount) || 0;
+      row.paid += Number(invoice.amountPaid) || 0;
+      grouped.set(key, row);
+    }
+
+    return Array.from(grouped.values()).map((row) => {
+      row.balance = Math.max(row.billed - row.paid, 0);
+      row.status =
+        row.balance <= 0
+          ? "FULLY PAID"
+          : row.paid > 0
+            ? "PARTIALLY PAID"
+            : "NOT PAID";
+      return row;
+    });
+  }, [invoices]);
+
+  const classes = useMemo(
+    () => Array.from(new Set(rows.map((row) => row.className))).sort(classSort),
+    [rows]
+  );
+
+  const filteredRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows
+      .filter((row) => selectedClass === "ALL" || row.className === selectedClass)
+      .filter((row) => selectedStatus === "ALL" || row.status === selectedStatus)
+      .filter(
+        (row) =>
+          !term ||
+          row.student.toLowerCase().includes(term) ||
+          row.admissionNo.toLowerCase().includes(term)
+      )
+      .sort((a, b) => classSort(a.className, b.className) || a.student.localeCompare(b.student));
+  }, [rows, selectedClass, selectedStatus, search]);
+
+  const classGroups = useMemo(() => {
+    const groups = new Map<string, RegisterRow[]>();
+    for (const row of filteredRows) {
+      const group = groups.get(row.className) ?? [];
+      group.push(row);
+      groups.set(row.className, group);
+    }
+    return Array.from(groups.entries());
+  }, [filteredRows]);
+
+  const totals = filteredRows.reduce(
+    (sum, row) => {
+      sum.billed += row.billed;
+      sum.paid += row.paid;
+      sum.balance += row.balance;
+      if (row.status === "FULLY PAID") sum.full += 1;
+      else if (row.status === "PARTIALLY PAID") sum.part += 1;
+      else sum.none += 1;
+      return sum;
+    },
+    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0 }
+  );
+
+  const statusClass = (status: RegisterRow["status"]) =>
+    status === "FULLY PAID"
+      ? "bg-emerald-100 text-emerald-800"
+      : status === "PARTIALLY PAID"
+        ? "bg-amber-100 text-amber-800"
+        : "bg-red-100 text-red-800";
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold">Comprehensive School Fees Register</h2>
+        <p className="text-sm text-muted-foreground">
+          One consolidated register, arranged class by class. Amounts combine all non-waived invoices recorded for each student.
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Students listed</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold">{totals.full + totals.part + totals.none}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Fully paid</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold text-emerald-700">{totals.full}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Partially paid</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold text-amber-700">{totals.part}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Not paid</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold text-red-700">{totals.none}</div></CardContent>
+        </Card>
+      </div>
+
+      <div className="flex flex-wrap gap-3 rounded-lg border bg-card p-3 print:hidden">
+        <label className="grid min-w-[180px] flex-1 gap-1 text-sm">
+          <span className="font-medium">Class</span>
+          <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="h-9 rounded-md border bg-background px-3">
+            <option value="ALL">All classes</option>
+            {classes.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        <label className="grid min-w-[180px] flex-1 gap-1 text-sm">
+          <span className="font-medium">Payment status</span>
+          <select value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)} className="h-9 rounded-md border bg-background px-3">
+            <option value="ALL">All payment statuses</option>
+            <option value="FULLY PAID">Fully paid</option>
+            <option value="PARTIALLY PAID">Partially paid</option>
+            <option value="NOT PAID">Not paid</option>
+          </select>
+        </label>
+        <label className="grid min-w-[220px] flex-[2] gap-1 text-sm">
+          <span className="font-medium">Find student</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or admission number" className="h-9 rounded-md border bg-background px-3" />
+        </label>
+      </div>
+
+      <PrintArea title="Comprehensive School Fees Register">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-bold">GLORY SCHOOLS</h3>
+              <p className="text-xs text-muted-foreground">School Fees Payment Register · Okuku, Osun State</p>
+            </div>
+            <p className="text-xs text-muted-foreground">{filteredRows.length} student records</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+            <div className="rounded border p-2"><span className="text-muted-foreground">Total billed</span><div className="font-semibold">{formatCurrency(totals.billed)}</div></div>
+            <div className="rounded border p-2"><span className="text-muted-foreground">Total paid</span><div className="font-semibold text-emerald-700">{formatCurrency(totals.paid)}</div></div>
+            <div className="rounded border p-2"><span className="text-muted-foreground">Outstanding</span><div className="font-semibold text-red-700">{formatCurrency(totals.balance)}</div></div>
+            <div className="rounded border p-2"><span className="text-muted-foreground">Classes shown</span><div className="font-semibold">{classGroups.length}</div></div>
+          </div>
+
+          {filteredRows.length === 0 ? (
+            <p className="rounded-md border p-6 text-center text-sm text-muted-foreground">No student fee records match these filters.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="border-b-2 text-left">
+                    <th className="px-2 py-2">S/N</th>
+                    <th className="px-2 py-2">Student name</th>
+                    <th className="px-2 py-2">Admission no.</th>
+                    <th className="px-2 py-2 text-right">Fees billed</th>
+                    <th className="px-2 py-2 text-right">Amount paid</th>
+                    <th className="px-2 py-2 text-right">Balance</th>
+                    <th className="px-2 py-2">Payment status</th>
+                  </tr>
+                </thead>
+                {classGroups.map(([className, group]) => (
+                  <tbody key={className}>
+                    <tr className="bg-muted/70 font-bold">
+                      <td colSpan={7} className="px-2 py-2">{className} <span className="font-normal">({group.length} students)</span></td>
+                    </tr>
+                    {group.map((row, index) => (
+                      <tr key={row.key} className="border-b">
+                        <td className="px-2 py-2">{index + 1}</td>
+                        <td className="px-2 py-2 font-medium">{row.student}</td>
+                        <td className="px-2 py-2">{row.admissionNo}</td>
+                        <td className="px-2 py-2 text-right">{formatCurrency(row.billed)}</td>
+                        <td className="px-2 py-2 text-right font-semibold">{formatCurrency(row.paid)}</td>
+                        <td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td>
+                        <td className="px-2 py-2"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${statusClass(row.status)}`}>{row.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+                <tfoot>
+                  <tr className="border-t-2 font-bold">
+                    <td colSpan={3} className="px-2 py-3">GRAND TOTAL</td>
+                    <td className="px-2 py-3 text-right">{formatCurrency(totals.billed)}</td>
+                    <td className="px-2 py-3 text-right text-emerald-700">{formatCurrency(totals.paid)}</td>
+                    <td className="px-2 py-3 text-right text-red-700">{formatCurrency(totals.balance)}</td>
+                    <td className="px-2 py-3">{totals.full} full · {totals.part} part · {totals.none} unpaid</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground">This report combines every non-waived invoice currently recorded for each listed student. It does not alter invoices or payment records.</p>
+        </div>
+      </PrintArea>
+    </div>
+  );
+}
