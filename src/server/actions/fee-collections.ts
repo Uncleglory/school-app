@@ -121,13 +121,18 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     where: { status: "ACTIVE" },
     select: { id: true },
   });
-  const expectedPupils = Number(process.env.EXPECTED_PUPILS) > 0 ? Number(process.env.EXPECTED_PUPILS) : 360;
-  const unbilled = activeStudents.filter((s) => (byStudent.get(s.id)?.billed ?? 0) <= 0).length;
+  // Every enrolled (ACTIVE) pupil, including those with no invoice, so the headcount adds up
+  const pupils = { enrolled: activeStudents.length, full: 0, part: 0, none: 0, unbilled: 0 };
+  for (const s of activeStudents) {
+    const r = byStudent.get(s.id);
+    if (!r || r.billed <= 0) pupils.unbilled += 1;
+    else if (r.billed - r.paid <= 0) pupils.full += 1;
+    else if (r.paid > 0) pupils.part += 1;
+    else pupils.none += 1;
+  }
 
   const pie = {
-    enrolled: activeStudents.length,
-    unbilled,
-    expectedPupils,
+    pupils,
     expected: 0,
     collected: 0,
     owing: 0,
