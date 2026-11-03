@@ -117,7 +117,17 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     row.paid += inv.amountPaid.toNumber();
     byStudent.set(inv.studentId, row);
   }
+  const activeStudents = await db.student.findMany({
+    where: { status: "ACTIVE" },
+    select: { id: true },
+  });
+  const expectedPupils = Number(process.env.EXPECTED_PUPILS) > 0 ? Number(process.env.EXPECTED_PUPILS) : 360;
+  const unbilled = activeStudents.filter((s) => (byStudent.get(s.id)?.billed ?? 0) <= 0).length;
+
   const pie = {
+    enrolled: activeStudents.length,
+    unbilled,
+    expectedPupils,
     expected: 0,
     collected: 0,
     owing: 0,
