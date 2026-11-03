@@ -78,10 +78,10 @@ function Opt({ i: _i, letter, text, large: _large }: { i: number; letter: string
 }
 
 function QuestionPrompt({ text, counting }: { text: string; counting: boolean }) {
-  const emojiPattern = /\\p{Extended_Pictographic}\\uFE0F?/gu;
+  const emojiPattern = /\p{Extended_Pictographic}\uFE0F?/gu;
   const pictures = Array.from(text.matchAll(emojiPattern), (match) => match[0]);
-  const cleanText = text.replace(emojiPattern, "").replace(/\\s{2,}/g, " ").trim();
-  const arithmetic = counting ? cleanText.match(/(\\d{1,2})\\s*([+−-])\\s*(\\d{1,2})/) : null;
+  const cleanText = text.replace(emojiPattern, "").replace(/\s{2,}/g, " ").trim();
+  const arithmetic = counting ? cleanText.match(/(\d{1,2})\s*([+−-])\s*(\d{1,2})/) : null;
   const left = arithmetic ? Number(arithmetic[1]) : 0;
   const right = arithmetic ? Number(arithmetic[3]) : 0;
   const operation = arithmetic?.[2];
