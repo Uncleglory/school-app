@@ -42,21 +42,24 @@ export function printElement(el: HTMLElement | null, title: string) {
   window.print();
 }
 
-export function PrintArea({ title, children }: { title: string; children: React.ReactNode }) {
+export function PrintArea({ title, children, printAllChildren }: { title: string; children: React.ReactNode; printAllChildren?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const allRef = useRef<HTMLDivElement>(null);
   return (
     <div>
       <style>{CSS}</style>
-      <div className="mb-1 flex justify-end">
-        <button
-          type="button"
-          onClick={() => printElement(ref.current, title)}
-          className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted"
-        >
+      <div className="mb-1 flex justify-end gap-2">
+        <button type="button" onClick={() => printElement(ref.current, title)} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted">
           <Printer className="h-3.5 w-3.5" /> Print
         </button>
+        {printAllChildren ? (
+          <button type="button" onClick={() => printElement(allRef.current, `${title} — All Classes`)} className="inline-flex items-center gap-1 rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:opacity-90">
+            <Printer className="h-3.5 w-3.5" /> Print All
+          </button>
+        ) : null}
       </div>
       <div ref={ref}>{children}</div>
+      {printAllChildren ? <div ref={allRef} style={{ display: "none" }}>{printAllChildren}</div> : null}
     </div>
   );
 }

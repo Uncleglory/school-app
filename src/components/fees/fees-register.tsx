@@ -98,6 +98,19 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
     return Array.from(groups.entries());
   }, [filteredRows]);
 
+  const allTotals = rows.reduce(
+    (sum, row) => {
+      sum.billed += row.billed;
+      sum.paid += row.paid;
+      sum.balance += row.balance;
+      if (row.status === "FULLY PAID") sum.full += 1;
+      else if (row.status === "PARTIALLY PAID") sum.part += 1;
+      else sum.none += 1;
+      return sum;
+    },
+    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0 }
+  );
+
   const totals = filteredRows.reduce(
     (sum, row) => {
       sum.billed += row.billed;
@@ -235,6 +248,27 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
           <p className="text-[11px] text-muted-foreground">This report combines every non-waived invoice currently recorded for each listed student. It does not alter invoices or payment records.</p>
         </div>
       </PrintArea>
+      <div className="hidden">
+        <PrintArea title="School Fees Payment Register" printAllChildren={
+          <div className="space-y-3">
+            <div><h3 className="text-lg font-bold">GLORY SCHOOLS</h3><p className="text-xs">School Fees Payment Register · Okuku, Osun State · ALL CLASSES</p></div>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded border p-2">Students: <b>{rows.length}</b></div>
+              <div className="rounded border p-2">Total billed: <b>{formatCurrency(allTotals.billed)}</b></div>
+              <div className="rounded border p-2">Total paid: <b>{formatCurrency(allTotals.paid)}</b></div>
+              <div className="rounded border p-2">Outstanding: <b>{formatCurrency(allTotals.balance)}</b></div>
+            </div>
+            <table className="w-full text-sm"><thead><tr className="border-b-2 text-left">
+              <th className="px-2 py-2">S/N</th><th className="px-2 py-2">Student name</th><th className="px-2 py-2">Admission no.</th><th className="px-2 py-2">Class</th><th className="px-2 py-2 text-right">Fees billed</th><th className="px-2 py-2 text-right">Amount paid</th><th className="px-2 py-2 text-right">Balance</th><th className="px-2 py-2">Payment status</th>
+            </tr></thead><tbody>
+              {rows.slice().sort((a, b) => classSort(a.className, b.className) || a.student.localeCompare(b.student)).map((row, index) => (
+                <tr key={row.key} className="border-b"><td className="px-2 py-2">{index + 1}</td><td className="px-2 py-2 font-medium">{row.student}</td><td className="px-2 py-2">{row.admissionNo}</td><td className="px-2 py-2">{row.className}</td><td className="px-2 py-2 text-right">{formatCurrency(row.billed)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.paid)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td><td className="px-2 py-2">{row.status}</td></tr>
+              ))}
+            </tbody><tfoot><tr className="border-t-2 font-bold"><td colSpan={4} className="px-2 py-3">GRAND TOTAL</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.billed)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.paid)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.balance)}</td><td className="px-2 py-3">{allTotals.full} full · {allTotals.part} part · {allTotals.none} unpaid</td></tr></tfoot></table>
+            <p className="text-[11px]">Complete register across all classes and payment statuses. No filters applied.</p>
+          </div>
+        }><span /></PrintArea>
+      </div>
     </div>
   );
 }
