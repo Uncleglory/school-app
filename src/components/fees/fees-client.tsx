@@ -67,7 +67,7 @@ function className(inv: Invoice) {
 }
 
 export function FeesClient({ structures, invoices, stats, years, terms, classes, collections, userRole }: Props) {
-  const [tab, setTab] = useState<"overview" | "structures" | "invoices" | "register">("overview");
+  const [tab, setTab] = useState<"overview" | "structures" | "invoices" | "register">("register");
   const [isPending, startTransition] = useTransition();
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<Structure | null>(null);
@@ -328,14 +328,14 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["overview", "structures", "invoices", "register"] as const).map((t) => (
             <Button key={t} variant={tab === t ? "default" : "outline"} size="sm" onClick={() => setTab(t)}>
               {t === "overview" && <Wallet className="h-4 w-4 mr-1.5" />}
               {t === "structures" && <FileText className="h-4 w-4 mr-1.5" />}
               {t === "invoices" && <CreditCard className="h-4 w-4 mr-1.5" />}
               {t === "register" && <ListChecks className="h-4 w-4 mr-1.5" />}
-              {t.charAt(0).toUpperCase() + t.slice(1)}
+              {t === "register" ? "Payments" : t.charAt(0).toUpperCase() + t.slice(1)}
             </Button>
           ))}
         </div>

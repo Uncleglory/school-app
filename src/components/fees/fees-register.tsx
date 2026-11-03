@@ -121,7 +121,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold">Comprehensive School Fees Register</h2>
+        <h2 className="text-xl font-semibold">School Fees Payment Register</h2>
         <p className="text-sm text-muted-foreground">
           One consolidated register, arranged class by class. Amounts combine all non-waived invoices recorded for each student.
         </p>
