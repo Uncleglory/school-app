@@ -105,6 +105,7 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
   ];
 
   const pct = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 1000) / 10 : 0);
+  const deg = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 3600) / 10 : 0);
   const slices = [
     { label: "Fully paid (collected)", value: pie.full.collected, color: COLORS.full, note: `${pie.full.students} students` },
     { label: "Part payment (collected)", value: pie.part.collected, color: COLORS.part, note: `${pie.part.students} students` },
@@ -155,15 +156,13 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
               {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%)
             </CardDescription>
             <p className="mt-1 text-sm font-medium">
-              Pupils in the app: {pie.enrolled} of {pie.expectedPupils} expected
-              {pie.enrolled < pie.expectedPupils ? ` (${pie.expectedPupils - pie.enrolled} not added yet)` : ""}
-              {pie.unbilled > 0 ? ` · ${pie.unbilled} enrolled with no invoice yet` : ""}
+              All {pie.pupils.enrolled} enrolled pupils: {pie.pupils.full} fully paid · {pie.pupils.part} part
+              payment · {pie.pupils.none} nothing paid yet
+              {pie.pupils.unbilled > 0 ? ` · ${pie.pupils.unbilled} not invoiced yet` : ""}
             </p>
-            {(pie.enrolled < pie.expectedPupils || pie.unbilled > 0) && (
-              <p className="text-xs text-amber-700">
-                This chart only covers pupils who have been invoiced, so it is not the full school until every pupil is added and invoiced.
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              The pie shows money: the full circle (360°) is the total fees expected.
+            </p>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-6">
             <PieChart slices={slices} />
@@ -177,7 +176,7 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
                   <span>
                     <span className="font-medium">{s.label}</span>
                     <br />
-                    {formatCurrency(s.value)} · {pct(s.value)}% of expected
+                    {formatCurrency(s.value)} · {pct(s.value)}% of expected · {deg(s.value)}° of 360°
                     <br />
                     <span className="text-muted-foreground">{s.note}</span>
                   </span>
