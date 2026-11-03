@@ -26,11 +26,9 @@ export interface CollectionSummary {
   weekly: CollectionRow[];
   monthly: CollectionRow[];
   pie: {
-    // Every ACTIVE student in the app, how many of them have no billed invoice yet,
-    // and the whole-school headcount the school expects (so gaps are visible).
-    enrolled: number;
-    unbilled: number;
-    expectedPupils: number;
+    // Headcount of every ACTIVE pupil, split so it always adds up to `enrolled`
+    // (pupils with no invoice yet are counted separately, not dropped).
+    pupils: { enrolled: number; full: number; part: number; none: number; unbilled: number };
     expected: number;
     collected: number;
     owing: number;
