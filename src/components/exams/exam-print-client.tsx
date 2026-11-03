@@ -73,34 +73,35 @@ function QNum({ n, large }: { n: number; large: boolean }) {
   );
 }
 
-function Opt({ i, letter, text, large }: { i: number; letter: string; text: string; large: boolean }) {
-  if (!large) {
-    return (
-      <span className="gs-opt">
-        {letter}. {text}
-      </span>
-    );
-  }
+function Opt({ i: _i, letter, text, large: _large }: { i: number; letter: string; text: string; large: boolean }) {
+  return <span className="gs-opt">{letter}. {text}</span>;
+}
+
+function QuestionPrompt({ text, counting }: { text: string; counting: boolean }) {
+  const emojiPattern = /\\p{Extended_Pictographic}\\uFE0F?/gu;
+  const pictures = Array.from(text.matchAll(emojiPattern), (match) => match[0]);
+  const cleanText = text.replace(emojiPattern, "").replace(/\\s{2,}/g, " ").trim();
+  const arithmetic = counting ? cleanText.match(/(\\d{1,2})\\s*([+−-])\\s*(\\d{1,2})/) : null;
+  const left = arithmetic ? Number(arithmetic[1]) : 0;
+  const right = arithmetic ? Number(arithmetic[3]) : 0;
+  const operation = arithmetic?.[2];
+  const canIllustrate = !!arithmetic && left <= 10 && right <= 10 && (operation === "+" || operation === "−" || operation === "-");
+
   return (
-    <span className="gs-opt">
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: "1.5em",
-          height: "1.5em",
-          borderRadius: "50%",
-          background: OPT_COLORS[i],
-          color: "#fff",
-          fontWeight: 700,
-          fontSize: "0.85em",
-          marginRight: 6,
-        }}
-      >
-        {letter}
-      </span>
-      {text}
+    <span className="gs-question-prompt">
+      <span>{cleanText}</span>
+      {counting && pictures.length > 0 && (
+        <span className="gs-counting-visual" aria-label="Counting pictures">
+          {pictures.map((picture, index) => <span key={index}>{picture}</span>)}
+        </span>
+      )}
+      {counting && pictures.length === 0 && canIllustrate && (
+        <span className="gs-counting-visual gs-counter-groups" aria-label="Colourful counting counters">
+          <span>{Array.from({ length: left }, (_, index) => <span key={index}>🔴</span>)}</span>
+          <strong>{operation === "+" ? "+" : "−"}</strong>
+          <span>{Array.from({ length: right }, (_, index) => <span key={index}>{operation === "+" ? "🟡" : "❌"}</span>)}</span>
+        </span>
+      )}
     </span>
   );
 }
@@ -112,6 +113,8 @@ function PaperBody({
   paper: Paper;
   large: boolean;
 }) {
+  const countingSubject = /number work|quantitative/i.test(paper.subject.name);
+
   return (
     <div
       className={large ? "gs-kids text-base leading-relaxed" : "text-sm"}
@@ -220,7 +223,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  <QNum n={q.number} large={large} />{q.questionText}{" "}
+                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} counting={countingSubject} />{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
@@ -431,6 +434,26 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  #${PRINT_ID} .gs-counting-visual {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 7px 0 4px 28px;
+    padding: 8px 12px;
+    border: 1.5px solid #f2c14e;
+    border-radius: 10px;
+    background: #fff8dc !important;
+    font-size: 25pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #${PRINT_ID} .gs-counter-groups { gap: 12px; }
+  #${PRINT_ID} .gs-counter-groups > span { display: inline-flex; gap: 3px; }
+  #${PRINT_ID} .gs-counter-groups strong { font-size: 18pt; }
 
   #${PRINT_ID} .gs-q-text {
     font-size: ${q}pt !important;
