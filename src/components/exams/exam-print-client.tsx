@@ -91,15 +91,15 @@ function QuestionPrompt({ text, counting }: { text: string; counting: boolean })
     <span className="gs-question-prompt">
       <span>{cleanText}</span>
       {counting && pictures.length > 0 && (
-        <span className="gs-counting-visual" aria-label="Counting pictures">
+        <span className="gs-counting-visual" aria-label="Counting pictures" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, margin: "10px 0 8px 28px", padding: "10px 14px", border: "2px solid #f2c14e", borderRadius: 12, background: "#fff8dc", fontSize: "2rem", lineHeight: 1.35 }}>
           {pictures.map((picture, index) => <span key={index}>{picture}</span>)}
         </span>
       )}
       {counting && pictures.length === 0 && canIllustrate && (
-        <span className="gs-counting-visual gs-counter-groups" aria-label="Colourful counting counters">
-          <span>{Array.from({ length: left }, (_, index) => <span key={index}>🔴</span>)}</span>
+        <span className="gs-counting-visual gs-counter-groups" aria-label="Colourful counting counters" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, margin: "10px 0 8px 28px", padding: "10px 14px", border: "2px solid #f2c14e", borderRadius: 12, background: "#fff8dc", fontSize: "2rem", lineHeight: 1.35 }}>
+          <span style={{ display: "inline-flex", gap: 4 }}>{Array.from({ length: left }, (_, index) => <span key={index}>🔴</span>)}</span>
           <strong>{operation === "+" ? "+" : "−"}</strong>
-          <span>{Array.from({ length: right }, (_, index) => <span key={index}>{operation === "+" ? "🟡" : "❌"}</span>)}</span>
+          <span style={{ display: "inline-flex", gap: 4 }}>{Array.from({ length: right }, (_, index) => <span key={index}>{operation === "+" ? "🟡" : "❌"}</span>)}</span>
         </span>
       )}
     </span>
