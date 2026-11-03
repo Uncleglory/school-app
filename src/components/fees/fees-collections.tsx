@@ -154,6 +154,16 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
               Total expected {formatCurrency(pie.expected)} · collected {formatCurrency(pie.collected)} (
               {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%)
             </CardDescription>
+            <p className="mt-1 text-sm font-medium">
+              Pupils in the app: {pie.enrolled} of {pie.expectedPupils} expected
+              {pie.enrolled < pie.expectedPupils ? ` (${pie.expectedPupils - pie.enrolled} not added yet)` : ""}
+              {pie.unbilled > 0 ? ` · ${pie.unbilled} enrolled with no invoice yet` : ""}
+            </p>
+            {(pie.enrolled < pie.expectedPupils || pie.unbilled > 0) && (
+              <p className="text-xs text-amber-700">
+                This chart only covers pupils who have been invoiced, so it is not the full school until every pupil is added and invoiced.
+              </p>
+            )}
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-6">
             <PieChart slices={slices} />

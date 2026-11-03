@@ -15,7 +15,9 @@ import { FeesClient } from "@/components/fees/fees-client";
 export default async function FeesPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (!["ADMIN", "ACCOUNTANT", "PARENT"].includes(session.user.role)) {
+  // Parents see their children's fees on My Children; the school-wide fee actions reject them
+  if (session.user.role === "PARENT") redirect("/dashboard/my-children");
+  if (!["ADMIN", "ACCOUNTANT"].includes(session.user.role)) {
     redirect("/dashboard");
   }
 
