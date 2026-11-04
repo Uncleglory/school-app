@@ -15,7 +15,7 @@ import { PrintArea } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FeesSummary } from "@/components/fees/fees-summary";
-import { FeesCollections } from "@/components/fees/fees-collections";
+import { FeesCollections, FeesPieCard } from "@/components/fees/fees-collections";
 import { FeesRegister } from "@/components/fees/fees-register";
 import type { CollectionSummary } from "@/lib/fee-collections";
 import { Label } from "@/components/ui/label";
@@ -391,7 +391,12 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
         </div>
       )}
 
-      {tab === "register" && <FeesRegister invoices={invoices} />}
+      {tab === "register" && (
+        <div className="space-y-4">
+          {collections && <FeesPieCard data={collections} compact />}
+          <FeesRegister invoices={invoices} />
+        </div>
+      )}
 
       {tab === "structures" && (
         <div className="space-y-4">

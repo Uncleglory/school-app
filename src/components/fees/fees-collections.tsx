@@ -9,7 +9,7 @@ import type { CollectionRow, CollectionSummary } from "@/lib/fee-collections";
 
 const COLORS = { full: "#059669", part: "#d97706", owing: "#dc2626" };
 
-function PieChart({ slices }: { slices: { label: string; value: number; color: string }[] }) {
+function PieChart({ slices, small = false }: { slices: { label: string; value: number; color: string }[]; small?: boolean }) {
   const total = slices.reduce((t, s) => t + s.value, 0);
   const shown = slices.filter((s) => s.value > 0);
   if (total <= 0) {
@@ -22,7 +22,7 @@ function PieChart({ slices }: { slices: { label: string; value: number; color: s
   const r = 90;
 
   return (
-    <svg viewBox="0 0 200 200" className="h-56 w-56 shrink-0" role="img" aria-label="Fee collection pie chart">
+    <svg viewBox="0 0 200 200" className={small ? "h-32 w-32 shrink-0" : "h-56 w-56 shrink-0"} role="img" aria-label="Fee collection pie chart">
       {shown.length === 1 ? (
         <circle cx={cx} cy={cy} r={r} fill={shown[0].color} />
       ) : (
@@ -89,20 +89,8 @@ function RowsTable({ rows }: { rows: CollectionRow[] }) {
   );
 }
 
-export function FeesCollections({ data }: { data: CollectionSummary }) {
-  const [view, setView] = useState<"daily" | "weekly" | "monthly">("daily");
-  const { periods, pie } = data;
-
-  const cards: { label: string; value: { total: number; count: number } | null; note?: string }[] = [
-    { label: "Today", value: periods.today },
-    { label: "Yesterday", value: periods.yesterday },
-    { label: "This week", value: periods.thisWeek, note: "Monday to today" },
-    { label: "Last week", value: periods.lastWeek },
-    { label: "This month", value: periods.thisMonth },
-    { label: "Last month", value: periods.lastMonth },
-    { label: data.termName ? `This term (${data.termName})` : "This term", value: periods.thisTerm },
-    { label: "All time", value: periods.allTime },
-  ];
+export function FeesPieCard({ data, compact = false }: { data: CollectionSummary; compact?: boolean }) {
+  const { pie } = data;
 
   const pct = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 1000) / 10 : 0);
   const deg = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 3600) / 10 : 0);
@@ -115,6 +103,65 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
       color: COLORS.owing,
       note: `${pie.part.students + pie.none.students} students owing`,
     },
+  ];
+
+  return (
+      <PrintArea title="Fee collection progress">
+        <Card>
+          <CardHeader className={compact ? "pb-2" : undefined}>
+            <CardTitle>Collection progress</CardTitle>
+            <CardDescription>
+              Total expected {formatCurrency(pie.expected)} · collected {formatCurrency(pie.collected)} (
+              {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%)
+            </CardDescription>
+            <p className="mt-1 text-sm font-medium">
+              All {pie.pupils.enrolled} enrolled pupils: {pie.pupils.full} fully paid · {pie.pupils.part} part
+              payment · {pie.pupils.none} nothing paid yet
+              {pie.pupils.unbilled > 0 ? ` · ${pie.pupils.unbilled} not invoiced yet` : ""}
+              {pie.pupils.scholarship > 0 ? ` · ${pie.pupils.scholarship} on scholarship (not counted as money)` : ""}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              The pie shows money: the full circle (360°) is the total fees expected.
+            </p>
+          </CardHeader>
+          <CardContent className={compact ? "flex flex-wrap items-center gap-4" : "flex flex-wrap items-center gap-6"}>
+            <PieChart slices={slices} small={compact} />
+            <ul className={compact ? "space-y-2 text-xs" : "space-y-3 text-sm"}>
+              {slices.map((s) => (
+                <li key={s.label} className="flex items-start gap-3">
+                  <span
+                    className="mt-1 inline-block h-3 w-3 shrink-0 rounded-sm"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  <span>
+                    <span className="font-medium">{s.label}</span>
+                    <br />
+                    {formatCurrency(s.value)} · {pct(s.value)}% of expected · {deg(s.value)}° of 360°
+                    <br />
+                    <span className="text-muted-foreground">{s.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </PrintArea>
+  );
+}
+
+export function FeesCollections({ data }: { data: CollectionSummary }) {
+  const [view, setView] = useState<"daily" | "weekly" | "monthly">("daily");
+  const { periods } = data;
+
+  const cards: { label: string; value: { total: number; count: number } | null; note?: string }[] = [
+    { label: "Today", value: periods.today },
+    { label: "Yesterday", value: periods.yesterday },
+    { label: "This week", value: periods.thisWeek, note: "Monday to today" },
+    { label: "Last week", value: periods.lastWeek },
+    { label: "This month", value: periods.thisMonth },
+    { label: "Last month", value: periods.lastMonth },
+    { label: data.termName ? `This term (${data.termName})` : "This term", value: periods.thisTerm },
+    { label: "All time", value: periods.allTime },
   ];
 
   return (
@@ -147,46 +194,7 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
         </div>
       </PrintArea>
 
-      <PrintArea title="Fee collection progress">
-        <Card>
-          <CardHeader>
-            <CardTitle>Collection progress</CardTitle>
-            <CardDescription>
-              Total expected {formatCurrency(pie.expected)} · collected {formatCurrency(pie.collected)} (
-              {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%)
-            </CardDescription>
-            <p className="mt-1 text-sm font-medium">
-              All {pie.pupils.enrolled} enrolled pupils: {pie.pupils.full} fully paid · {pie.pupils.part} part
-              payment · {pie.pupils.none} nothing paid yet
-              {pie.pupils.unbilled > 0 ? ` · ${pie.pupils.unbilled} not invoiced yet` : ""}
-              {pie.pupils.scholarship > 0 ? ` · ${pie.pupils.scholarship} on scholarship (not counted as money)` : ""}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              The pie shows money: the full circle (360°) is the total fees expected.
-            </p>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-6">
-            <PieChart slices={slices} />
-            <ul className="space-y-3 text-sm">
-              {slices.map((s) => (
-                <li key={s.label} className="flex items-start gap-3">
-                  <span
-                    className="mt-1 inline-block h-3 w-3 shrink-0 rounded-sm"
-                    style={{ backgroundColor: s.color }}
-                  />
-                  <span>
-                    <span className="font-medium">{s.label}</span>
-                    <br />
-                    {formatCurrency(s.value)} · {pct(s.value)}% of expected · {deg(s.value)}° of 360°
-                    <br />
-                    <span className="text-muted-foreground">{s.note}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </PrintArea>
+      <FeesPieCard data={data} />
 
       <PrintArea title="Collections by period">
         <Card>
