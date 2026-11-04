@@ -28,7 +28,7 @@ export interface CollectionSummary {
   pie: {
     // Headcount of every ACTIVE pupil, split so it always adds up to `enrolled`
     // (pupils with no invoice yet are counted separately, not dropped).
-    pupils: { enrolled: number; full: number; part: number; none: number; unbilled: number };
+    pupils: { enrolled: number; full: number; part: number; none: number; unbilled: number; scholarship: number };
     expected: number;
     collected: number;
     owing: number;

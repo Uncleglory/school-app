@@ -159,6 +159,7 @@ export function FeesCollections({ data }: { data: CollectionSummary }) {
               All {pie.pupils.enrolled} enrolled pupils: {pie.pupils.full} fully paid · {pie.pupils.part} part
               payment · {pie.pupils.none} nothing paid yet
               {pie.pupils.unbilled > 0 ? ` · ${pie.pupils.unbilled} not invoiced yet` : ""}
+              {pie.pupils.scholarship > 0 ? ` · ${pie.pupils.scholarship} on scholarship (not counted as money)` : ""}
             </p>
             <p className="text-xs text-muted-foreground">
               The pie shows money: the full circle (360°) is the total fees expected.

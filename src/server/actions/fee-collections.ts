@@ -40,7 +40,7 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     termStartIdx ?? Infinity
   );
 
-  const [payments, allTime, invoices] = await Promise.all([
+  const [payments, allTime, invoices, waivedInvoices] = await Promise.all([
     db.payment.findMany({
       where: { paidAt: { gte: new Date(fetchFromIdx * DAY - LAGOS) } },
       select: { paidAt: true, amount: true },
@@ -50,7 +50,13 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
       where: { status: { not: "WAIVED" } },
       select: { studentId: true, amount: true, amountPaid: true },
     }),
+    // Scholarship (waived) fees: not money, so kept out of the pie, but pupils are counted
+    db.invoice.findMany({
+      where: { status: "WAIVED" },
+      select: { studentId: true },
+    }),
   ]);
+  const scholarshipIds = new Set(waivedInvoices.map((i) => i.studentId));
 
   const dayMap = new Map<number, CollectionPeriod>();
   for (const p of payments) {
@@ -122,10 +128,13 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     select: { id: true },
   });
   // Every enrolled (ACTIVE) pupil, including those with no invoice, so the headcount adds up
-  const pupils = { enrolled: activeStudents.length, full: 0, part: 0, none: 0, unbilled: 0 };
+  const pupils = { enrolled: activeStudents.length, full: 0, part: 0, none: 0, unbilled: 0, scholarship: 0 };
   for (const s of activeStudents) {
     const r = byStudent.get(s.id);
-    if (!r || r.billed <= 0) pupils.unbilled += 1;
+    if (!r || r.billed <= 0) {
+      if (scholarshipIds.has(s.id)) pupils.scholarship += 1;
+      else pupils.unbilled += 1;
+    }
     else if (r.billed - r.paid <= 0) pupils.full += 1;
     else if (r.paid > 0) pupils.part += 1;
     else pupils.none += 1;
