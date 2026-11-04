@@ -393,6 +393,58 @@ export async function recordPayment(data: {
 }
 
 // ─────────────────────────────────────────────
+// SCHOLARSHIP (stored as WAIVED: no money is paid, so it never counts as
+// collected, never shows as a debtor, and is left out of the pie totals)
+// ─────────────────────────────────────────────
+
+export async function grantScholarship(data: { invoiceId: string; note?: string }) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "ACCOUNTANT"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  const invoice = await db.invoice.findUnique({ where: { id: data.invoiceId } });
+  if (!invoice) throw new Error("Invoice not found");
+  if (invoice.status === "WAIVED") throw new Error("This fee is already marked as scholarship.");
+  if (new Decimal(invoice.amountPaid).greaterThan(0)) {
+    throw new Error("Some payment was already recorded on this fee, so it cannot be changed to scholarship.");
+  }
+
+  const note = data.note?.trim();
+  await db.invoice.update({
+    where: { id: data.invoiceId },
+    data: {
+      status: "WAIVED",
+      ...(note ? { description: `${invoice.description || invoice.number} (Scholarship: ${note})` } : {}),
+    },
+  });
+
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function revokeScholarship(invoiceId: string) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "ACCOUNTANT"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  const invoice = await db.invoice.findUnique({ where: { id: invoiceId } });
+  if (!invoice) throw new Error("Invoice not found");
+  if (invoice.status !== "WAIVED") throw new Error("This fee is not a scholarship.");
+
+  await db.invoice.update({
+    where: { id: invoiceId },
+    data: { status: new Decimal(invoice.amountPaid).greaterThan(0) ? "PARTIALLY_PAID" : "UNPAID" },
+  });
+
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+// ─────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────
 

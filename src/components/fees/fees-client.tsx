@@ -5,6 +5,7 @@ import {
   clearUnpaidInvoices,
   createFeeStructure,
   generateInvoicesForStructure,
+  grantScholarship,
   hideFeeStructure,
   recordPayment,
   updateFeeStructure,
@@ -83,6 +84,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
   const [payStudent, setPayStudent] = useState("");
   const [payInvoiceId, setPayInvoiceId] = useState("");
   const [payAmount, setPayAmount] = useState("");
+  const [payType, setPayType] = useState<"payment" | "scholarship">("payment");
 
   const canManage = ["ADMIN", "ACCOUNTANT"].includes(userRole);
 
@@ -139,6 +141,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
 
   function closePayment() {
     setPayOpen(false);
+    setPayType("payment");
     setPayClass("");
     setPayStudent("");
     setPayInvoiceId("");
@@ -278,6 +281,20 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
     e.preventDefault();
     if (!payInvoiceId) {
       setMessage("Please choose the class, the student and the fee first.");
+      return;
+    }
+    if (payType === "scholarship") {
+      const note = (new FormData(e.currentTarget).get("note") as string) || undefined;
+      startTransition(async () => {
+        try {
+          await grantScholarship({ invoiceId: payInvoiceId, note });
+          closePayment();
+          setMessage("Scholarship recorded. It is not counted as money paid.");
+          window.location.reload();
+        } catch (err: any) {
+          setMessage(err.message || "Failed");
+        }
+      });
       return;
     }
     const amount = Number(payAmount);
@@ -624,7 +641,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
                           <td className="py-3">{formatCurrency(Number(inv.amountPaid))}</td>
                           <td className="py-3">
                             <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", statusColor[inv.status])}>
-                              {inv.status.replace("_", " ")}
+                              {inv.status === "WAIVED" ? "SCHOLARSHIP" : inv.status.replace("_", " ")}
                             </span>
                           </td>
                           <td className="py-3 text-right space-x-1">
@@ -673,6 +690,14 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
                 </div>
               ) : (
                 <form onSubmit={handlePayment} className="space-y-3">
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant={payType === "payment" ? "default" : "outline"} onClick={() => setPayType("payment")}>
+                      Add payment
+                    </Button>
+                    <Button type="button" size="sm" variant={payType === "scholarship" ? "default" : "outline"} onClick={() => setPayType("scholarship")}>
+                      Add scholarship
+                    </Button>
+                  </div>
                   <div className="space-y-1.5">
                     <Label>Class</Label>
                     <select
@@ -728,6 +753,13 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
                     </p>
                   )}
 
+                  {selectedInvoice && Number(selectedInvoice.amountPaid) > 0 && payType === "scholarship" && (
+                    <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      Some money was already paid on this fee, so it cannot be marked as scholarship.
+                    </p>
+                  )}
+
+                  {payType === "payment" && (<>
                   <div className="space-y-1.5">
                     <Label>Amount paid (₦)</Label>
                     <Input
@@ -757,6 +789,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
                     <Label>Reference (optional)</Label>
                     <Input name="reference" placeholder="Transaction ref" />
                   </div>
+                  </>)}
 
                   <div className="space-y-1.5">
                     <Label>Note (optional)</Label>
@@ -764,7 +797,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
                   </div>
 
                   <div className="flex gap-2 pt-2">
-                    <Button type="submit" disabled={isPending}>Save Payment</Button>
+                    <Button type="submit" disabled={isPending}>{payType === "scholarship" ? "Save Scholarship" : "Save Payment"}</Button>
                     <Button type="button" variant="outline" onClick={closePayment}>Cancel</Button>
                   </div>
                 </form>
