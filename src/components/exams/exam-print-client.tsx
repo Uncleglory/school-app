@@ -28,7 +28,6 @@ function paperKey(examId: string, subjectId: string) {
 }
 
 const KID_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
-const OPT_COLORS = ["#ef4444", "#22c55e", "#3b82f6", "#f59e0b"];
 
 /** Fun picture strip for lower-class papers, chosen from the subject name. */
 function subjectPictures(name: string) {
@@ -73,7 +72,7 @@ function QNum({ n, large }: { n: number; large: boolean }) {
   );
 }
 
-function Opt({ i: _i, letter, text, large: _large }: { i: number; letter: string; text: string; large: boolean }) {
+function Opt({ letter, text }: { letter: string; text: string }) {
   return <span className="gs-opt">{letter}. {text}</span>;
 }
 
@@ -231,19 +230,19 @@ function PaperBody({
 
                 <div className="gs-opts">
                   {q.optionA && (
-                    <Opt i={0} letter="A" text={q.optionA} large={large} />
+                    <Opt letter="A" text={q.optionA} />
                   )}
 
                   {q.optionB && (
-                    <Opt i={1} letter="B" text={q.optionB} large={large} />
+                    <Opt letter="B" text={q.optionB} />
                   )}
 
                   {q.optionC && (
-                    <Opt i={2} letter="C" text={q.optionC} large={large} />
+                    <Opt letter="C" text={q.optionC} />
                   )}
 
                   {q.optionD && (
-                    <Opt i={3} letter="D" text={q.optionD} large={large} />
+                    <Opt letter="D" text={q.optionD} />
                   )}
                 </div>
               </div>
