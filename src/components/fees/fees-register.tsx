@@ -28,6 +28,26 @@ type RegisterRow = {
   status: "FULLY PAID" | "PARTIALLY PAID" | "NOT PAID";
 };
 
+// True if two words differ by at most one letter (so "Opoyemi" still finds "Opeyemi")
+function almostSame(a: string, b: string) {
+  if (a === b) return true;
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const restA = a.slice(i + 1);
+  const restB = b.slice(i + 1);
+  return restA === restB || a.slice(i) === restB || restA === b.slice(i);
+}
+
+// Every typed word must match a name word (any order) or the admission number
+function matchesSearch(name: string, admissionNo: string, term: string) {
+  const words = term.split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = `${name} ${admissionNo}`.toLowerCase();
+  const parts = hay.split(/\s+/);
+  return words.every((w) => hay.includes(w) || parts.some((p) => almostSame(p, w)));
+}
+
 const classSort = (a: string, b: string) =>
   a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
@@ -44,7 +64,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
       const key = student.admissionNo;
       const row = grouped.get(key) ?? {
         key,
-        student: [student.firstName, student.lastName].filter(Boolean).join(" "),
+        student: [student.lastName, student.firstName].filter(Boolean).join(" "),
         admissionNo: student.admissionNo,
         className: student.class?.name || "Unassigned",
         billed: 0,
@@ -79,12 +99,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
     return rows
       .filter((row) => selectedClass === "ALL" || row.className === selectedClass)
       .filter((row) => selectedStatus === "ALL" || row.status === selectedStatus)
-      .filter(
-        (row) =>
-          !term ||
-          row.student.toLowerCase().includes(term) ||
-          row.admissionNo.toLowerCase().includes(term)
-      )
+      .filter((row) => matchesSearch(row.student, row.admissionNo, term))
       .sort((a, b) => classSort(a.className, b.className) || a.student.localeCompare(b.student));
   }, [rows, selectedClass, selectedStatus, search]);
 
