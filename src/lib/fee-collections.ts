@@ -35,5 +35,8 @@ export interface CollectionSummary {
     full: { students: number; collected: number };
     part: { students: number; collected: number; owing: number };
     none: { students: number; owing: number };
+    // Fees waived as scholarship: not money, but shown as its own slice so the
+    // school can see how much of the total fees is given as scholarship.
+    scholarship: { students: number; value: number };
   };
 }

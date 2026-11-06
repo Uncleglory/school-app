@@ -53,10 +53,11 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     // Scholarship (waived) fees: not money, so kept out of the pie, but pupils are counted
     db.invoice.findMany({
       where: { status: "WAIVED" },
-      select: { studentId: true },
+      select: { studentId: true, amount: true },
     }),
   ]);
   const scholarshipIds = new Set(waivedInvoices.map((i) => i.studentId));
+  const scholarshipValue = waivedInvoices.reduce((t, i) => t + i.amount.toNumber(), 0);
 
   const dayMap = new Map<number, CollectionPeriod>();
   for (const p of payments) {
@@ -148,6 +149,10 @@ export async function getCollectionSummary(): Promise<CollectionSummary> {
     full: { students: 0, collected: 0 },
     part: { students: 0, collected: 0, owing: 0 },
     none: { students: 0, owing: 0 },
+    scholarship: {
+      students: activeStudents.filter((s) => scholarshipIds.has(s.id)).length,
+      value: scholarshipValue,
+    },
   };
   byStudent.forEach((r) => {
     if (r.billed <= 0) return;
