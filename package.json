@@ -14,7 +14,8 @@
     "postinstall": "prisma generate",
     "test:quick-mark": "tsx --test tests/quick-mark.test.ts",
     "test:class-level": "tsx --test tests/class-level.test.ts",
-    "test:exam-permissions": "tsx --test tests/exam-permissions.test.ts"
+    "test:exam-permissions": "tsx --test tests/exam-permissions.test.ts",
+    "test:voice-agent": "tsx --test tests/voice-agent.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",
