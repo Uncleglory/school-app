@@ -4,10 +4,9 @@ import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { verifyVoiceSession } from "@/lib/voice-agent-token";
 
-// Who may use each voice command. Fee data follows the same rule as the
-// dashboard: only the admin and the accountant.
-export const VOICE_FEE_ROLES: Role[] = ["ADMIN", "ACCOUNTANT"];
-export const VOICE_ATTENDANCE_ROLES: Role[] = ["ADMIN", "MANAGER"];
+// Who may use each voice command lives in voice-roles.ts (shared with the mic
+// widget). Re-exported here so the /api/voice routes keep importing from one place.
+export { VOICE_FEE_ROLES, VOICE_ATTENDANCE_ROLES } from "@/lib/voice-roles";
 
 function safeEqual(a: string, b: string) {
   const left = Buffer.from(a);

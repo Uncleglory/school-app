@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { InstallPrompt } from "@/components/layout/install-prompt";
+import { VoiceAssistant } from "@/components/voice/voice-assistant";
+import { canUseVoiceAssistant } from "@/lib/voice-roles";
 import { getSchoolSettings } from "@/server/actions/settings";
 
 export default async function DashboardLayout({
@@ -28,6 +30,9 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
+      {canUseVoiceAssistant(session.user.role) && (
+        <VoiceAssistant role={session.user.role} />
+      )}
     </div>
   );
 }

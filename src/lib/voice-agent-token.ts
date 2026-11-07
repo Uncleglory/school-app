@@ -4,7 +4,8 @@ import crypto from "crypto";
 // The app mints it (after checking the normal login), the ElevenLabs agent
 // sends it back on every tool call, and the /api/voice routes verify it.
 
-const DEFAULT_TTL_SECONDS = 30 * 60;
+export const VOICE_SESSION_TTL_SECONDS = 30 * 60;
+const DEFAULT_TTL_SECONDS = VOICE_SESSION_TTL_SECONDS;
 
 function sessionKey(): Buffer | null {
   const base = process.env.AUTH_SECRET;

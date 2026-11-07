@@ -85,3 +85,12 @@ Do not push straight to `main`, even for small tweaks such as layout or font siz
 - **ChatGPT**: has been used for Learning Library work; it commits to feature branches and follows the same pull request workflow.
 - **Perplexity**: research only (curriculum, exam boards, prices).
 - **Composio**: connects Gmail, Calendar, Drive, Sheets. Anything it sends or writes outside the app needs the owner's approval first.
+
+## 11. Voice assistant (ElevenLabs)
+A microphone button (bottom-right of every dashboard page) opens "Glory Schools Assistant". Admin, Manager and Accountant only; each command also checks its own roles on the server (fees: Admin and Accountant; staff attendance: Admin and Manager).
+- **How it works:** tapping the mic calls `POST /api/voice/session` (checks the login, role and active flag). That returns a short-lived signed pass (30 minutes; the widget ends the chat 2 minutes early) and a one-time signed link. The agent is set to "require sign-in", so a conversation cannot start without that link. The pass goes to the agent as the `session_token` variable, and the agent's tools send it back on every call.
+- **Tools** (all in `src/app/api/voice/*`, each needs the shared key `VOICE_AGENT_API_KEY` and a valid pass): `fee-balance`, `staff-attendance`, `record-payment` (only runs after the person says yes to a read-back; receipt note "Recorded by voice assistant"). `open_page` runs in the browser and can open Dashboard, Fees, Materials, Users, Attendance or Exams (`src/lib/voice-pages.ts`).
+- **Vercel environment variables** (Production and Preview): `VOICE_AGENT_API_KEY` (same value as the secret on the ElevenLabs tools), `ELEVENLABS_API_KEY` (server only, used to request signed links), `ELEVENLABS_AGENT_ID`.
+- **Limits:** the ElevenLabs free plan has a small monthly allowance of conversation minutes. When it runs out the widget shows "unavailable right now".
+- **Changing a page or role rule:** update `src/lib/voice-roles.ts` / `src/lib/voice-pages.ts`, and keep `open_page`'s list of pages on the ElevenLabs agent in step with them. Tests: `npm run test:voice-agent`.
+

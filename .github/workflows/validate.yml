@@ -28,6 +28,8 @@ jobs:
         run: npm run test:class-level
       - name: Exam permission tests
         run: npm run test:exam-permissions
+      - name: Voice assistant tests
+        run: npm run test:voice-agent
       - name: ESLint changed examination files
         run: >-
           npx eslint
