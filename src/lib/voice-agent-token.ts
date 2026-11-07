@@ -80,3 +80,7 @@ export function nameTokens(query: string) {
 export function naira(amount: number) {
   return `₦${Math.round(amount).toLocaleString("en-US")}`;
 }
+
+// Roles allowed to open the voice assistant at all. Each command still checks
+// its own, stricter list.
+export const VOICE_SESSION_ROLES = ["ADMIN", "ACCOUNTANT", "MANAGER"] as const;
