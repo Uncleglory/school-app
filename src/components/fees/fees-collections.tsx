@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
 import type { CollectionRow, CollectionSummary } from "@/lib/fee-collections";
 
-const COLORS = { full: "#059669", part: "#d97706", owing: "#dc2626" };
+const COLORS = { full: "#059669", part: "#d97706", owing: "#dc2626", scholarship: "#2563eb" };
 
 function PieChart({ slices, small = false }: { slices: { label: string; value: number; color: string }[]; small?: boolean }) {
   const total = slices.reduce((t, s) => t + s.value, 0);
@@ -92,8 +92,12 @@ function RowsTable({ rows }: { rows: CollectionRow[] }) {
 export function FeesPieCard({ data, compact = false }: { data: CollectionSummary; compact?: boolean }) {
   const { pie } = data;
 
-  const pct = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 1000) / 10 : 0);
-  const deg = (n: number) => (pie.expected > 0 ? Math.round((n / pie.expected) * 3600) / 10 : 0);
+  // The full circle is every fee billed: money expected plus fees given as scholarship.
+  const totalFees = pie.expected + pie.scholarship.value;
+  const pct = (n: number) => (totalFees > 0 ? Math.round((n / totalFees) * 1000) / 10 : 0);
+  const deg = (n: number) => (totalFees > 0 ? Math.round((n / totalFees) * 3600) / 10 : 0);
+  const scholarshipPupilPct =
+    pie.pupils.enrolled > 0 ? Math.round((pie.scholarship.students / pie.pupils.enrolled) * 1000) / 10 : 0;
   const slices = [
     { label: "Fully paid (collected)", value: pie.full.collected, color: COLORS.full, note: `${pie.full.students} students` },
     { label: "Part payment (collected)", value: pie.part.collected, color: COLORS.part, note: `${pie.part.students} students` },
@@ -103,6 +107,12 @@ export function FeesPieCard({ data, compact = false }: { data: CollectionSummary
       color: COLORS.owing,
       note: `${pie.part.students + pie.none.students} students owing`,
     },
+    {
+      label: "Scholarship",
+      value: pie.scholarship.value,
+      color: COLORS.scholarship,
+      note: `${pie.scholarship.students} pupils (${scholarshipPupilPct}% of enrolled pupils)`,
+    },
   ];
 
   return (
@@ -111,8 +121,9 @@ export function FeesPieCard({ data, compact = false }: { data: CollectionSummary
           <CardHeader className={compact ? "pb-2" : undefined}>
             <CardTitle>Collection progress</CardTitle>
             <CardDescription>
-              Total expected {formatCurrency(pie.expected)} · collected {formatCurrency(pie.collected)} (
-              {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%)
+              Total fees {formatCurrency(totalFees)} · collected {formatCurrency(pie.collected)} (
+              {pct(pie.collected)}%) · still to collect {formatCurrency(pie.owing)} ({pct(pie.owing)}%) ·
+              scholarship {formatCurrency(pie.scholarship.value)} ({pct(pie.scholarship.value)}%)
             </CardDescription>
             <p className="mt-1 text-sm font-medium">
               All {pie.pupils.enrolled} enrolled pupils: {pie.pupils.full} fully paid · {pie.pupils.part} part
@@ -121,7 +132,8 @@ export function FeesPieCard({ data, compact = false }: { data: CollectionSummary
               {pie.pupils.scholarship > 0 ? ` · ${pie.pupils.scholarship} on scholarship (not counted as money)` : ""}
             </p>
             <p className="text-xs text-muted-foreground">
-              The pie shows money: the full circle (360°) is the total fees expected.
+              The full circle (360°) is the total fees billed, including fees given as scholarship. Scholarship is
+              not money received, so it is never counted as collected.
             </p>
           </CardHeader>
           <CardContent className={compact ? "flex flex-wrap items-center gap-4" : "flex flex-wrap items-center gap-6"}>
