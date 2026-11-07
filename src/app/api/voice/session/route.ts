@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+import { signVoiceSession, VOICE_SESSION_ROLES } from "@/lib/voice-agent-token";
+
+export const dynamic = "force-dynamic";
+
+// Called by the dashboard when a logged-in person taps the voice button.
+// It returns (1) a signed link that lets the browser talk to the ElevenLabs
+// agent and (2) a 30-minute pass the agent sends back on every tool call.
+export async function POST() {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  }
+
+  const elevenLabsKey = process.env.ELEVENLABS_API_KEY;
+  const agentId = process.env.ELEVENLABS_AGENT_ID;
+  if (!elevenLabsKey || !agentId || !process.env.VOICE_AGENT_API_KEY) {
+    return NextResponse.json(
+      { error: "The voice assistant is not set up yet." },
+      { status: 503 }
+    );
+  }
+
+  // Use the role stored now, not the one saved in the login cookie.
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, isActive: true },
+  });
+  if (!user || !user.isActive) {
+    return NextResponse.json({ error: "This account is not active." }, { status: 403 });
+  }
+  if (!(VOICE_SESSION_ROLES as readonly string[]).includes(user.role)) {
+    return NextResponse.json(
+      { error: "Your role cannot use the voice assistant." },
+      { status: 403 }
+    );
+  }
+
+  let signedUrl: string | undefined;
+  try {
+    const response = await fetch(
+      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`,
+      { headers: { "xi-api-key": elevenLabsKey }, cache: "no-store" }
+    );
+    if (!response.ok) {
+      console.error("[voice] signed url request failed:", response.status);
+      return NextResponse.json(
+        { error: "Could not reach the voice service. Try again shortly." },
+        { status: 502 }
+      );
+    }
+    const body = (await response.json()) as { signed_url?: string };
+    signedUrl = body.signed_url;
+  } catch (error) {
+    console.error("[voice] signed url request error:", error);
+    return NextResponse.json(
+      { error: "Could not reach the voice service. Try again shortly." },
+      { status: 502 }
+    );
+  }
+
+  if (!signedUrl) {
+    return NextResponse.json(
+      { error: "The voice service gave an unexpected answer." },
+      { status: 502 }
+    );
+  }
+
+  return NextResponse.json({
+    signedUrl,
+    sessionToken: signVoiceSession({ id: user.id, role: user.role }),
+    expiresInSeconds: 30 * 60,
+  });
+}
