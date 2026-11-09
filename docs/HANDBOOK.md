@@ -59,7 +59,7 @@ Do not push straight to `main`, even for small tweaks such as layout or font siz
 ## 7. Money and messages
 - Fees: Invoice (amount, amountPaid, status UNPAID / PARTIALLY_PAID / PAID / OVERDUE / WAIVED) and Payment (receipt numbers `RCP-...`). Recorded from the paper ledger by the owner via Claude. Never change recorded payments without being asked.
 - SMS: Africa's Talking (username `gloryschools`). The branded sender ID is still pending approval. Messages with the naira sign cost more per SMS; write "N" instead.
-- Email: Resend; parent emails stay blocked until the school's domain is verified.
+- Email: sent through the school Gmail (`GMAIL_USER` + `GMAIL_APP_PASSWORD` in Vercel) when those are set, so no domain is needed (Gmail limit about 500 emails a day). Resend is only the fallback and can email only its owner until a domain is verified.
 - Bulk sends are capped (150 students per absentee or fee send) and always show a review step.
 
 ## 8. Backups

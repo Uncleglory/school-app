@@ -1,6 +1,6 @@
 /**
  * Notification delivery layer
- * - Email: Resend (works on Vercel)
+ * - Email: Gmail (GMAIL_USER + GMAIL_APP_PASSWORD) first, Resend as fallback
  * - SMS: Africa's Talking or Twilio (optional – enable via env)
  *
  * In-app Notification records are always created by the calling actions.
@@ -8,6 +8,7 @@
  */
 
 import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -15,6 +16,22 @@ const resend = process.env.RESEND_API_KEY
 
 const FROM_EMAIL =
   process.env.EMAIL_FROM || "School App <onboarding@resend.dev>";
+
+// Gmail sending (no domain needed). Used first when GMAIL_USER and
+// GMAIL_APP_PASSWORD are set in Vercel; Resend is the fallback.
+// Gmail always sends "from" the signed-in Gmail address.
+const GMAIL_USER = process.env.GMAIL_USER?.trim();
+const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+const gmail =
+  GMAIL_USER && GMAIL_APP_PASSWORD
+    ? nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD },
+      })
+    : null;
+const GMAIL_FROM = `${process.env.SCHOOL_NAME || "Glory Schools"} <${GMAIL_USER}>`;
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "http://localhost:3000";
 
@@ -28,8 +45,24 @@ export async function sendEmail(opts: {
   html: string;
   text?: string;
 }) {
+  if (gmail) {
+    try {
+      const info = await gmail.sendMail({
+        from: GMAIL_FROM,
+        to: opts.to,
+        subject: opts.subject,
+        html: opts.html,
+        text: opts.text,
+      });
+      return { ok: true, id: info.messageId };
+    } catch (err) {
+      console.error("[email error – gmail]", err);
+      return { ok: false, error: err };
+    }
+  }
+
   if (!resend) {
-    console.log("[email skipped – no RESEND_API_KEY]", opts.to, opts.subject);
+    console.log("[email skipped – no GMAIL_USER/GMAIL_APP_PASSWORD or RESEND_API_KEY]", opts.to, opts.subject);
     return { ok: false, skipped: true };
   }
 
