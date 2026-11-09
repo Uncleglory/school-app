@@ -105,7 +105,7 @@ export async function sendWeeklyDigest(to?: string[]) {
     if (res?.ok) sent++;
     else {
       failed++;
-      error = res?.skipped ? "Email is not set up (RESEND_API_KEY missing)" : "Email service refused the message (the sending domain may need verifying)";
+      error = res?.skipped ? "Email is not set up (GMAIL_USER and GMAIL_APP_PASSWORD missing)" : "Email service refused the message (check the Gmail app password, or the Resend domain)";
     }
   }
   return { sent, failed, error };
