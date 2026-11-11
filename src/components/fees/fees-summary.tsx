@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { formatCurrency } from "@/lib/utils";
 
 type SummaryInvoice = {
+  description?: string | null;
+  number?: string | null;
   amount: any;
   amountPaid: any;
   status: string;
@@ -35,7 +37,39 @@ type ClassTotals = {
   owing: number;
 };
 
+type ScholarRow = {
+  key: string;
+  name: string;
+  className: string;
+  value: number;
+  notes: string[];
+};
+
 const UNASSIGNED = "Unassigned";
+
+// One row per student whose fees were given as scholarship (stored as WAIVED).
+// No money is paid on these, so they are kept apart from the paid / owing lists.
+function buildScholarRows(invoices: SummaryInvoice[]): ScholarRow[] {
+  const map = new Map<string, ScholarRow>();
+  for (const inv of invoices) {
+    if (inv.status !== "WAIVED") continue;
+    const s = inv.student;
+    const row =
+      map.get(s.admissionNo) ||
+      ({
+        key: s.admissionNo,
+        name: `${s.firstName} ${s.lastName}`,
+        className: s.class?.name || UNASSIGNED,
+        value: 0,
+        notes: [],
+      } as ScholarRow);
+    row.value += Number(inv.amount);
+    const m = /\(Scholarship:\s*(.+)\)\s*$/.exec(inv.description || "");
+    if (m && !row.notes.includes(m[1])) row.notes.push(m[1]);
+    map.set(s.admissionNo, row);
+  }
+  return Array.from(map.values());
+}
 
 // One row per student, adding up all of that student's invoices
 // (school fees, assignment book, etc). Waived invoices are ignored.
@@ -75,8 +109,9 @@ const byClass = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 
 export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
   const rows = buildRows(invoices);
+  const scholars = buildScholarRows(invoices);
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && scholars.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -130,11 +165,21 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
   }
   const payerGroups = Array.from(payersByClass.entries()).sort((a, b) => byClass(a[0], b[0]));
 
+  // Scholarship students, grouped by class
+  const scholarsByClass = new Map<string, ScholarRow[]>();
+  for (const r of scholars) {
+    const list = scholarsByClass.get(r.className) || [];
+    list.push(r);
+    scholarsByClass.set(r.className, list);
+  }
+  const scholarGroups = Array.from(scholarsByClass.entries()).sort((a, b) => byClass(a[0], b[0]));
+  const scholarTotal = scholars.reduce((t, r) => t + r.value, 0);
+
   return (
     <div className="space-y-4">
       {/* Three categories */}
       <PrintArea title="Payment categories">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={`grid gap-4 ${scholars.length > 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Fully Paid</CardTitle>
@@ -168,6 +213,19 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
             </p>
           </CardContent>
         </Card>
+        {scholars.length > 0 && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Scholarship</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-600">{scholars.length} students</div>
+              <p className="text-sm text-muted-foreground">
+                {formatCurrency(scholarTotal)} fees given as scholarship
+              </p>
+            </CardContent>
+          </Card>
+        )}
       </div>
       </PrintArea>
 
@@ -374,6 +432,64 @@ export function FeesSummary({ invoices }: { invoices: SummaryInvoice[] }) {
         </Card>
         </PrintArea>
       )}
+
+      {/* Names of scholarship students, class by class */}
+      {scholarGroups.length > 0 && (
+        <PrintArea title="Scholarship list, by class">
+        <Card>
+          <CardHeader>
+            <CardTitle>Scholarship list</CardTitle>
+            <CardDescription>
+              Students whose fees are given as scholarship. Tap a class to see the students. No money is
+              counted as paid or owing for them.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {scholarGroups.map(([cls, list]) => (
+              <details key={cls} className="rounded-md border px-3 py-2">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+                  <span>
+                    {cls} ({list.length})
+                  </span>
+                  <span className="text-blue-600">{formatCurrency(sum2(list))}</span>
+                </summary>
+                <table className="mt-2 w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="pb-1 font-medium">Student</th>
+                      <th className="pb-1 font-medium">Status</th>
+                      <th className="pb-1 font-medium">Note</th>
+                      <th className="pb-1 font-medium text-right">Fees given</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...list]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((r) => (
+                        <tr key={r.key} className="border-b last:border-0">
+                          <td className="py-1.5">{r.name}</td>
+                          <td className="py-1.5">
+                            <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
+                              Scholarship
+                            </span>
+                          </td>
+                          <td className="py-1.5 text-muted-foreground">{r.notes.join("; ") || "-"}</td>
+                          <td className="py-1.5 text-right font-medium">{formatCurrency(r.value)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </details>
+            ))}
+          </CardContent>
+          <CardContent className="pt-0 text-sm font-bold">
+            Total: {scholars.length} students, {formatCurrency(scholarTotal)}
+          </CardContent>
+        </Card>
+        </PrintArea>
+      )}
     </div>
   );
 }
+
+const sum2 = (list: ScholarRow[]) => list.reduce((t, r) => t + r.value, 0);
