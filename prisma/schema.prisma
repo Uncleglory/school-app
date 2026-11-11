@@ -138,6 +138,7 @@ model User {
   markedAttendances StudentAttendance[] @relation("MarkedBy")
   examResultsEntered ExamResult[]
   examImports        ExamImportBatch[]
+  examQuestionReplacementBatches ExamQuestionReplacementBatch[]
 }
 
 // ───────── ACADEMIC STRUCTURE ─────────
@@ -489,6 +490,7 @@ model Exam {
   results   ExamResult[]
   questions      ExamQuestion[]
   importBatches  ExamImportBatch[]
+  replacementBatches ExamQuestionReplacementBatch[]
 }
 
 model ExamResult {
@@ -552,6 +554,59 @@ model ExamImportBatch {
 
   @@unique([examId, contentHash])
   @@index([examId, createdAt])
+}
+
+
+model ExamQuestionReplacementBatch {
+  id             String   @id
+  examId         String
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  ss2ContentHash String
+  ss3ContentHash String
+  totalPapers    Int
+  totalQuestions Int
+  status         String   @default("APPLIED")
+  createdAt      DateTime @default(now())
+  rolledBackAt   DateTime?
+  backups        ExamQuestionReplacementBackup[]
+  insertedRows   ExamQuestionReplacementInsertedRow[]
+}
+
+model ExamQuestionReplacementBackup {
+  backupId          BigInt   @id @default(autoincrement())
+  batchId           String
+  batch             ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  originalQuestionId String
+  examId            String
+  classId           String
+  subjectId         String
+  section           String
+  number            Int
+  questionText      String
+  optionA           String?
+  optionB           String?
+  optionC           String?
+  optionD           String?
+  correctAnswer     String?
+  marks             Int
+  createdAt         DateTime
+  markingGuide      String?
+  backupCreatedAt   DateTime @default(now())
+
+  @@unique([batchId, originalQuestionId], map: "ExamQuestionReplacementBackup_batch_original_key")
+  @@index([batchId], map: "ExamQuestionReplacementBackup_batch_idx")
+}
+
+model ExamQuestionReplacementInsertedRow {
+  id        BigInt   @id @default(autoincrement())
+  batchId   String
+  batch     ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  questionId String
+
+  @@unique([batchId, questionId], map: "ExamQuestionReplacementInsertedRow_batch_question_key")
+  @@index([batchId], map: "ExamQuestionReplacementInsertedRow_batch_idx")
 }
 
 // ───────── SCHOOL SETTINGS ─────────
