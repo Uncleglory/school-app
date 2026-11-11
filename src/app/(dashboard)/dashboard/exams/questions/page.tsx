@@ -43,14 +43,24 @@ export default async function ExamQuestionsPage() {
               Choose an exam, class and subject, then view, paste or remove questions for that paper.
             </p>
           </div>
-          {canManageExamQuestions(session.user.role) && (
-            <Link
-              href="/dashboard/exams/bulk-import"
-              className="inline-flex h-11 items-center rounded-lg bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
-            >
-              Bulk import papers
-            </Link>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {canManageExamQuestions(session.user.role) && (
+              <Link
+                href="/dashboard/exams/bulk-import"
+                className="inline-flex h-11 items-center rounded-lg bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
+              >
+                Bulk import papers
+              </Link>
+            )}
+            {session.user.role === "ADMIN" && (
+              <Link
+                href="/dashboard/exams/controlled-replacement"
+                className="inline-flex h-11 items-center rounded-lg border border-gold/60 px-5 text-base font-bold text-ivory hover:bg-ivory/10"
+              >
+                Controlled SS2 / SS3 replacement
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
