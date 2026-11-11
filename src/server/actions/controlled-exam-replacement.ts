@@ -349,7 +349,7 @@ export async function applyControlledExamReplacement(examId: string, ss2Raw: unk
 }
 
 export async function rollbackControlledExamReplacement(batchId: string, confirmation: string) {
-  const session = await requireAdmin();
+  await requireAdmin();
   if (confirmation !== "ROLL BACK THIS REPLACEMENT") throw new Error("Type the exact rollback confirmation phrase.");
   if (!/^[a-f0-9-]{36}$/i.test(batchId)) throw new Error("Invalid replacement batch ID.");
   await db.$transaction(async (tx) => {
