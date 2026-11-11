@@ -166,7 +166,7 @@ export function ControlledExamReplacementClient() {
         <div className="min-w-0"><p className="break-all text-sm font-medium">{item.id}</p><p className="text-xs text-muted-foreground">{item.totalPapers} papers · {item.totalQuestions} questions · {item.status} · {new Date(item.createdAt).toLocaleString()}</p></div>
         {item.status === "APPLIED" && <Button size="sm" variant="destructive" disabled={isPending} onClick={() => rollback(item.id)}>Rollback batch</Button>}
       </div>)}
-    </CardContent></Card>}
+    </CardContent></Card>
     {message && <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm whitespace-pre-wrap">{message}</p>}
   </div>;
 }
