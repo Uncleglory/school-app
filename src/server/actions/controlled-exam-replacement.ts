@@ -115,8 +115,8 @@ async function getClassesAndSubjects(client: typeof db | Prisma.TransactionClien
     client.class.findMany({ select: { id: true, name: true } }),
     client.subject.findMany({ select: { id: true, name: true } }),
   ]);
-  const ss2 = classes.find((c) => normalise(c.name) === "ss2");
-  const ss3 = classes.find((c) => normalise(c.name) === "ss3");
+  const ss2 = classes.find((c) => ["ss2", "sss2"].includes(normalise(c.name)));
+  const ss3 = classes.find((c) => ["ss3", "sss3"].includes(normalise(c.name)));
   if (!ss2 || !ss3) throw new Error("The database must contain the exact SS2 and SS3 classes before replacement.");
   const subjectByKey = new Map(subjects.map((s) => [normalise(s.name), s]));
   return { ss2, ss3, subjectByKey };
@@ -198,8 +198,14 @@ async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
 
   const prepareClass = (items: ExamPackage["papers"], targetClass: typeof ss2, destination: Paper[], seen: Set<string>, isSs3: boolean) => {
     for (const [index, item] of items.entries()) {
-      if (normalise(item.class) !== normalise(targetClass.name) && normalise(item.class) !== (isSs3 ? "ss3" : "ss2")) {
+      const acceptedClassNames = isSs3 ? ["ss3", "sss3"] : ["ss2", "sss2"];
+      if (!acceptedClassNames.includes(normalise(item.class)) && normalise(item.class) !== normalise(targetClass.name)) {
         errors.push(`${isSs3 ? "SS3" : "SS2"} paper ${index + 1} has the wrong class label: ${item.class}.`);
+        continue;
+      }
+      const incomingSubjectKey = normalise(item.subject);
+      if (isSs3 && ["horticulture", "cropproduction"].includes(incomingSubjectKey)) {
+        errors.push(`SS3 subject ${item.subject} is explicitly excluded from the corrected replacement package.`);
         continue;
       }
       const subjectKey = resolveSubjectName(item.subject);
