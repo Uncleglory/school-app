@@ -84,7 +84,9 @@ function sign(payload: TokenPayload) {
 }
 function verifyToken(token: string): TokenPayload {
   if (typeof token !== "string" || token.length > 4000) throw new Error("Preview expired or invalid. Please preview both packages again.");
-  const [encoded, supplied] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) throw new Error("Preview expired or invalid. Please preview both packages again.");
+  const [encoded, supplied] = parts;
   if (!encoded || !supplied) throw new Error("Preview expired or invalid. Please preview both packages again.");
   const expected = createHmac("sha256", signingSecret()).update(encoded).digest();
   let actual: Buffer;
@@ -140,8 +142,26 @@ async function getCurrentSnapshot(client: typeof db | Prisma.TransactionClient, 
   if (ss2Rows.length !== 630) throw new Error(`SS2 currently has ${ss2Rows.length} questions; exactly 630 are required before replacement.`);
   if (ss3Rows.length !== 630) throw new Error(`SS3 currently has ${ss3Rows.length} questions; exactly 630 are required before replacement.`);
   if (protectedIrsRows.length !== 35) throw new Error(`SS3 IRS currently has ${protectedIrsRows.length} questions; exactly 35 are required to verify preservation.`);
-  const paperKeys = new Set(targetRows.map((r) => `${r.classId}:${r.subjectId}`));
-  if (paperKeys.size !== REPLACEMENT_PAPER_COUNT) throw new Error(`Expected 35 replaceable SS2/SS3 papers, found ${paperKeys.size}. Replacement is blocked.`);
+  const paperGroups = new Map<string, SnapshotRow[]>();
+  for (const row of targetRows) {
+    const key = `${row.classId}:${row.subjectId}`;
+    paperGroups.set(key, [...(paperGroups.get(key) || []), row]);
+  }
+  if (paperGroups.size !== REPLACEMENT_PAPER_COUNT) throw new Error(`Expected 35 replaceable SS2/SS3 papers, found ${paperGroups.size}. Replacement is blocked.`);
+  for (const [key, paperRows] of paperGroups) {
+    const objectives = paperRows.filter((r) => r.section === "OBJECTIVE").sort((a, b) => a.number - b.number);
+    const theory = paperRows.filter((r) => r.section === "THEORY").sort((a, b) => a.number - b.number);
+    if (paperRows.length !== 35 || objectives.length !== 30 || theory.length !== 5 ||
+        objectives.some((r, i) => r.number !== i + 1) || theory.some((r, i) => r.number !== i + 1)) {
+      throw new Error(`Existing target paper ${key} does not contain exactly 30 numbered objectives and 5 numbered theory questions. Replacement is blocked.`);
+    }
+  }
+  const irsObjectives = protectedIrsRows.filter((r) => r.section === "OBJECTIVE").sort((a, b) => a.number - b.number);
+  const irsTheory = protectedIrsRows.filter((r) => r.section === "THEORY").sort((a, b) => a.number - b.number);
+  if (irsObjectives.length !== 30 || irsTheory.length !== 5 ||
+      irsObjectives.some((r, i) => r.number !== i + 1) || irsTheory.some((r, i) => r.number !== i + 1)) {
+    throw new Error("SS3 IRS does not contain exactly 30 numbered objectives and 5 numbered theory questions. Replacement is blocked.");
+  }
   const fingerprint = sha(stableRows(targetRows));
   const protectedIrsHash = sha(stableRows(protectedIrsRows));
   return { ss2, ss3, ss3IrsSubject, targetRows: stableRows(targetRows), protectedIrsRows: stableRows(protectedIrsRows), fingerprint, protectedIrsHash };
