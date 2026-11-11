@@ -25,7 +25,9 @@ type RegisterRow = {
   billed: number;
   paid: number;
   balance: number;
-  status: "FULLY PAID" | "PARTIALLY PAID" | "NOT PAID";
+  scholarship: number;
+  waived: boolean;
+  status: "FULLY PAID" | "PARTIALLY PAID" | "NOT PAID" | "SCHOLARSHIP";
 };
 
 const classSort = (a: string, b: string) =>
@@ -39,7 +41,6 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
   const rows = useMemo(() => {
     const grouped = new Map<string, RegisterRow>();
     for (const invoice of invoices) {
-      if (invoice.status === "WAIVED") continue;
       const student = invoice.student;
       const key = student.admissionNo;
       const row = grouped.get(key) ?? {
@@ -50,17 +51,27 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
         billed: 0,
         paid: 0,
         balance: 0,
-        status: "NOT PAID" as const,
+        scholarship: 0,
+        waived: false,
+        status: "NOT PAID" as RegisterRow["status"],
       };
-      row.billed += Number(invoice.amount) || 0;
-      row.paid += Number(invoice.amountPaid) || 0;
+      if (invoice.status === "WAIVED") {
+        // Scholarship: fees waived by the school. Not money paid, kept apart from billed/paid.
+        row.waived = true;
+        row.scholarship += Number(invoice.amount) || 0;
+      } else {
+        row.billed += Number(invoice.amount) || 0;
+        row.paid += Number(invoice.amountPaid) || 0;
+      }
       grouped.set(key, row);
     }
 
     return Array.from(grouped.values()).map((row) => {
       row.balance = Math.max(row.billed - row.paid, 0);
       row.status =
-        row.balance <= 0
+        row.waived && row.billed <= 0
+          ? "SCHOLARSHIP"
+          : row.balance <= 0
           ? "FULLY PAID"
           : row.paid > 0
             ? "PARTIALLY PAID"
@@ -78,7 +89,11 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
     const term = search.trim().toLowerCase();
     return rows
       .filter((row) => selectedClass === "ALL" || row.className === selectedClass)
-      .filter((row) => selectedStatus === "ALL" || row.status === selectedStatus)
+      .filter(
+        (row) =>
+          selectedStatus === "ALL" ||
+          (selectedStatus === "SCHOLARSHIP" ? row.waived : row.status === selectedStatus)
+      )
       .filter(
         (row) =>
           !term ||
@@ -103,12 +118,13 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
       sum.billed += row.billed;
       sum.paid += row.paid;
       sum.balance += row.balance;
+      if (row.waived) sum.scholar += 1;
       if (row.status === "FULLY PAID") sum.full += 1;
       else if (row.status === "PARTIALLY PAID") sum.part += 1;
-      else sum.none += 1;
+      else if (row.status === "NOT PAID") sum.none += 1;
       return sum;
     },
-    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0 }
+    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0, scholar: 0 }
   );
 
   const totals = filteredRows.reduce(
@@ -116,18 +132,21 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
       sum.billed += row.billed;
       sum.paid += row.paid;
       sum.balance += row.balance;
+      if (row.waived) sum.scholar += 1;
       if (row.status === "FULLY PAID") sum.full += 1;
       else if (row.status === "PARTIALLY PAID") sum.part += 1;
-      else sum.none += 1;
+      else if (row.status === "NOT PAID") sum.none += 1;
       return sum;
     },
-    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0 }
+    { billed: 0, paid: 0, balance: 0, full: 0, part: 0, none: 0, scholar: 0 }
   );
 
   const statusClass = (status: RegisterRow["status"]) =>
     status === "FULLY PAID"
       ? "bg-emerald-100 text-emerald-800"
-      : status === "PARTIALLY PAID"
+      : status === "SCHOLARSHIP"
+        ? "bg-sky-100 text-sky-800"
+        : status === "PARTIALLY PAID"
         ? "bg-amber-100 text-amber-800"
         : "bg-red-100 text-red-800";
 
@@ -136,14 +155,14 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
       <div>
         <h2 className="text-xl font-semibold">School Fees Payment Register</h2>
         <p className="text-sm text-muted-foreground">
-          One consolidated register, arranged class by class. Amounts combine all non-waived invoices recorded for each student.
+          One consolidated register, arranged class by class. Amounts combine all non-waived invoices recorded for each student; scholarship students are shown separately.
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Students listed</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{totals.full + totals.part + totals.none}</div></CardContent>
+          <CardContent><div className="text-2xl font-bold">{filteredRows.length}</div></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Fully paid</CardTitle></CardHeader>
@@ -156,6 +175,10 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Not paid</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold text-red-700">{totals.none}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs font-medium">Scholarship</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold text-sky-700">{totals.scholar}</div></CardContent>
         </Card>
       </div>
 
@@ -174,6 +197,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
             <option value="FULLY PAID">Fully paid</option>
             <option value="PARTIALLY PAID">Partially paid</option>
             <option value="NOT PAID">Not paid</option>
+            <option value="SCHOLARSHIP">Scholarship</option>
           </select>
         </label>
         <label className="grid min-w-[220px] flex-[2] gap-1 text-sm">
@@ -225,7 +249,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
                         <td className="px-2 py-2">{index + 1}</td>
                         <td className="px-2 py-2 font-medium">{row.student}</td>
                         <td className="px-2 py-2">{row.admissionNo}</td>
-                        <td className="px-2 py-2 text-right">{formatCurrency(row.billed)}</td>
+                        <td className="px-2 py-2 text-right">{row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}</td>
                         <td className="px-2 py-2 text-right font-semibold">{formatCurrency(row.paid)}</td>
                         <td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td>
                         <td className="px-2 py-2"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${statusClass(row.status)}`}>{row.status}</span></td>
@@ -239,13 +263,13 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
                     <td className="px-2 py-3 text-right">{formatCurrency(totals.billed)}</td>
                     <td className="px-2 py-3 text-right text-emerald-700">{formatCurrency(totals.paid)}</td>
                     <td className="px-2 py-3 text-right text-red-700">{formatCurrency(totals.balance)}</td>
-                    <td className="px-2 py-3">{totals.full} full · {totals.part} part · {totals.none} unpaid</td>
+                    <td className="px-2 py-3">{totals.full} full · {totals.part} part · {totals.none} unpaid · {totals.scholar} scholarship</td>
                   </tr>
                 </tfoot>
               </table>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">This report combines every non-waived invoice currently recorded for each listed student. It does not alter invoices or payment records.</p>
+          <p className="text-[11px] text-muted-foreground">This report combines every non-waived invoice currently recorded for each listed student. Scholarship (waived) fees are listed separately and are never counted as money paid. It does not alter invoices or payment records.</p>
         </div>
       </PrintArea>
       <div>
@@ -262,9 +286,9 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
               <th className="px-2 py-2">S/N</th><th className="px-2 py-2">Student name</th><th className="px-2 py-2">Admission no.</th><th className="px-2 py-2">Class</th><th className="px-2 py-2 text-right">Fees billed</th><th className="px-2 py-2 text-right">Amount paid</th><th className="px-2 py-2 text-right">Balance</th><th className="px-2 py-2">Payment status</th>
             </tr></thead><tbody>
               {rows.slice().sort((a, b) => classSort(a.className, b.className) || a.student.localeCompare(b.student)).map((row, index) => (
-                <tr key={row.key} className="border-b"><td className="px-2 py-2">{index + 1}</td><td className="px-2 py-2 font-medium">{row.student}</td><td className="px-2 py-2">{row.admissionNo}</td><td className="px-2 py-2">{row.className}</td><td className="px-2 py-2 text-right">{formatCurrency(row.billed)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.paid)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td><td className="px-2 py-2">{row.status}</td></tr>
+                <tr key={row.key} className="border-b"><td className="px-2 py-2">{index + 1}</td><td className="px-2 py-2 font-medium">{row.student}</td><td className="px-2 py-2">{row.admissionNo}</td><td className="px-2 py-2">{row.className}</td><td className="px-2 py-2 text-right">{row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.paid)}</td><td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td><td className="px-2 py-2">{row.status}</td></tr>
               ))}
-            </tbody><tfoot><tr className="border-t-2 font-bold"><td colSpan={4} className="px-2 py-3">GRAND TOTAL</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.billed)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.paid)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.balance)}</td><td className="px-2 py-3">{allTotals.full} full · {allTotals.part} part · {allTotals.none} unpaid</td></tr></tfoot></table>
+            </tbody><tfoot><tr className="border-t-2 font-bold"><td colSpan={4} className="px-2 py-3">GRAND TOTAL</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.billed)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.paid)}</td><td className="px-2 py-3 text-right">{formatCurrency(allTotals.balance)}</td><td className="px-2 py-3">{allTotals.full} full · {allTotals.part} part · {allTotals.none} unpaid · {allTotals.scholar} scholarship</td></tr></tfoot></table>
             <p className="text-[11px]">Complete register across all classes and payment statuses. No filters applied.</p>
           </div>
         }><span /></PrintArea>
