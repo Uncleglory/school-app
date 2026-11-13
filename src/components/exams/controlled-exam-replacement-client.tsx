@@ -133,7 +133,11 @@ export function ControlledExamReplacementClient() {
             name="ss2-json-package"
             type="file"
             accept=".json,application/json"
-            onChange={(e) => void loadFile(e.currentTarget.files?.[0], "ss2")}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              void loadFile(file, "ss2");
+            }}
             aria-describedby="ss2-json-status"
             className="block min-h-12 w-full cursor-pointer rounded-md border p-3 text-base"
           />
@@ -148,7 +152,11 @@ export function ControlledExamReplacementClient() {
             name="ss3-json-package"
             type="file"
             accept=".json,application/json"
-            onChange={(e) => void loadFile(e.currentTarget.files?.[0], "ss3")}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              void loadFile(file, "ss3");
+            }}
             aria-describedby="ss3-json-status"
             className="block min-h-12 w-full cursor-pointer rounded-md border p-3 text-base"
           />
