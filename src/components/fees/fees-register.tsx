@@ -311,9 +311,11 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
                           <td className="px-2 py-2 text-right">{row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}</td>
                           <td className="px-2 py-2 text-right font-semibold">
                             {formatCurrency(row.paid)}
-                            {row.history.length > 1 && (
+                            {row.history.length > 0 && (
                               <div className="text-[11px] font-normal text-muted-foreground">
-                                {row.history.map((h) => Math.round(h.amount).toLocaleString("en-NG")).join(" + ")}
+                                {row.history
+                                  .map((h) => `${Math.round(h.amount).toLocaleString("en-NG")} (${new Date(h.paidAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`)
+                                  .join(" + ")}
                               </div>
                             )}
                           </td>
