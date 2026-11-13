@@ -162,8 +162,9 @@ export function ControlledExamReplacementClient() {
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
           <li>Only the published First Term 2026/2027 exam is eligible.</li>
           <li>SS2: 18 papers; SS3: 17 papers replaced.</li>
-          <li>SS3 IRS: 35 live questions must match the reference copy and remain unchanged.</li>
+          <li>SS3 IRS: its 35 live questions are protected, excluded from the upload, and checked before and after replacement.</li>
           <li>SS1, all results, students and publication status are excluded.</li>
+          <li>Upload exactly 18 SS2 papers and 17 SS3 papers. Do not upload IRS or Horticulture.</li>
           <li>Each paper must have exactly 30 objective and 5 theory questions, with answer keys and theory marking guides.</li>
           <li>Preview expires after 15 minutes and is invalidated by changed source or live data.</li>
         </ul>
