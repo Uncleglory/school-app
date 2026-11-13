@@ -1,11 +1,23 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { PrintArea } from "@/components/print/print-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+type RegisterPayment = {
+  id: string;
+  receiptNo: string;
+  amount: number | string | { toString(): string };
+  method?: string;
+  note?: string | null;
+  paidAt: string | Date;
+};
 
 type RegisterInvoice = {
+  number?: string;
+  description?: string | null;
+  payments?: RegisterPayment[];
   amount: number | string | { toString(): string };
   amountPaid: number | string | { toString(): string };
   status: string;
@@ -28,6 +40,20 @@ type RegisterRow = {
   scholarship: number;
   waived: boolean;
   status: "FULLY PAID" | "PARTIALLY PAID" | "NOT PAID" | "SCHOLARSHIP";
+  // Every payment made, oldest first, each with the running total after it
+  history: HistoryItem[];
+};
+
+type HistoryItem = {
+  id: string;
+  receiptNo: string;
+  amount: number;
+  paidAt: string | Date;
+  method?: string;
+  note?: string | null;
+  feeName: string;
+  runningTotal: number;
+  balanceAfter: number;
 };
 
 const classSort = (a: string, b: string) =>
@@ -37,9 +63,11 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
   const [selectedClass, setSelectedClass] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const grouped = new Map<string, RegisterRow>();
+    const rawPayments = new Map<string, (Omit<HistoryItem, "runningTotal" | "balanceAfter">)[]>();
     for (const invoice of invoices) {
       const student = invoice.student;
       const key = student.admissionNo;
@@ -54,6 +82,7 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
         scholarship: 0,
         waived: false,
         status: "NOT PAID" as RegisterRow["status"],
+        history: [] as HistoryItem[],
       };
       if (invoice.status === "WAIVED") {
         // Scholarship: fees waived by the school. Not money paid, kept apart from billed/paid.
@@ -62,12 +91,34 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
       } else {
         row.billed += Number(invoice.amount) || 0;
         row.paid += Number(invoice.amountPaid) || 0;
+        const list = rawPayments.get(key) ?? [];
+        for (const p of invoice.payments ?? []) {
+          list.push({
+            id: p.id,
+            receiptNo: p.receiptNo,
+            amount: Number(p.amount) || 0,
+            paidAt: p.paidAt,
+            method: p.method,
+            note: p.note,
+            feeName: invoice.description || invoice.number || "Fees",
+          });
+        }
+        rawPayments.set(key, list);
       }
       grouped.set(key, row);
     }
 
     return Array.from(grouped.values()).map((row) => {
       row.balance = Math.max(row.billed - row.paid, 0);
+      // Build the payment progression: oldest first, with running total and balance after each
+      const sorted = (rawPayments.get(row.key) ?? [])
+        .slice()
+        .sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
+      let running = 0;
+      row.history = sorted.map((p) => {
+        running += p.amount;
+        return { ...p, runningTotal: running, balanceAfter: Math.max(row.billed - running, 0) };
+      });
       row.status =
         row.waived && row.billed <= 0
           ? "SCHOLARSHIP"
@@ -245,15 +296,72 @@ export function FeesRegister({ invoices }: { invoices: RegisterInvoice[] }) {
                       <td colSpan={7} className="px-2 py-2">{className} <span className="font-normal">({group.length} students)</span></td>
                     </tr>
                     {group.map((row, index) => (
-                      <tr key={row.key} className="border-b">
-                        <td className="px-2 py-2">{index + 1}</td>
-                        <td className="px-2 py-2 font-medium">{row.student}</td>
-                        <td className="px-2 py-2">{row.admissionNo}</td>
-                        <td className="px-2 py-2 text-right">{row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}</td>
-                        <td className="px-2 py-2 text-right font-semibold">{formatCurrency(row.paid)}</td>
-                        <td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td>
-                        <td className="px-2 py-2"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${statusClass(row.status)}`}>{row.status}</span></td>
-                      </tr>
+                      <Fragment key={row.key}>
+                        <tr
+                          className="cursor-pointer border-b hover:bg-muted/40 print:cursor-auto"
+                          onClick={() => setOpenKey(openKey === row.key ? null : row.key)}
+                          title="Click to see each payment"
+                        >
+                          <td className="px-2 py-2">{index + 1}</td>
+                          <td className="px-2 py-2 font-medium">
+                            {row.student}
+                            <span className="ml-1 text-xs text-muted-foreground print:hidden">{openKey === row.key ? "▲" : "▼"}</span>
+                          </td>
+                          <td className="px-2 py-2">{row.admissionNo}</td>
+                          <td className="px-2 py-2 text-right">{row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}</td>
+                          <td className="px-2 py-2 text-right font-semibold">
+                            {formatCurrency(row.paid)}
+                            {row.history.length > 1 && (
+                              <div className="text-[11px] font-normal text-muted-foreground">
+                                {row.history.map((h) => Math.round(h.amount).toLocaleString("en-NG")).join(" + ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-2 text-right">{formatCurrency(row.balance)}</td>
+                          <td className="px-2 py-2"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${statusClass(row.status)}`}>{row.status}</span></td>
+                        </tr>
+                        {openKey === row.key && (
+                          <tr className="border-b bg-muted/20">
+                            <td colSpan={7} className="px-3 py-3">
+                              {row.history.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">No payment has been recorded for {row.student} yet.</p>
+                              ) : (
+                                <div className="space-y-2">
+                                  <p className="text-sm font-semibold">Payment progression for {row.student}</p>
+                                  <table className="w-full max-w-3xl text-xs">
+                                    <thead>
+                                      <tr className="border-b text-left text-muted-foreground">
+                                        <th className="py-1 pr-2">#</th>
+                                        <th className="py-1 pr-2">Date</th>
+                                        <th className="py-1 pr-2">Receipt</th>
+                                        <th className="py-1 pr-2">Fee</th>
+                                        <th className="py-1 pr-2 text-right">Paid</th>
+                                        <th className="py-1 pr-2 text-right">Total so far</th>
+                                        <th className="py-1 text-right">Balance left</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {row.history.map((h, i) => (
+                                        <tr key={h.id} className="border-b last:border-0">
+                                          <td className="py-1 pr-2">{i + 1}</td>
+                                          <td className="py-1 pr-2">{formatDate(h.paidAt)}</td>
+                                          <td className="py-1 pr-2">
+                                            <a href={`/dashboard/fees/receipt/${h.id}`} className="font-mono underline print:no-underline" onClick={(e) => e.stopPropagation()}>{h.receiptNo}</a>
+                                          </td>
+                                          <td className="py-1 pr-2">{h.feeName}</td>
+                                          <td className="py-1 pr-2 text-right font-semibold">{formatCurrency(h.amount)}</td>
+                                          <td className="py-1 pr-2 text-right text-emerald-700">{formatCurrency(h.runningTotal)}</td>
+                                          <td className="py-1 text-right text-red-700">{formatCurrency(h.balanceAfter)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 ))}
