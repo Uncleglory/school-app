@@ -17,10 +17,11 @@ import { Input } from "@/components/ui/input";
 import { FeesSummary } from "@/components/fees/fees-summary";
 import { FeesCollections, FeesPieCard } from "@/components/fees/fees-collections";
 import { FeesRegister } from "@/components/fees/fees-register";
+import { FeesClasses } from "@/components/fees/fees-classes";
 import type { CollectionSummary } from "@/lib/fee-collections";
 import { Label } from "@/components/ui/label";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { Wallet, FileText, CreditCard, ListChecks, Plus, Zap, Pencil, EyeOff, Banknote, Trash2 } from "lucide-react";
+import { Wallet, FileText, CreditCard, ListChecks, Plus, Zap, Pencil, EyeOff, Banknote, Trash2, School } from "lucide-react";
 
 type Structure = {
   id: string;
@@ -68,7 +69,7 @@ function className(inv: Invoice) {
 }
 
 export function FeesClient({ structures, invoices, stats, years, terms, classes, collections, userRole }: Props) {
-  const [tab, setTab] = useState<"overview" | "structures" | "invoices" | "register">("register");
+  const [tab, setTab] = useState<"overview" | "structures" | "invoices" | "register" | "classes">("register");
   const [isPending, startTransition] = useTransition();
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<Structure | null>(null);
@@ -346,12 +347,13 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
-          {(["overview", "structures", "invoices", "register"] as const).map((t) => (
+          {(["overview", "structures", "invoices", "register", "classes"] as const).map((t) => (
             <Button key={t} variant={tab === t ? "default" : "outline"} size="sm" onClick={() => setTab(t)}>
               {t === "overview" && <Wallet className="h-4 w-4 mr-1.5" />}
               {t === "structures" && <FileText className="h-4 w-4 mr-1.5" />}
               {t === "invoices" && <CreditCard className="h-4 w-4 mr-1.5" />}
               {t === "register" && <ListChecks className="h-4 w-4 mr-1.5" />}
+              {t === "classes" && <School className="h-4 w-4 mr-1.5" />}
               {t === "register" ? "Payments" : t.charAt(0).toUpperCase() + t.slice(1)}
             </Button>
           ))}
@@ -397,6 +399,8 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
           <FeesRegister invoices={invoices} />
         </div>
       )}
+
+      {tab === "classes" && <FeesClasses invoices={invoices} classes={classes} />}
 
       {tab === "structures" && (
         <div className="space-y-4">
