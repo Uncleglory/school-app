@@ -52,7 +52,8 @@ type TokenPayload = {
 };
 
 const EXPECTED_EXAM_ID = "cmusf9ssn0001jr04z8kug8v4";
-const EXPECTED_PAPERS = 18;
+const EXPECTED_SS2_PAPERS = 18;
+const EXPECTED_SS3_PAPERS = 17;
 const OBJECTIVES_PER_PAPER = 30;
 const THEORY_PER_PAPER = 5;
 const REPLACEMENT_QUESTION_COUNT = 1225;
@@ -166,26 +167,6 @@ async function getCurrentSnapshot(client: typeof db | Prisma.TransactionClient, 
   const protectedIrsHash = sha(stableRows(protectedIrsRows));
   return { ss2, ss3, ss3IrsSubject, targetRows: stableRows(targetRows), protectedIrsRows: stableRows(protectedIrsRows), fingerprint, protectedIrsHash };
 }
-function compareIrsReference(reference: ExamPackage["papers"][number], live: SnapshotRow[]) {
-  const expected = [
-    ...reference.objective.map((q, i) => ({
-      section: "OBJECTIVE", number: i + 1, questionText: q.question,
-      optionA: q.options.A, optionB: q.options.B, optionC: q.options.C, optionD: q.options.D,
-      correctAnswer: q.answer, markingGuide: null, marks: q.marks ?? 1,
-    })),
-    ...reference.theory.map((q, i) => ({
-      section: "THEORY", number: i + 1, questionText: q.question,
-      optionA: null, optionB: null, optionC: null, optionD: null,
-      correctAnswer: null, markingGuide: q.markingGuide, marks: q.marks ?? 15,
-    })),
-  ];
-  const actual = live.map((r) => ({
-    section: r.section, number: r.number, questionText: r.questionText,
-    optionA: r.optionA, optionB: r.optionB, optionC: r.optionC, optionD: r.optionD,
-    correctAnswer: r.correctAnswer, markingGuide: r.markingGuide, marks: r.marks,
-  })).sort((a, b) => a.section.localeCompare(b.section) || a.number - b.number);
-  return sha(expected.sort((a, b) => a.section.localeCompare(b.section) || a.number - b.number)) === sha(actual);
-}
 async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
   const session = await requireAdmin();
   if (examId !== EXPECTED_EXAM_ID) throw new Error("Only the approved First Term 2026/2027 examination can be selected for this replacement.");
@@ -204,8 +185,8 @@ async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
   if (!exam || !exam.isPublished || !/first\s*term/i.test(exam.name) || exam.academicYear.name !== "2026/2027") {
     throw new Error("The selected record is not the published First Term 2026/2027 examination.");
   }
-  if (ss2Package.papers.length !== EXPECTED_PAPERS || ss3Package.papers.length !== EXPECTED_PAPERS) {
-    throw new Error("The corrected packages must each contain exactly 18 reference papers.");
+  if (ss2Package.papers.length !== EXPECTED_SS2_PAPERS || ss3Package.papers.length !== EXPECTED_SS3_PAPERS) {
+    throw new Error("The corrected packages must contain exactly 18 SS2 papers and 17 SS3 replacement papers. Do not include SS3 IRS or Horticulture.");
   }
   const { ss2, ss3, subjectByKey } = await getClassesAndSubjects(db);
   const ss2Papers: Paper[] = [];
@@ -214,7 +195,6 @@ async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
   const allQuestionTexts = new Set<string>();
   const seenSs2 = new Set<string>();
   const seenSs3 = new Set<string>();
-  let irsReference: ExamPackage["papers"][number] | null = null;
 
   const prepareClass = (items: ExamPackage["papers"], targetClass: typeof ss2, destination: Paper[], seen: Set<string>, isSs3: boolean) => {
     for (const [index, item] of items.entries()) {
@@ -238,7 +218,7 @@ async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
         continue;
       }
       if (isSs3 && subject.id === snapshot.ss3IrsSubject.id) {
-        irsReference = item;
+        errors.push("Do not include SS3 IRS in the upload. Its live 35 questions are protected and remain untouched.");
         continue;
       }
       for (const q of item.objective) {
@@ -254,9 +234,8 @@ async function prepare(examId: string, ss2Raw: unknown, ss3Raw: unknown) {
   };
   prepareClass(ss2Package.papers, ss2, ss2Papers, seenSs2, false);
   prepareClass(ss3Package.papers, ss3, ss3Papers, seenSs3, true);
-  if (seenSs2.size !== 18 || ss2Papers.length !== 18) errors.push("SS2 package must resolve to 18 unique replaceable papers.");
-  if (seenSs3.size !== 18 || !irsReference || ss3Papers.length !== 17) errors.push("SS3 package must contain 17 replacement papers plus one IRS reference copy, which will not be replaced.");
-  if (irsReference && !compareIrsReference(irsReference, snapshot.protectedIrsRows)) errors.push("The SS3 IRS reference copy does not exactly match the live IRS paper. IRS will remain untouched; correct the reference package before proceeding.");
+  if (seenSs2.size !== EXPECTED_SS2_PAPERS || ss2Papers.length !== EXPECTED_SS2_PAPERS) errors.push("SS2 package must resolve to 18 unique replacement papers.");
+  if (seenSs3.size !== EXPECTED_SS3_PAPERS || ss3Papers.length !== EXPECTED_SS3_PAPERS) errors.push("SS3 package must resolve to exactly 17 unique replacement papers. IRS and Horticulture must not be included.");
   const papers = [...ss2Papers, ...ss3Papers];
   if (papers.length !== REPLACEMENT_PAPER_COUNT) errors.push(`Expected 35 replacement papers; found ${papers.length}.`);
   const totalQuestions = papers.reduce((n, p) => n + p.objective.length + p.theory.length, 0);
