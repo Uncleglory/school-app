@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { createClass, updateClass, deleteClass } from "@/server/actions/classes";
+import { Fragment, useState, useTransition } from "react";
+import { createClass, updateClass, deleteClass, getClassStudents } from "@/server/actions/classes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 type ClassItem = {
   id: string;
@@ -24,6 +24,16 @@ type StaffItem = {
   id: string;
   staffNo: string;
   user: { firstName: string; lastName: string };
+};
+
+type ClassStudent = {
+  id: string;
+  admissionNo: string;
+  firstName: string;
+  lastName: string;
+  otherName: string | null;
+  gender: string;
+  parentPhone: string | null;
 };
 
 interface Props {
@@ -59,6 +69,28 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const canManage = ["ADMIN", "MANAGER"].includes(userRole);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [studentsByClass, setStudentsByClass] = useState<Record<string, ClassStudent[]>>({});
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+
+  async function toggleClass(id: string) {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    if (studentsByClass[id]) return;
+    setLoadingId(id);
+    try {
+      const list = await getClassStudents(id);
+      setStudentsByClass((prev) => ({ ...prev, [id]: list as ClassStudent[] }));
+    } catch (err: any) {
+      setMessage(err.message || "Could not load the students");
+      setOpenId(null);
+    } finally {
+      setLoadingId(null);
+    }
+  }
 
   const filtered = initial.filter(
     (c) =>
@@ -289,8 +321,18 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
               </thead>
               <tbody>
                 {filtered.map((c) => (
-                  <tr key={c.id} className="border-b last:border-0 hover:bg-muted/40">
-                    <td className="py-3 font-medium">{c.name}</td>
+                  <Fragment key={c.id}>
+                  <tr
+                    className="cursor-pointer border-b last:border-0 hover:bg-muted/40"
+                    onClick={() => toggleClass(c.id)}
+                    title="Click to see the students"
+                  >
+                    <td className="py-3 font-medium">
+                      <span className="inline-flex items-center gap-1">
+                        {openId === c.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        {c.name}
+                      </span>
+                    </td>
                     <td className="py-3 text-muted-foreground">{c.level}</td>
                     <td className="py-3">{c._count.students}</td>
                     <td className="py-3">{c.capacity}</td>
@@ -300,7 +342,7 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
                         : "—"}
                     </td>
                     {canManage && (
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-1">
                           <Button
                             size="sm"
@@ -324,6 +366,48 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
                       </td>
                     )}
                   </tr>
+                  {openId === c.id && (
+                    <tr className="border-b bg-muted/20">
+                      <td colSpan={canManage ? 6 : 5} className="px-3 py-3">
+                        {loadingId === c.id || !studentsByClass[c.id] ? (
+                          <p className="text-sm text-muted-foreground">Loading students…</p>
+                        ) : studentsByClass[c.id].length === 0 ? (
+                          <p className="text-sm text-muted-foreground">No students in {c.name} yet.</p>
+                        ) : (
+                          <div className="space-y-2">
+                            <p className="text-sm font-semibold">
+                              {c.name} — {studentsByClass[c.id].length} student{studentsByClass[c.id].length === 1 ? "" : "s"}
+                            </p>
+                            <table className="w-full max-w-3xl text-xs">
+                              <thead>
+                                <tr className="border-b text-left text-muted-foreground">
+                                  <th className="py-1 pr-2">#</th>
+                                  <th className="py-1 pr-2">Name</th>
+                                  <th className="py-1 pr-2">Admission no.</th>
+                                  <th className="py-1 pr-2">Gender</th>
+                                  {canManage && <th className="py-1">Parent phone</th>}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {studentsByClass[c.id].map((st, i) => (
+                                  <tr key={st.id} className="border-b last:border-0">
+                                    <td className="py-1 pr-2">{i + 1}</td>
+                                    <td className="py-1 pr-2 font-medium">
+                                      {st.lastName} {st.firstName}{st.otherName ? ` ${st.otherName}` : ""}
+                                    </td>
+                                    <td className="py-1 pr-2">{st.admissionNo}</td>
+                                    <td className="py-1 pr-2">{st.gender === "MALE" ? "Male" : st.gender === "FEMALE" ? "Female" : st.gender}</td>
+                                    {canManage && <td className="py-1">{st.parentPhone || "—"}</td>}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

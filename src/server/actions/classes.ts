@@ -14,7 +14,7 @@ export async function getClassesFull() {
     : null;
   if (teacherAssignments && teacherAssignments.classIds.length === 0) return [];
 
-  return db.class.findMany({
+  const list = await db.class.findMany({
     where: teacherAssignments ? { id: { in: teacherAssignments.classIds } } : undefined,
     orderBy: { name: "asc" },
     include: {
@@ -24,6 +24,46 @@ export async function getClassesFull() {
       _count: { select: { students: true } },
     },
   });
+  // School order: Creche, KG, Nursery, Primary, JSS, SSS (then by number)
+  return list.sort(
+    (a, b) => classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true })
+  );
+}
+
+const CLASS_ORDER = ["creche", "kg", "nursery", "primary", "jss", "sss", "ss"];
+function classRank(name: string) {
+  const n = name.toLowerCase();
+  const i = CLASS_ORDER.findIndex((p) => n.startsWith(p));
+  return i === -1 ? 99 : i;
+}
+
+// The students of one class, for the drop-down on the Classes page.
+// Teachers can only open classes they are assigned to; students and parents cannot use this.
+export async function getClassStudents(classId: string) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+  const role = session.user.role;
+  if (!["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(role)) throw new Error("Unauthorized");
+
+  if (role === "TEACHER") {
+    const assignments = await getTeacherAssignments(session.user.id);
+    if (!assignments.classIds.includes(classId)) throw new Error("Unauthorized");
+  }
+
+  const students = await db.student.findMany({
+    where: { classId, status: "ACTIVE" },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    select: {
+      id: true,
+      admissionNo: true,
+      firstName: true,
+      lastName: true,
+      otherName: true,
+      gender: true,
+      parentPhone: true,
+    },
+  });
+  return students;
 }
 
 export async function createClass(data: {
