@@ -45,17 +45,25 @@ export function ControlledExamReplacementClient() {
     setPreview(null);
     setMessage("");
     if (!file) return;
+    // Clear the previous selection first so a failed replacement cannot leave stale data active.
+    if (target === "ss2") { setSs2Raw(null); setSs2Name(""); }
+    else { setSs3Raw(null); setSs3Name(""); }
     if (!file.name.toLowerCase().endsWith(".json") || file.size > 5 * 1024 * 1024) {
       setMessage("Choose a JSON file no larger than 5 MB.");
       return;
     }
     try {
       const parsed = JSON.parse(await file.text()) as unknown;
+      if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { papers?: unknown }).papers)) {
+        throw new Error("The JSON must contain a top-level papers array.");
+      }
       if (target === "ss2") { setSs2Raw(parsed); setSs2Name(file.name); }
       else { setSs3Raw(parsed); setSs3Name(file.name); }
-      setMessage(target === "ss2" ? "SS2 package loaded." : "SS3 package loaded.");
-    } catch {
-      setMessage(`${target.toUpperCase()} file is not valid JSON.`);
+      setMessage(target === "ss2" ? "SS2 package loaded successfully." : "SS3 package loaded successfully.");
+    } catch (error) {
+      setMessage(error instanceof Error && error.message !== "Unexpected end of JSON input"
+        ? `${target.toUpperCase()} file could not be read: ${error.message}`
+        : `${target.toUpperCase()} file is not valid JSON.`);
     }
   }
 
@@ -118,13 +126,35 @@ export function ControlledExamReplacementClient() {
         <p className="mt-1">This tool is separate from the ordinary importer. It is designed to replace SS2 and SS3 non-IRS papers only, with a complete rollback ledger.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2"><Label>Corrected SS2 package (.json)</Label>
-          <input type="file" accept=".json,application/json" onChange={(e) => void loadFile(e.target.files?.[0], "ss2")} className="block w-full rounded-md border p-2 text-sm" />
-          {ss2Name && <p className="text-xs text-muted-foreground">Loaded: {ss2Name}</p>}
+        <div className="space-y-2">
+          <Label htmlFor="ss2-json-package">Corrected SS2 package (.json)</Label>
+          <input
+            id="ss2-json-package"
+            name="ss2-json-package"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => void loadFile(e.currentTarget.files?.[0], "ss2")}
+            aria-describedby="ss2-json-status"
+            className="block min-h-12 w-full cursor-pointer rounded-md border p-3 text-base"
+          />
+          <p id="ss2-json-status" className="text-xs text-muted-foreground" aria-live="polite">
+            {ss2Name ? `Loaded: ${ss2Name}` : "Tap Choose File and select the corrected SS2 JSON from Downloads."}
+          </p>
         </div>
-        <div className="space-y-2"><Label>Corrected SS3 package (.json)</Label>
-          <input type="file" accept=".json,application/json" onChange={(e) => void loadFile(e.target.files?.[0], "ss3")} className="block w-full rounded-md border p-2 text-sm" />
-          {ss3Name && <p className="text-xs text-muted-foreground">Loaded: {ss3Name}</p>}
+        <div className="space-y-2">
+          <Label htmlFor="ss3-json-package">Corrected SS3 package (.json)</Label>
+          <input
+            id="ss3-json-package"
+            name="ss3-json-package"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => void loadFile(e.currentTarget.files?.[0], "ss3")}
+            aria-describedby="ss3-json-status"
+            className="block min-h-12 w-full cursor-pointer rounded-md border p-3 text-base"
+          />
+          <p id="ss3-json-status" className="text-xs text-muted-foreground" aria-live="polite">
+            {ss3Name ? `Loaded: ${ss3Name}` : "Tap Choose File and select the corrected SS3 JSON from Downloads."}
+          </p>
         </div>
       </div>
       <div className="rounded-md border bg-muted/30 p-3 text-sm">
