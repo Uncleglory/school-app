@@ -43,3 +43,20 @@ This endpoint is strictly read-only. It cannot create, edit, reverse, delete or 
 - No direct Neon credentials or raw SQL are exposed to the CLI.
 - All endpoints use explicit Prisma select lists; no whole model objects are returned.
 - Production student and financial records have not been modified by this work.
+
+
+## Class directory
+
+`GET /api/cli/v1/classes`
+
+Allowed roles: `ADMIN`, `MANAGER`, `REGISTRAR`. Supports bounded pagination and optional name/level search. Returns class name, level, capacity, enrolment count, subject count and subject names/codes.
+
+## Student attendance
+
+`GET /api/cli/v1/attendance`
+
+Allowed roles: `ADMIN`, `MANAGER`, `REGISTRAR`. Supports bounded pagination, optional class filter, and optional `from`/`to` dates in `YYYY-MM-DD` format. Date ranges are limited to 31 calendar days. Returns student admission number/name/class, attendance date and status, plus status totals across the complete filtered result set. Student notes and staff attendance details are not exposed.
+
+## Summary semantics
+
+Fee and attendance summary counts are calculated across the complete filtered result set, not merely the current page. The page itself remains bounded to the requested page size.
