@@ -14,7 +14,7 @@ const COMMANDS = [
   { label: "Examination sessions", path: "/api/cli/v1/exams", roles: ["ADMIN", "MANAGER"] },
   { label: "Student directory", path: "/api/cli/v1/students", roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { label: "Classes", path: "/api/cli/v1/classes", roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
-  { label: "Attendance (last 31 days)", path: "/api/cli/v1/attendance?from=2026-10-16&to=2026-11-15", roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
+  { label: "Attendance records", path: "/api/cli/v1/attendance", roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { label: "Fee invoices and receipts", path: "/api/cli/v1/fees/invoices", roles: ["ADMIN", "ACCOUNTANT"] },
 ] as const;
 
@@ -24,6 +24,7 @@ export default function CliTokenPanel({ role }: Props) {
   const [busy, setBusy] = useState(false);
   const [activeCommand, setActiveCommand] = useState("");
   const [result, setResult] = useState("");
+  const [resultLabel, setResultLabel] = useState("");
 
   async function generateToken() {
     setBusy(true);
@@ -59,6 +60,7 @@ export default function CliTokenPanel({ role }: Props) {
 
   async function runCommand(label: string, path: string) {
     setActiveCommand(label);
+    setResultLabel(label);
     setResult("");
     try {
       const response = await fetch(path, { method: "GET", cache: "no-store" });
@@ -101,7 +103,7 @@ export default function CliTokenPanel({ role }: Props) {
         {result ? (
           <div className="mt-5">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-slate-900">Result: {activeCommand || "Most recent enquiry"}</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Result: {resultLabel}</h2>
               <button type="button" onClick={() => { void navigator.clipboard.writeText(result); }} className="text-sm font-semibold text-blue-800">Copy JSON</button>
             </div>
             <pre className="max-h-[28rem] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-5 text-slate-100">{result}</pre>
