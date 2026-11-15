@@ -39,6 +39,9 @@ jobs:
       - name: Run CLI token security tests
         run: npm run test:cli-token
 
+      - name: Run CLI attendance date validation tests
+        run: npm run test:cli-date
+
       - name: Type-check application
         run: npx tsc --noEmit
 
