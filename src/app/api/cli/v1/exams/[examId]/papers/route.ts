@@ -39,47 +39,58 @@ export async function GET(request: NextRequest, context: RouteContext) {
       ...(subjectId ? { subjectId } : {}),
     };
 
-    if (classId) {
-      const classMatch = await db.examQuestion.findFirst({
-        where: { examId, classId },
-        select: { id: true },
-      });
-      if (!classMatch) return cliError("INVALID_QUERY", "classId is not part of this examination.", 400);
-    }
-    if (subjectId) {
-      const subjectMatch = await db.examQuestion.findFirst({
-        where: { examId, subjectId },
-        select: { id: true },
-      });
-      if (!subjectMatch) return cliError("INVALID_QUERY", "subjectId is not part of this examination.", 400);
-    }
-
-    const [total, rows] = await Promise.all([
+    const [total, paperGroups] = await Promise.all([
+      db.examQuestion.groupBy({ by: ["classId", "subjectId"], where }).then((groups) => groups.length),
       db.examQuestion.groupBy({
         by: ["classId", "subjectId"],
         where,
-      }).then((groups) => groups.length),
-      db.examQuestion.findMany({
-        where,
-        orderBy: [{ class: { name: "asc" } }, { subject: { name: "asc" } }, { section: "asc" }, { number: "asc" }],
+        orderBy: [{ classId: "asc" }, { subjectId: "asc" }],
         skip: pagination.skip,
-        take: pagination.take * 100,
-        select: {
-          id: true,
-          class: { select: { id: true, name: true } },
-          subject: { select: { id: true, name: true, code: true } },
-          section: true,
-          number: true,
-          questionText: true,
-          optionA: true,
-          optionB: true,
-          optionC: true,
-          optionD: true,
-          correctAnswer: true,
-          marks: true,
-        },
+        take: pagination.take,
       }),
     ]);
+
+    if (classId && paperGroups.length === 0) {
+      const exists = await db.examQuestion.findFirst({
+        where: { examId, classId },
+        select: { id: true },
+      });
+      if (!exists) return cliError("INVALID_QUERY", "classId is not part of this examination.", 400);
+    }
+    if (subjectId && paperGroups.length === 0) {
+      const exists = await db.examQuestion.findFirst({
+        where: { examId, subjectId },
+        select: { id: true },
+      });
+      if (!exists) return cliError("INVALID_QUERY", "subjectId is not part of this examination.", 400);
+    }
+
+    const rows = paperGroups.length
+      ? await db.examQuestion.findMany({
+          where: {
+            examId,
+            OR: paperGroups.map((group) => ({
+              classId: group.classId,
+              subjectId: group.subjectId,
+            })),
+          },
+          orderBy: [{ class: { name: "asc" } }, { subject: { name: "asc" } }, { section: "asc" }, { number: "asc" }],
+          select: {
+            id: true,
+            class: { select: { id: true, name: true } },
+            subject: { select: { id: true, name: true, code: true } },
+            section: true,
+            number: true,
+            questionText: true,
+            optionA: true,
+            optionB: true,
+            optionC: true,
+            optionD: true,
+            correctAnswer: true,
+            marks: true,
+          },
+        })
+      : [];
 
     const papers = new Map<string, {
       class: { id: string; name: string };
