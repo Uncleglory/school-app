@@ -14,5 +14,5 @@ export default async function CliAccessPage() {
   const role = (session.user as { role?: string }).role;
   if (!role || !ALLOWED_ROLES.has(role)) redirect("/dashboard");
 
-  return <CliTokenPanel />;
+  return <CliTokenPanel role={role} />;
 }
