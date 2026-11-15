@@ -16,6 +16,7 @@
     "test:class-level": "tsx --test tests/class-level.test.ts",
     "test:exam-permissions": "tsx --test tests/exam-permissions.test.ts",
     "test:cli-read-pagination": "tsx --test tests/cli-read-pagination.test.ts",
+    "test:cli-token": "tsx --test tests/cli-token.test.ts",
     "test:voice-agent": "tsx --test tests/voice-agent.test.ts tests/voice-pages.test.ts"
   },
   "dependencies": {
