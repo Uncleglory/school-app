@@ -21,7 +21,7 @@ export async function requireCliReadAccess(allowedRoles: readonly string[] = DEF
   const authorization = (await headers()).get("authorization");
 
   if (authorization !== null) {
-    const match = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+    const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
     if (!match) return denied("UNAUTHENTICATED", "A valid CLI bearer token is required.", 401);
 
     let payload;
