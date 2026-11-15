@@ -38,3 +38,14 @@ The token-generation action may be offered to ADMIN, MANAGER, REGISTRAR, ACCOUNT
 - Test that a token cannot access a route outside its role allowlist.
 - Test CSRF/origin checks and no-store response headers.
 - Never place the token in logs, URLs, analytics or error messages.
+
+
+## Implemented development-branch pieces
+
+- `POST /api/cli/v1/token` requires a same-origin request and an existing signed-in dashboard session.
+- `/cli` is a protected page for eligible staff to generate and copy a temporary token.
+- The shared API guard accepts a bearer token, verifies its Auth.js encrypted token claims, then re-checks the current user account and role in the database.
+- The token route and token responses are marked no-store.
+- The CLI token route is still read-only; all module endpoints retain their own role checks.
+
+The standalone command-line client and full token security test suite are still to be completed. The page and token endpoint are on the development branch only and are not available in production.
