@@ -1,16 +1,9 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { parseCliDate } from "@/lib/cli-date";
 import { cliError, cliJson, parsePagination, requireCliReadAccess } from "@/lib/cli-read-auth";
 
 export const dynamic = "force-dynamic";
-
-const DATE_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;
-
-function parseDate(value: string | null): Date | null {
-  if (!value || !DATE_PATTERN.test(value)) return null;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
-}
 
 export async function GET(request: NextRequest) {
   const access = await requireCliReadAccess(["ADMIN", "MANAGER", "REGISTRAR"]);
@@ -22,8 +15,8 @@ export async function GET(request: NextRequest) {
 
   const fromRaw = params.get("from");
   const toRaw = params.get("to");
-  const from = parseDate(fromRaw);
-  const to = parseDate(toRaw);
+  const from = parseCliDate(fromRaw);
+  const to = parseCliDate(toRaw);
   if ((fromRaw && !from) || (toRaw && !to) || Boolean(fromRaw) !== Boolean(toRaw) || (from && to && to < from)) {
     return cliError("INVALID_QUERY", "Provide both from and to as valid YYYY-MM-DD dates, with to on or after from, or omit both.", 400);
   }
