@@ -49,15 +49,25 @@ export async function requireCliReadAccess(allowedRoles: readonly string[] = DEF
   }
 
   const session = await auth();
-  if (!session?.user) {
+  const userId = session?.user?.id;
+  if (!userId) {
     return denied("UNAUTHENTICATED", "Sign in to continue.", 401);
   }
-  if (session.user.mustChangePassword) {
+
+  // Do not rely on a potentially stale session role for dashboard reads.
+  // Re-check the current account state and role on every request, matching
+  // the standalone bearer-token path above.
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, isActive: true, mustChangePassword: true },
+  });
+  if (!user || !user.isActive) {
+    return denied("UNAUTHENTICATED", "This staff account is unavailable.", 401);
+  }
+  if (user.mustChangePassword) {
     return denied("PASSWORD_CHANGE_REQUIRED", "Change your temporary password before using this feature.", 403);
   }
-
-  const role = (session.user as { role?: string }).role;
-  if (!role || !allowedRoles.includes(role)) {
+  if (!allowedRoles.includes(user.role)) {
     return denied("FORBIDDEN", "You are not permitted to use this endpoint.", 403);
   }
 
