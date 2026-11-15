@@ -140,3 +140,37 @@ Example:
 ## Approval and implementation status
 
 This is a draft contract for review on the development branch. It does not authorise production data access, credentials/tokens, database changes, deployment, or any write-capable feature. Implementing authenticated CLI access outside an existing browser session will require a separately reviewed authentication method; do not create a long-lived API token or production secret without explicit approval.
+
+
+---
+
+## Implementation addendum (development branch, 15 November 2026)
+
+The initial contract above described the first proposed examination-only slice. The implementation has since expanded. This addendum supersedes conflicting statements in the draft above.
+
+### Implemented read endpoints
+
+- `GET /api/cli/v1/exams` — paginated examination sessions.
+- `GET /api/cli/v1/exams/{examId}/papers` — question papers grouped by class and subject.
+- `GET /api/cli/v1/students` — limited student directory fields.
+- `GET /api/cli/v1/classes` — classes, enrolment counts and subjects.
+- `GET /api/cli/v1/attendance` — student attendance rows and status totals.
+- `GET /api/cli/v1/fees/invoices` — invoices, balances and receipt metadata.
+
+All routes are read-only, explicitly select response fields, use no-store headers and apply role checks in the route helper. Teacher access is not enabled until assigned-class scoping is implemented.
+
+### Authentication
+
+- Dashboard users can visit `/cli` and generate a 10-minute Auth.js-encrypted bearer token.
+- Token generation requires a same-origin POST and a current signed-in eligible staff account.
+- API bearer requests validate token claims and re-check the staff account's current active state, temporary-password status and role on every request.
+- Token roles do not override endpoint-specific role allowlists.
+- The Python CLI stores the token in a local owner-only config file and never follows HTTP redirects.
+
+### Standalone client
+
+The Python package is under `cli/`, installs a `glory` command, and currently supports read-only commands for exams, papers, students, classes, attendance and fees. See `cli/README.md`.
+
+### Remaining acceptance gates
+
+The implementation is still on the development branch. It is not approved for production release until the latest GitHub Actions and Vercel preview checks pass, token security and route-level tests are added, and the dashboard command centre is completed and reviewed.
