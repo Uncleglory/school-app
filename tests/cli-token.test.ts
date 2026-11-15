@@ -53,7 +53,7 @@ test("rejects an expired token", async () => {
   const token = await encode({
     secret: process.env.AUTH_SECRET!,
     salt: CLI_TOKEN_SALT,
-    maxAge: 0,
+    maxAge: -10,
     token: {
       sub: "synthetic-staff-id",
       cli: true,
