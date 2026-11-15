@@ -37,7 +37,20 @@ export async function verifyCliReadToken(token: string) {
   } catch {
     return null;
   }
+  const now = Math.floor(Date.now() / 1000);
+  const issuedAt = payload?.iat;
+  const expiresAt = payload?.exp;
+  const validLifetime = typeof issuedAt === "number" &&
+    Number.isSafeInteger(issuedAt) &&
+    typeof expiresAt === "number" &&
+    Number.isSafeInteger(expiresAt) &&
+    issuedAt <= now + 30 &&
+    expiresAt > now &&
+    expiresAt > issuedAt &&
+    expiresAt - issuedAt <= CLI_TOKEN_TTL_SECONDS;
+
   if (!payload ||
+      !validLifetime ||
       payload.cli !== true ||
       payload.scope !== "school:read" ||
       payload.iss !== CLI_TOKEN_ISSUER ||
