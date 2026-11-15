@@ -8,9 +8,15 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from urllib.request import HTTPRedirectHandler
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _config_path() -> Path:
@@ -57,7 +63,7 @@ def _load_config() -> dict[str, str]:
 
 def _validate_base_url(value: str) -> str:
     parsed = urlsplit(value.strip())
-    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
         raise ValueError("Enter the school's HTTPS app URL, without a path or query string.")
     return value.strip().rstrip("/")
 
@@ -100,7 +106,8 @@ def _api_get(path: str, params: dict[str, Any]) -> int:
         method="GET",
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        opener = urllib.request.build_opener(_NoRedirect())
+        with opener.open(request, timeout=30) as response:
             data = json.loads(response.read().decode("utf-8"))
             print(json.dumps(data, indent=2, ensure_ascii=False))
             return 0
