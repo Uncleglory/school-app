@@ -1,9 +1,9 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 
-const READ_ROLES = new Set(["ADMIN", "MANAGER"]);
+const DEFAULT_READ_ROLES = ["ADMIN", "MANAGER"] as const;
 
-export async function requireCliReadAccess() {
+export async function requireCliReadAccess(allowedRoles: readonly string[] = DEFAULT_READ_ROLES) {
   const session = await auth();
 
   if (!session?.user) {
@@ -27,7 +27,7 @@ export async function requireCliReadAccess() {
   }
 
   const role = (session.user as { role?: string }).role;
-  if (!role || !READ_ROLES.has(role)) {
+  if (!role || !allowedRoles.includes(role)) {
     return {
       ok: false as const,
       response: NextResponse.json(
