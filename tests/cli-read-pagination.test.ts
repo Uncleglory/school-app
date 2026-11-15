@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePagination } from "../src/lib/cli-read-auth";
+import { parsePagination } from "../src/lib/cli-pagination";
 
 test("CLI pagination accepts defaults and valid positive values", () => {
   assert.deepEqual(parsePagination(new URLSearchParams()), {
