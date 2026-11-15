@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const [total, invoices] = await Promise.all([
+    const [total, invoices, grouped] = await Promise.all([
       db.invoice.count({ where }),
       db.invoice.findMany({
         where,
@@ -77,8 +77,10 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      db.invoice.groupBy({ by: ["status"], where, _count: { _all: true } }),
     ]);
 
+    const statusCounts = Object.fromEntries(grouped.map((item) => [item.status, item._count._all]));
     const data = invoices.map((invoice) => ({
       ...invoice,
       amount: invoice.amount.toString(),
@@ -96,9 +98,10 @@ export async function GET(request: NextRequest) {
       pageSize: pagination.pageSize,
       total,
       summary: {
-        paid: data.filter((invoice) => invoice.status === "PAID").length,
-        partiallyPaid: data.filter((invoice) => invoice.status === "PARTIALLY_PAID").length,
-        owing: data.filter((invoice) => invoice.status === "UNPAID" || invoice.status === "OVERDUE").length,
+        paid: statusCounts.PAID ?? 0,
+        partiallyPaid: statusCounts.PARTIALLY_PAID ?? 0,
+        owing: (statusCounts.UNPAID ?? 0) + (statusCounts.OVERDUE ?? 0),
+        waived: statusCounts.WAIVED ?? 0,
       },
     });
   } catch {
