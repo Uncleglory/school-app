@@ -15,6 +15,7 @@
     "test:quick-mark": "tsx --test tests/quick-mark.test.ts",
     "test:class-level": "tsx --test tests/class-level.test.ts",
     "test:exam-permissions": "tsx --test tests/exam-permissions.test.ts",
+    "test:cli-read-pagination": "tsx --test tests/cli-read-pagination.test.ts",
     "test:voice-agent": "tsx --test tests/voice-agent.test.ts tests/voice-pages.test.ts"
   },
   "dependencies": {
@@ -26,7 +27,7 @@
     "@radix-ui/react-dropdown-menu": "^2.1.4",
     "@radix-ui/react-label": "^2.1.1",
     "@radix-ui/react-separator": "^1.1.1",
-    "@radix-ui/react-slot": "^1.1.1",
+    "@radix-ui/react-slot": "^1.1.0",
     "@vercel/blob": "^1.0.0",
     "bcryptjs": "^2.4.3",
     "class-variance-authority": "^0.7.1",
