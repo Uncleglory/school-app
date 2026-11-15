@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
   const toRaw = params.get("to");
   const from = parseDate(fromRaw);
   const to = parseDate(toRaw);
-  if ((fromRaw && !from) || (toRaw && !to) || (from && to && to < from)) {
-    return cliError("INVALID_QUERY", "Use valid from/to dates in YYYY-MM-DD format, with to on or after from.", 400);
+  if ((fromRaw && !from) || (toRaw && !to) || Boolean(fromRaw) !== Boolean(toRaw) || (from && to && to < from)) {
+    return cliError("INVALID_QUERY", "Provide both from and to as valid YYYY-MM-DD dates, with to on or after from, or omit both.", 400);
   }
   if (from && to && (to.getTime() - from.getTime()) / 86400000 > 30) {
     return cliError("INVALID_QUERY", "Date range cannot exceed 31 calendar days.", 400);
