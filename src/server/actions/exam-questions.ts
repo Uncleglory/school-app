@@ -8,11 +8,11 @@ import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
-// Adding, changing and deleting questions is for the administrator only.
+// Adding, changing and deleting questions is for the administrator and the school manager.
 async function requireQuestionAdmin() {
   const session = await auth();
   if (!session?.user || !canManageExamQuestions(session.user.role)) {
-    throw new Error("Only the administrator can add, edit or delete exam questions.");
+    throw new Error("Only the administrator or the school manager can add, edit or delete exam questions.");
   }
   return session;
 }

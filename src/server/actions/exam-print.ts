@@ -14,11 +14,11 @@ async function requireStaff() {
   return session;
 }
 
-// Printing exam papers is for the administrator only.
+// Printing exam papers is for the administrator and the school manager.
 async function requirePrintAdmin() {
   const session = await auth();
   if (!session?.user || !canManageExamQuestions(session.user.role)) {
-    throw new Error("Only the administrator can print exam papers.");
+    throw new Error("Only the administrator or the school manager can print exam papers.");
   }
   return session;
 }

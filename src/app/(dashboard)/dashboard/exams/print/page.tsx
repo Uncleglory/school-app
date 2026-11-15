@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getClasses } from "@/server/actions/attendance";
 import { ExamPrintClient } from "@/components/exams/exam-print-client";
+import { canManageExamQuestions } from "@/lib/exam-permissions";
 
 export default async function ExamPrintPage({
   searchParams,
@@ -11,7 +12,7 @@ export default async function ExamPrintPage({
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "ADMIN") redirect("/dashboard");
+  if (!canManageExamQuestions(session.user.role)) redirect("/dashboard");
 
   const params = await searchParams;
   const classes = await getClasses();

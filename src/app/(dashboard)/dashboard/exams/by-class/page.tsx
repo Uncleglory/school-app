@@ -25,7 +25,7 @@ export default async function ExamByClassPage() {
           Exams by Class
         </h1>
         <p className="mt-2 max-w-2xl text-base font-medium text-ivory/85">
-          Pick a class to see every exam paper loaded for it.{canManageExamQuestions(session.user.role) ? " Open or print any paper from one place." : " You can read the papers you teach; printing and editing are for the administrator."}
+          Pick a class to see every exam paper loaded for it.{canManageExamQuestions(session.user.role) ? " Open or print any paper from one place." : " You can read the papers you teach; printing and editing are for the administrator and the school manager."}
         </p>
       </div>
 

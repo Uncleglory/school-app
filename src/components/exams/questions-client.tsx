@@ -266,7 +266,7 @@ export function QuestionsClient({
           </Card>
           ) : (
             <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm print:hidden">
-              Read only. Only the administrator can add, edit, delete, print or download exam questions.
+              Read only. Only the administrator or the school manager can add, edit, delete, print or download exam questions.
             </p>
           )}
 
