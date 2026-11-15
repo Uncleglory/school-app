@@ -1,7 +1,7 @@
 export function parsePagination(searchParams: URLSearchParams) {
   const pageRaw = searchParams.get("page") ?? "1";
   const pageSizeRaw = searchParams.get("pageSize") ?? "20";
-  if (!/^\\d+$/.test(pageRaw) || !/^\\d+$/.test(pageSizeRaw)) return null;
+  if (!/^\d+$/.test(pageRaw) || !/^\d+$/.test(pageSizeRaw)) return null;
 
   const page = Number(pageRaw);
   const pageSize = Number(pageSizeRaw);
