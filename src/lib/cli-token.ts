@@ -27,11 +27,16 @@ export async function createCliReadToken(userId: string) {
 }
 
 export async function verifyCliReadToken(token: string) {
-  const payload = await decode({
-    token,
-    secret: getAuthSecret(),
-    salt: CLI_TOKEN_SALT,
-  });
+  let payload;
+  try {
+    payload = await decode({
+      token,
+      secret: getAuthSecret(),
+      salt: CLI_TOKEN_SALT,
+    });
+  } catch {
+    return null;
+  }
   if (!payload ||
       payload.cli !== true ||
       payload.scope !== "school:read" ||
