@@ -20,29 +20,33 @@ export async function GET(request: NextRequest) {
 
   try {
     const where = q ? { name: { contains: q, mode: "insensitive" as const } } : {};
-    const [total, exams] = await db.exam.findMany({
-      where,
-      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-      skip: pagination.skip,
-      take: pagination.take,
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        isPublished: true,
-        startDate: true,
-        endDate: true,
-        academicYear: { select: { name: true } },
-        term: { select: { name: true } },
-        _count: { select: { questions: true } },
-      },
-    }).then(async (rows) => [
-      await db.exam.count({ where }),
-      rows,
-    ] as const);
+    const [total, exams] = await Promise.all([
+      db.exam.count({ where }),
+      db.exam.findMany({
+        where,
+        orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+        skip: pagination.skip,
+        take: pagination.take,
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          isPublished: true,
+          startDate: true,
+          endDate: true,
+          academicYear: { select: { name: true } },
+          term: { select: { name: true } },
+          _count: { select: { questions: true } },
+        },
+      }),
+    ]);
 
-    return cliJson({
-      data: exams.map((exam) => ({
+    const data = await Promise.all(exams.map(async (exam) => {
+      const papers = await db.examQuestion.groupBy({
+        by: ["classId", "subjectId"],
+        where: { examId: exam.id },
+      });
+      return {
         id: exam.id,
         name: exam.name,
         type: exam.type,
@@ -51,12 +55,13 @@ export async function GET(request: NextRequest) {
         endDate: exam.endDate,
         academicYear: exam.academicYear.name,
         term: exam.term?.name ?? null,
-        paperCount: await db.examQuestion.groupBy({
-          by: ["classId", "subjectId"],
-          where: { examId: exam.id },
-        }).then((groups) => groups.length),
+        paperCount: papers.length,
         questionCount: exam._count.questions,
-      })),
+      };
+    }));
+
+    return cliJson({
+      data,
       page: pagination.page,
       pageSize: pagination.pageSize,
       total,
