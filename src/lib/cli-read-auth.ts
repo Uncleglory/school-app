@@ -16,6 +16,16 @@ export async function requireCliReadAccess() {
     };
   }
 
+  if (session.user.mustChangePassword) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: { code: "PASSWORD_CHANGE_REQUIRED", message: "Change your temporary password before using this feature." } },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      ),
+    };
+  }
+
   const role = (session.user as { role?: string }).role;
   if (!role || !READ_ROLES.has(role)) {
     return {
@@ -47,7 +57,7 @@ export function cliError(code: string, message: string, status: number) {
 export function parsePagination(searchParams: URLSearchParams) {
   const pageRaw = searchParams.get("page") ?? "1";
   const pageSizeRaw = searchParams.get("pageSize") ?? "20";
-  if (!/^\\d+$/.test(pageRaw) || !/^\\d+$/.test(pageSizeRaw)) return null;
+  if (!/^\d+$/.test(pageRaw) || !/^\d+$/.test(pageSizeRaw)) return null;
 
   const page = Number(pageRaw);
   const pageSize = Number(pageSizeRaw);
@@ -56,5 +66,7 @@ export function parsePagination(searchParams: URLSearchParams) {
     return null;
   }
 
-  return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
+  const skip = (page - 1) * pageSize;
+  if (!Number.isSafeInteger(skip)) return null;
+  return { page, pageSize, skip, take: pageSize };
 }
