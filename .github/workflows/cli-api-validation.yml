@@ -41,3 +41,15 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile and install standalone CLI
+        run: |
+          python -m compileall -q cli/src
+          python -m pip install ./cli
+          glory --help
+          glory exams --help
