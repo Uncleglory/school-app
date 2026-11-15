@@ -55,7 +55,7 @@ Allowed roles: `ADMIN`, `MANAGER`, `REGISTRAR`. Supports bounded pagination and 
 
 `GET /api/cli/v1/attendance`
 
-Allowed roles: `ADMIN`, `MANAGER`, `REGISTRAR`. Supports bounded pagination, optional class filter, and optional `from`/`to` dates in `YYYY-MM-DD` format. Date ranges are limited to 31 calendar days. Returns student admission number/name/class, attendance date and status, plus status totals across the complete filtered result set. Student notes and staff attendance details are not exposed.
+Allowed roles: `ADMIN`, `MANAGER`, `REGISTRAR`. Supports bounded pagination, optional class filter, and optional paired `from` and `to` dates in `YYYY-MM-DD` format (supply both or omit both). Date ranges are limited to 31 calendar days. Returns student admission number/name/class, attendance date and status, plus status totals across the complete filtered result set. Student notes and staff attendance details are not exposed.
 
 ## Summary semantics
 
