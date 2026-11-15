@@ -36,6 +36,9 @@ jobs:
       - name: Run CLI pagination unit tests
         run: npm run test:cli-read-pagination
 
+      - name: Run CLI token security tests
+        run: npm run test:cli-token
+
       - name: Type-check application
         run: npx tsc --noEmit
 
