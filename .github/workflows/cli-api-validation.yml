@@ -2,7 +2,7 @@ name: CLI API validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/glory-schools-cli-anything]
   push:
     branches: [feature/glory-schools-cli-anything]
 
