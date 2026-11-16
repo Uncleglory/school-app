@@ -90,7 +90,16 @@ def _logout(_: argparse.Namespace) -> int:
     return 0
 
 
-def _api_get(path: str, params: dict[str, Any]) -> int:
+class ApiError(Exception):
+    """A failed read from the school app API (message is safe to show to the user)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def api_get_json(path: str, params: dict[str, Any]) -> Any:
+    """GET one read-only endpoint and return the parsed JSON. Raises ApiError on failure."""
     config = _load_config()
     query = urllib.parse.urlencode({key: value for key, value in params.items() if value is not None})
     url = f"{config['base_url']}/api/cli/v1/{path}"
@@ -108,25 +117,30 @@ def _api_get(path: str, params: dict[str, Any]) -> int:
     try:
         opener = urllib.request.build_opener(_NoRedirect())
         with opener.open(request, timeout=30) as response:
-            data = json.loads(response.read().decode("utf-8"))
-            print(json.dumps(data, indent=2, ensure_ascii=False))
-            return 0
+            return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
             data = json.loads(exc.read().decode("utf-8"))
             message = data.get("error", {}).get("message", f"HTTP {exc.code}")
         except (json.JSONDecodeError, AttributeError):
             message = f"HTTP {exc.code}"
-        print(f"Glory Schools API: {message}", file=sys.stderr)
         if exc.code == 401:
-            print("Your token may have expired. Run 'glory auth' to generate a new one.", file=sys.stderr)
-        return 1
+            message += " Your token may have expired. Run 'glory auth' to generate a new one."
+        raise ApiError(message, exc.code) from exc
     except urllib.error.URLError as exc:
-        print(f"Could not reach the school app: {exc.reason}", file=sys.stderr)
+        raise ApiError(f"Could not reach the school app: {exc.reason}") from exc
+    except json.JSONDecodeError as exc:
+        raise ApiError("The school app returned an invalid JSON response.") from exc
+
+
+def _api_get(path: str, params: dict[str, Any]) -> int:
+    try:
+        data = api_get_json(path, params)
+    except ApiError as exc:
+        print(f"Glory Schools API: {exc}", file=sys.stderr)
         return 1
-    except json.JSONDecodeError:
-        print("The school app returned an invalid JSON response.", file=sys.stderr)
-        return 1
+    print(json.dumps(data, indent=2, ensure_ascii=False))
+    return 0
 
 
 def _pagination(args: argparse.Namespace) -> dict[str, Any]:

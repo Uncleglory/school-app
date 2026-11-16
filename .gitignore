@@ -42,3 +42,8 @@ next-env.d.ts
 
 # Never commit exported student login credentials
 docs/student-logins-ALL.csv
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/

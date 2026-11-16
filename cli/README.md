@@ -52,3 +52,14 @@ All list commands support `--page` and `--page-size` (maximum 50). Search and fi
 - The API checks the current staff account and role on every request.
 - The CLI has no write commands. It cannot create or modify students, exams, attendance, invoices or payments.
 - Never paste the token into a command-line argument, chat, email or screenshot.
+
+## Agent (read-only assistant)
+
+`glory-agent` lets Claude answer questions by calling the same read-only routes. It has six fixed tools, no shell, no file access, no database connection and no write tools. See `docs/GLORY_AGENT.md`.
+
+```bash
+python -m pip install ".[agent]"
+export ANTHROPIC_API_KEY=...   # in your own terminal only; never commit it
+glory auth
+glory-agent "Which students owe fees in JS2?"
+```
