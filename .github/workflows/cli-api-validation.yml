@@ -2,7 +2,7 @@ name: CLI API validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/glory-schools-cli-anything]
   push:
     branches: [feature/glory-schools-cli-anything]
 
@@ -59,3 +59,7 @@ jobs:
           python -m pip install ./cli
           glory --help
           glory exams --help
+          glory-agent --help
+
+      - name: Run agent tests (no network, no API key)
+        run: python -m unittest discover -s cli/tests -v

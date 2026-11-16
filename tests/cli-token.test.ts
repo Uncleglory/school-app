@@ -29,7 +29,13 @@ test("accepts a valid short-lived read-only CLI token", async () => {
 
 test("rejects a tampered token", async () => {
   const token = await createCliReadToken("synthetic-staff-id");
-  const tampered = token.slice(0, -1) + (token.endsWith("a") ? "b" : "a");
+  // Change a character well inside the final (authentication tag) segment.
+  // The very last base64url character can carry unused filler bits, so
+  // changing only that one sometimes leaves the decoded bytes identical.
+  const index = token.length - 6;
+  assert.notEqual(token[index], ".");
+  const tampered = token.slice(0, index) + (token[index] === "A" ? "B" : "A") + token.slice(index + 1);
+  assert.notEqual(tampered, token);
   assert.equal(await verifyCliReadToken(tampered), null);
 });
 
