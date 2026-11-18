@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
 type Level = "JUNIOR" | "SENIOR" | "BOTH";
-type Tab = "JUNIOR" | "SENIOR" | "ALL";
+type Tab = "LOWER" | "JUNIOR" | "SENIOR";
 
 type AssignmentItem = {
   id: string;
@@ -32,6 +32,7 @@ type SubjectItem = {
   code: string;
   level: Level;
   classes: AssignmentItem[];
+  examQuestions: { classId: string }[];
 };
 
 type ClassOption = { id: string; name: string; level: string };
@@ -49,26 +50,12 @@ interface Props {
   userRole: string;
 }
 
-const LEVEL_LABEL: Record<Level, string> = {
-  JUNIOR: "Junior",
-  SENIOR: "Senior",
-  BOTH: "Junior & Senior",
-};
-
-const LEVEL_BADGE: Record<Level, string> = {
-  JUNIOR: "border-blue-200 bg-blue-50 text-blue-700",
-  SENIOR: "border-violet-200 bg-violet-50 text-violet-700",
-  BOTH: "border-slate-200 bg-slate-50 text-slate-700",
-};
-
-// Works out whether a class is junior or senior secondary from its name.
-// JSS 1, JSS 2 ... = junior.  SS 1, SSS 2 ... = senior.  Anything else
-// (Nursery, Primary ...) is treated as "OTHER".
-function classLevel(name: string): "JUNIOR" | "SENIOR" | "OTHER" {
+// Group classes by the three sections shown in the Subjects interface.
+function classLevel(name: string): Tab {
   const n = name.trim().toLowerCase();
   if (/^(jss|junior)/.test(n)) return "JUNIOR";
   if (/^(sss?\s*\d|senior)/.test(n)) return "SENIOR";
-  return "OTHER";
+  return "LOWER"; // Creche, KG, Nursery and Primary 1–6
 }
 
 function teacherName(t: AssignmentItem["teacher"]) {
@@ -82,7 +69,7 @@ export function SubjectsClient({
   userRole,
 }: Props) {
   const [isPending, startTransition] = useTransition();
-  const [tab, setTab] = useState<Tab>("JUNIOR");
+  const [tab, setTab] = useState<Tab>("LOWER");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<SubjectItem | null>(null);
@@ -91,25 +78,28 @@ export function SubjectsClient({
 
   const q = search.toLowerCase();
   const visible = initial.filter((s) => {
-    const inTab = tab === "ALL" || s.level === "BOTH" || s.level === tab;
+    const examClassIds = new Set(s.examQuestions.map((q) => q.classId));
+    const usedInSection = s.classes.some(
+      (a) => examClassIds.has(a.classId) && classLevel(a.class.name) === tab
+    );
     return (
-      inTab &&
+      s.examQuestions.length > 0 &&
+      usedInSection &&
       (s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
     );
   });
 
   function assignmentsFor(s: SubjectItem) {
-    if (tab === "ALL") return s.classes;
-    return s.classes.filter((a) => classLevel(a.class.name) === tab);
+    const examClassIds = new Set(s.examQuestions.map((q) => q.classId));
+    return s.classes.filter(
+      (a) => examClassIds.has(a.classId) && classLevel(a.class.name) === tab
+    );
   }
 
   function classesFor(s: SubjectItem) {
     const taken = new Set(s.classes.map((a) => a.classId));
-    const wanted: "JUNIOR" | "SENIOR" | null =
-      tab === "ALL" ? (s.level === "BOTH" ? null : s.level) : tab;
     return classes.filter(
-      (c) =>
-        !taken.has(c.id) && (wanted === null || classLevel(c.name) === wanted)
+      (c) => !taken.has(c.id) && classLevel(c.name) === tab
     );
   }
 
@@ -200,13 +190,13 @@ export function SubjectsClient({
     });
   }
 
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "JUNIOR", label: "Junior" },
-    { key: "SENIOR", label: "Senior" },
-    { key: "ALL", label: "All subjects" },
+  const tabs: { key: Tab; label: string; description: string }[] = [
+    { key: "LOWER", label: "Lower Classes", description: "Creche to Primary 6" },
+    { key: "JUNIOR", label: "Junior Secondary", description: "JSS 1–3" },
+    { key: "SENIOR", label: "Senior Secondary", description: "SSS 1–3" },
   ];
 
-  const defaultLevel: Level = tab === "ALL" ? "BOTH" : tab;
+  const defaultLevel: Level = tab === "JUNIOR" ? "JUNIOR" : tab === "SENIOR" ? "SENIOR" : "BOTH";
 
   return (
     <div className="space-y-4">
@@ -231,6 +221,9 @@ export function SubjectsClient({
           </Button>
         ))}
       </div>
+      <p className="text-sm text-muted-foreground">
+        {tabs.find((t) => t.key === tab)?.description} · {visible.length} subject{visible.length === 1 ? "" : "s"} in this section
+      </p>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
@@ -287,7 +280,7 @@ export function SubjectsClient({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Level</Label>
+                <Label>Classification (for secondary subjects)</Label>
                 <select
                   name="level"
                   className="flex h-9 w-full rounded-md border px-3 text-sm"
@@ -295,7 +288,7 @@ export function SubjectsClient({
                 >
                   <option value="JUNIOR">Junior</option>
                   <option value="SENIOR">Senior</option>
-                  <option value="BOTH">Junior &amp; Senior (same subject)</option>
+                  <option value="BOTH">Shared / general subject record</option>
                 </select>
               </div>
               <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
@@ -318,10 +311,6 @@ export function SubjectsClient({
         </Card>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        {visible.length} subject{visible.length === 1 ? "" : "s"}
-      </p>
-
       <div className="grid gap-4 lg:grid-cols-2">
         {visible.map((s) => {
           const assigned = assignmentsFor(s);
@@ -331,13 +320,8 @@ export function SubjectsClient({
               <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                 <div>
                   <CardTitle className="text-base">{s.name}</CardTitle>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>{s.code}</span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 ${LEVEL_BADGE[s.level]}`}
-                    >
-                      {LEVEL_LABEL[s.level]}
-                    </span>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {s.code}
                   </div>
                 </div>
                 {canManage && (
