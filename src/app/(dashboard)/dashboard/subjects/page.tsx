@@ -19,8 +19,7 @@ export default async function SubjectsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Subjects</h1>
         <p className="text-muted-foreground">
-          Manage Junior and Senior subjects. Assign each one to a class and,
-          when ready, a teacher.
+          Browse the subjects used in the current examination by school section.
         </p>
       </div>
       <SubjectsClient
