@@ -65,6 +65,12 @@ export async function getQuestionCounts(examId: string, classId: string) {
   if (!session?.user || !ROLES.includes(session.user.role)) {
     throw new Error("Unauthorized");
   }
+  if (session.user.role === "TEACHER") {
+    const assignments = await getTeacherAssignments(session.user.id);
+    if (!assignments.staffId || !assignments.classIds.includes(classId)) {
+      throw new Error("You can only view question counts for your assigned classes");
+    }
+  }
   const rows = await db.examQuestion.groupBy({
     by: ["subjectId", "section"],
     where: { examId, classId },
