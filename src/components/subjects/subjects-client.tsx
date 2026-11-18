@@ -221,6 +221,9 @@ export function SubjectsClient({
           </Button>
         ))}
       </div>
+      <p className="text-sm text-muted-foreground">
+        {tabs.find((t) => t.key === tab)?.description} · {visible.length} subject{visible.length === 1 ? "" : "s"} in this section
+      </p>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
@@ -277,7 +280,7 @@ export function SubjectsClient({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Level</Label>
+                <Label>Classification (for secondary subjects)</Label>
                 <select
                   name="level"
                   className="flex h-9 w-full rounded-md border px-3 text-sm"
@@ -285,7 +288,7 @@ export function SubjectsClient({
                 >
                   <option value="JUNIOR">Junior</option>
                   <option value="SENIOR">Senior</option>
-                  <option value="BOTH">Junior &amp; Senior (same subject)</option>
+                  <option value="BOTH">Shared / general subject record</option>
                 </select>
               </div>
               <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
