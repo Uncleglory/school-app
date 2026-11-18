@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment, teacherSubjectIdsForClass } from "@/server/teacher-access";
-import { canManageExamQuestions } from "@/lib/exam-permissions";
+import { canManageExamQuestions, canViewExamQuestionCounts } from "@/lib/exam-permissions";
 
 const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -59,15 +59,27 @@ export async function getClassSubjects(classId: string) {
   return subjects;
 }
 
-// How many objective / theory questions each subject has for this exam and class
+// How many objective / theory questions each subject has for this exam and class.
+// Teachers are restricted to assigned classes and subjects within those classes.
 export async function getQuestionCounts(examId: string, classId: string) {
   const session = await auth();
-  if (!session?.user || !ROLES.includes(session.user.role)) {
-    throw new Error("Unauthorized");
+  if (!session?.user) throw new Error("Unauthorized");
+
+  const teacher =
+    session.user.role === "TEACHER" ? await getTeacherAssignments(session.user.id) : null;
+  const isAssignedClass = !!teacher?.classIds.includes(classId);
+  if (!canViewExamQuestionCounts(session.user.role, isAssignedClass)) {
+    throw new Error("You can only view question counts for your assigned classes.");
   }
+
+  const allowedSubjectIds = teacher ? teacherSubjectIdsForClass(teacher, classId) : null;
   const rows = await db.examQuestion.groupBy({
     by: ["subjectId", "section"],
-    where: { examId, classId },
+    where: {
+      examId,
+      classId,
+      ...(allowedSubjectIds ? { subjectId: { in: allowedSubjectIds } } : {}),
+    },
     _count: { _all: true },
   });
   const counts: Record<string, { objective: number; theory: number }> = {};
