@@ -27,6 +27,7 @@ export async function getSubjectsFull() {
   return db.subject.findMany({
     orderBy: { name: "asc" },
     include: {
+      examQuestions: { select: { classId: true } },
       classes: {
         orderBy: { class: { name: "asc" } },
         include: {
