@@ -28,13 +28,7 @@ export default async function ExamQuestionsPage() {
   return (
     <div className="space-y-8">
       <div className="rounded-xl border border-gold/25 bg-navy px-6 py-7 text-ivory shadow-sm">
-        <Link
-          href="/dashboard/exams"
-          className="text-sm font-semibold text-gold-soft underline-offset-2 hover:underline"
-        >
-          ← Back to Exams
-        </Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-gold sm:text-4xl">
               Exam Questions
@@ -44,6 +38,12 @@ export default async function ExamQuestionsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              href="/dashboard/exams/by-class"
+              className="inline-flex h-11 items-center rounded-lg border border-gold/60 px-4 text-sm font-bold text-ivory hover:bg-ivory/10"
+            >
+              Revised exam papers by class
+            </Link>
             {canManageExamQuestions(session.user.role) && (
               <Link
                 href="/dashboard/exams/bulk-import"
