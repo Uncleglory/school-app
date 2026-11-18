@@ -44,7 +44,7 @@ export default async function ExamQuestionsPage() {
             >
               Revised exam papers by class
             </Link>
-            {canManageExamQuestions(session.user.role) && (
+            {session.user.role === "ADMIN" && (
               <Link
                 href="/dashboard/exams/bulk-import"
                 className="inline-flex h-11 items-center rounded-lg bg-gold px-5 text-base font-bold text-navy hover:bg-gold/90"
