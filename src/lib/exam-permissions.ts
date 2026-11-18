@@ -5,3 +5,18 @@
 export function canManageExamQuestions(role: string | null | undefined): boolean {
   return role === "ADMIN" || role === "MANAGER";
 }
+
+// Bulk import is deliberately narrower than ordinary question management.
+export function canBulkImportExamPapers(role: string | null | undefined): boolean {
+  return role === "ADMIN";
+}
+
+// A teacher may see question counts only for a class assigned to them.
+// Admins and managers retain the existing school-wide access.
+export function canViewExamQuestionCounts(
+  role: string | null | undefined,
+  isAssignedClass = false
+): boolean {
+  if (role === "ADMIN" || role === "MANAGER") return true;
+  return role === "TEACHER" && isAssignedClass;
+}
