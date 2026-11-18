@@ -311,10 +311,6 @@ export function SubjectsClient({
         </Card>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        {visible.length} subject{visible.length === 1 ? "" : "s"}
-      </p>
-
       <div className="grid gap-4 lg:grid-cols-2">
         {visible.map((s) => {
           const assigned = assignmentsFor(s);
