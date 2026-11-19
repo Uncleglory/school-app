@@ -96,3 +96,47 @@ enum NotificationType {
   LIBRARY_DUE
   GENERAL
 }
+
+// ───────── USERS & AUTH ─────────
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  // Students created with a temporary password must change it before using the dashboard.
+  mustChangePassword Boolean   @default(false)
+  firstName          String
+  lastName           String
+  phone              String?
+  avatarUrl          String?
+  role               Role
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime?
+  // Login lockout: too many wrong passwords pauses the account for a while
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  // Two-step login (authenticator app). The secret is stored encrypted; recovery codes are stored hashed.
+  totpSecret         String?
+  totpEnabled        Boolean   @default(false)
+  totpLastStep       Int?
+  recoveryCodes      String[]  @default([])
+  // One-time code sent by SMS or email as a back-up second step (stored hashed, expires in 10 minutes)
+  otpHash            String?
+  otpExpires         DateTime?
+  otpSentAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  staff                    Staff?
+  student                  Student?
+  parent                   Parent?
+  notifications            Notification[]
+  materials                TeachingMaterial[]
+  libraryItems             LibraryItem[]
+  paymentsReceived         Payment[]
+  loans                    BookLoan[]
+  markedAttendances        StudentAttendance[] @relation("MarkedBy")
+  examResultsEntered       ExamResult[]
+  examImports              ExamImportBatch[]
+  examQuestionReplacementBatches ExamQuestionReplacementBatch[]
+}
