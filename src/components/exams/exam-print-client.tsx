@@ -75,11 +75,16 @@ function QNum({ n, large }: { n: number; large: boolean }) {
 type PictureKind =
   | "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star"
   | "cup" | "plate" | "crayon" | "bird" | "bead" | "button" | "spoon" | "mango"
-  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map";
+  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map" | "circle" | "triangle" | "square" | "rectangle" | "leg";
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
   if (/umbrella/.test(value)) return "umbrella";
+  if (/circle|no corners/.test(value)) return "circle";
+  if (/triangle|3 sides|three sides/.test(value)) return "triangle";
+  if (/square|four equal sides/.test(value)) return "square";
+  if (/rectangle/.test(value)) return "rectangle";
+  if (/\blegs?\b/.test(value)) return "leg";
   if (/stone|stones/.test(value)) return "stone";
   if (/hat/.test(value)) return "hat";
   if (/broom/.test(value)) return "broom";
@@ -153,6 +158,11 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
       {kind === "sock" && <><path d="M13 7h17v18c0 4 4 6 10 7 4 1 4 9-2 9H14c-5 0-7-5-3-9l4-4Z" fill="#f472b6" {...common}/><path d="M13 14h17" stroke="#fff" strokeWidth="3"/></>}
       {kind === "bag" && <><rect x="9" y="15" width="30" height="28" rx="5" fill="#60a5fa" {...common}/><path d="M17 16v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#754c24" strokeWidth="2.5"/><path d="M18 27h12v9H18Z" fill="#bfdbfe" stroke="#1d4ed8" strokeWidth="1.5"/></>}
       {kind === "map" && <><path d="m5 12 12-5 14 5 12-5v29l-12 5-14-5-12 5Z" fill="#86efac" {...common}/><path d="M17 7v29m14-24v29" stroke="#166534" strokeWidth="1.5"/><path d="m11 30 6-7 6 4 5-9 5 4" fill="none" stroke="#2563eb" strokeWidth="2"/></>}
+      {kind === "circle" && <circle cx="24" cy="24" r="17" fill="#60a5fa" {...common}/>}
+      {kind === "triangle" && <path d="M24 6 44 41H4Z" fill="#facc15" {...common}/>}
+      {kind === "square" && <rect x="7" y="7" width="34" height="34" rx="2" fill="#f87171" {...common}/>}
+      {kind === "rectangle" && <rect x="4" y="12" width="40" height="24" rx="2" fill="#a78bfa" {...common}/>}
+      {kind === "leg" && <><path d="M18 5h13l-2 22 7 9c2 4-1 7-5 7H14c-5 0-7-5-3-8l8-8Z" fill="#b7794a" {...common}/><path d="M13 36c5-2 11-2 18 0" fill="none" stroke="#754c24" strokeWidth="2"/></>}
     </svg>
   );
 }
