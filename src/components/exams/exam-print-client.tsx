@@ -79,6 +79,7 @@ type PictureKind =
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
+  if (/plate has no oranges/.test(value)) return "plate";
   if (/umbrella/.test(value)) return "umbrella";
   if (/circle|no corners/.test(value)) return "circle";
   if (/triangle|3 sides|three sides/.test(value)) return "triangle";
@@ -714,7 +715,6 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   }
   #${PRINT_ID} .gs-object-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
   #${PRINT_ID} .gs-crossed-object { position: relative; opacity: .72; }
-  #${PRINT_ID} .gs-crossed-object::after { content: ""; position: absolute; left: 0; top: 50%; width: 100%; border-top: 3px solid #dc2626; transform: rotate(-35deg); }
   #${PRINT_ID} .gs-picture-operator, #${PRINT_ID} .gs-picture-equals { font-size: 20pt; font-weight: 800; color: #1e3a8a; }
   #${PRINT_ID} .gs-picture-groups { display: flex; flex-wrap: wrap; gap: 10px; }
   #${PRINT_ID} .gs-picture-group { display: inline-flex; border: 1px dashed #d69e22; border-radius: 8px; padding: 3px; }
