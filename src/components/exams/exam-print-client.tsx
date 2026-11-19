@@ -156,7 +156,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const cleanText = text.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
   const numeric = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d{1,2})";
   const arithmetic = illustrated
-    ? cleanText.match(new RegExp("\\b" + numeric + "\\s*(\\+|plus|−|minus|-|take away|less|subtract)\\s*" + numeric + "\\b", "i"))
+    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s*(\\+|plus|−|minus|-|take away|less|subtract)\\s*(" + numeric + ")\\b", "i"))
     : null;
   let left = arithmetic ? numberValue(arithmetic[1]) : 0;
   let right = arithmetic ? numberValue(arithmetic[3]) : 0;
@@ -167,7 +167,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
 
   if (illustrated && !arithmetic) {
     const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?(" + numeric + ")", "i"));
-    const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
+    const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));\n    const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
     const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups)", "i"));
     const groups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:bowls|groups|rows)\\s+have\\s+(" + numeric + ")\\s+[a-z]+\\s+in each", "i"));
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
@@ -179,9 +179,9 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const kind = pictureKindFrom(cleanText);
   const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat)\b/i.test(cleanText);
   const quantityMatch = illustrated
-    ? cleanText.match(new RegExp("\\b" + numeric + "\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
+    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
-  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
+  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;\n  const repeatedObjects = cleanText.match(/\\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book)s?\\s*(?:,\\s*\\1s?){2,}/i);\n  const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const validArithmetic = !!mode && left > 0 && right > 0 && left <= 30 && right <= 30;
   const renderGroup = (amount: number, crossedFrom = amount) => (
     <span className="gs-object-group">
@@ -206,7 +206,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each, 0)}</span>)}
     </span>
   );
-  const showQuantity = !validArithmetic && quantity > 0 && quantity <= 20;
+  const shownCount = quantity || repeatedCount;\n  const showQuantity = !validArithmetic && shownCount > 0 && shownCount <= 30;
   const showNamedObject = !validArithmetic && !showQuantity && illustrated && hasObjectWord;
 
   return (
@@ -218,7 +218,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
           {mode === "add" && <span className="gs-picture-equals">= ?</span>}
         </span>
       )}
-      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(quantity, 0)}</span>}
+      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(shownCount, 0)}</span>}
       {showNamedObject && <span className="gs-question-object"><ObjectPicture kind={kind} size={40} /></span>}
     </span>
   );
