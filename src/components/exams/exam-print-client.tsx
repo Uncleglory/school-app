@@ -170,11 +170,21 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));
     const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
     const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups)", "i"));
-    const groups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:bowls|groups|rows)\\s+have\\s+(" + numeric + ")\\s+[a-z]+\\s+in each", "i"));\n    const half = cleanText.match(new RegExp("\\bhalf of\\s+(" + numeric + ")\\s+[a-z]+", "i"));\n    const childGroups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+children each need one\\s+([a-z]+)", "i"));\n    const comparison = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+[a-z]+.*?has\\s+(" + numeric + ")\\s+[a-z]+.*?(?:how many more|how many fewer|how many less)", "i"));\n    const twoLengths = cleanText.match(/(\\d{1,2})\\s*cm.*?(\\d{1,2})\\s*cm.*?(?:how many|longer|shorter)/i);\n    const coloured = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+[a-z]+.*?(" + numeric + ")\\s+are [a-z]+.*?how many are not", "i"));
+    const groups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:bowls|groups|rows)\\s+have\\s+(" + numeric + ")\\s+[a-z]+\\s+in each", "i"));
+    const half = cleanText.match(new RegExp("\\bhalf of\\s+(" + numeric + ")\\s+[a-z]+", "i"));
+    const childGroups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+children each need one\\s+([a-z]+)", "i"));
+    const comparison = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+[a-z]+.*?has\\s+(" + numeric + ")\\s+[a-z]+.*?(?:how many more|how many fewer|how many less)", "i"));
+    const twoLengths = cleanText.match(/(\d{1,2})\s*cm.*?(\d{1,2})\s*cm.*?(?:how many|longer|shorter)/i);
+    const coloured = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+[a-z]+.*?(" + numeric + ")\\s+are [a-z]+.*?how many are not", "i"));
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
     else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
     else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[2]); mode = "divide"; }
-    else if (groups) { left = numberValue(groups[1]); right = numberValue(groups[2]); mode = "multiply"; }\n    else if (half) { left = numberValue(half[1]); right = 2; mode = "divide"; }\n    else if (childGroups) { left = numberValue(childGroups[1]); right = 1; mode = "multiply"; }\n    else if (comparison) { left = numberValue(comparison[1]); right = numberValue(comparison[2]); mode = "subtract"; }\n    else if (twoLengths) { left = Number(twoLengths[1]); right = Number(twoLengths[2]); mode = "subtract"; }\n    else if (coloured) { left = numberValue(coloured[1]); right = numberValue(coloured[2]); mode = "subtract"; }
+    else if (groups) { left = numberValue(groups[1]); right = numberValue(groups[2]); mode = "multiply"; }
+    else if (half) { left = numberValue(half[1]); right = 2; mode = "divide"; }
+    else if (childGroups) { left = numberValue(childGroups[1]); right = 1; mode = "multiply"; }
+    else if (comparison) { left = numberValue(comparison[1]); right = numberValue(comparison[2]); mode = "subtract"; }
+    else if (twoLengths) { left = Number(twoLengths[1]); right = Number(twoLengths[2]); mode = "subtract"; }
+    else if (coloured) { left = numberValue(coloured[1]); right = numberValue(coloured[2]); mode = "subtract"; }
   }
 
   const kind = pictureKindFrom(cleanText);
@@ -209,7 +219,8 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each, 0)}</span>)}
     </span>
   );
-  const shownCount = quantity || repeatedCount;\n  const showQuantity = !validArithmetic && shownCount > 0 && shownCount <= 30;
+  const shownCount = quantity || repeatedCount;
+  const showQuantity = !validArithmetic && shownCount > 0 && shownCount <= 30;
   const showNamedObject = !validArithmetic && !showQuantity && illustrated && hasObjectWord;
 
   return (
