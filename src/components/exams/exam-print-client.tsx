@@ -72,39 +72,106 @@ function QNum({ n, large }: { n: number; large: boolean }) {
   );
 }
 
-function Opt({ letter, text }: { letter: string; text: string }) {
-  return <span className="gs-opt">{letter}. {text}</span>;
+type PictureKind = "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star";
+
+function pictureKindFrom(text: string): PictureKind {
+  const value = text.toLowerCase();
+  if (/fish|fishes/.test(value)) return "fish";
+  if (/orange|oranges/.test(value)) return "orange";
+  if (/banana|bananas/.test(value)) return "banana";
+  if (/egg|eggs/.test(value)) return "egg";
+  if (/book|books/.test(value)) return "book";
+  if (/pencil|pencils/.test(value)) return "pencil";
+  if (/ball|balls/.test(value)) return "ball";
+  if (/star|stars/.test(value)) return "star";
+  return "apple";
 }
 
-function QuestionPrompt({ text, counting }: { text: string; counting: boolean }) {
-  const emojiPattern = /\p{Extended_Pictographic}\uFE0F?/gu;
-  const pictures = Array.from(text.matchAll(emojiPattern), (match) => match[0]);
-  const cleanText = text.replace(emojiPattern, "").replace(/\s{2,}/g, " ").trim();
-  const arithmetic = counting ? cleanText.match(/(\d{1,2})\s*([+−-])\s*(\d{1,2})/) : null;
-  const left = arithmetic ? Number(arithmetic[1]) : 0;
-  const right = arithmetic ? Number(arithmetic[3]) : 0;
-  const operation = arithmetic?.[2];
-  const canIllustrate = !!arithmetic && left <= 10 && right <= 10 && (operation === "+" || operation === "−" || operation === "-");
-
+function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }) {
+  const common = { stroke: "#754c24", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
-    <span className="gs-question-prompt">
-      <span>{cleanText}</span>
-      {counting && pictures.length > 0 && (
-        <span className="gs-counting-visual" aria-label="Counting pictures" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, margin: "10px 0 8px 28px", padding: "10px 14px", border: "2px solid #f2c14e", borderRadius: 12, background: "#fff8dc", fontSize: "2rem", lineHeight: 1.35 }}>
-          {pictures.map((picture, index) => <span key={index}>{picture}</span>)}
-        </span>
-      )}
-      {counting && pictures.length === 0 && canIllustrate && (
-        <span className="gs-counting-visual gs-counter-groups" aria-label="Colourful counting counters" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, margin: "10px 0 8px 28px", padding: "10px 14px", border: "2px solid #f2c14e", borderRadius: 12, background: "#fff8dc", fontSize: "2rem", lineHeight: 1.35 }}>
-          <span style={{ display: "inline-flex", gap: 4 }}>{Array.from({ length: left }, (_, index) => <span key={index}>🔴</span>)}</span>
-          <strong>{operation === "+" ? "+" : "−"}</strong>
-          <span style={{ display: "inline-flex", gap: 4 }}>{Array.from({ length: right }, (_, index) => <span key={index}>{operation === "+" ? "🟡" : "❌"}</span>)}</span>
-        </span>
-      )}
+    <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={kind} style={{ flex: "0 0 auto", overflow: "visible" }}>
+      {kind === "apple" && <><path d="M24 13c-5-6-13-2-14 7-2 12 5 22 14 22s16-10 14-22c-1-9-9-13-14-7Z" fill="#ef4444" {...common}/><path d="M24 14c-1-5 1-8 4-10" fill="none" stroke="#6b4423" strokeWidth="3"/><path d="M27 7c5-5 10-2 10-2-1 5-5 8-10 7" fill="#22c55e" stroke="#166534" strokeWidth="1.5"/><path d="M15 22c1-4 3-5 5-6" fill="none" stroke="#fecaca" strokeWidth="2"/></>}
+      {kind === "orange" && <><circle cx="24" cy="25" r="17" fill="#fb923c" {...common}/><path d="M24 8c-1-4 2-6 5-6" fill="none" stroke="#6b4423" strokeWidth="2.5"/><path d="M27 6c5-4 9-1 9-1-2 4-6 6-10 5" fill="#22c55e" stroke="#166534" strokeWidth="1.5"/><path d="M13 21c2-6 6-9 10-10" fill="none" stroke="#fed7aa" strokeWidth="2"/></>}
+      {kind === "fish" && <><path d="M5 24c8-12 24-15 33-2l7-8v20l-7-8C29 39 13 36 5 24Z" fill="#38bdf8" {...common}/><circle cx="16" cy="21" r="2" fill="#172554"/><path d="M25 15c-2 6-2 12 0 18" fill="none" stroke="#0e7490" strokeWidth="1.5"/><path d="M8 24h4" stroke="#fff" strokeWidth="2"/></>}
+      {kind === "ball" && <><circle cx="24" cy="24" r="18" fill="#facc15" {...common}/><path d="M7 20c10 2 20 8 25 20M17 7c4 9 6 21 3 35M7 29c11-5 23-8 34-5" fill="none" stroke="#2563eb" strokeWidth="3"/></>}
+      {kind === "banana" && <><path d="M8 10c8 20 19 27 31 19-5 13-19 15-29 5C3 27 4 17 8 10Z" fill="#facc15" {...common}/><path d="M8 10 5 7M39 29l4 1" stroke="#654321" strokeWidth="3" strokeLinecap="round"/><path d="M12 15c7 14 16 19 25 15" fill="none" stroke="#fef08a" strokeWidth="2"/></>}
+      {kind === "egg" && <><ellipse cx="24" cy="25" rx="14" ry="19" fill="#fff7ed" stroke="#a16207" strokeWidth="1.8"/><path d="M17 17c3-5 8-7 12-5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"/></>}
+      {kind === "book" && <><path d="M5 10c8-3 14-1 19 3v28c-6-4-12-5-19-2Z" fill="#60a5fa" {...common}/><path d="M43 10c-8-3-14-1-19 3v28c6-4 12-5 19-2Z" fill="#fca5a5" {...common}/><path d="M24 13v28M10 17c4-1 7 0 10 2M28 19c4-2 7-3 11-2" stroke="#fff" strokeWidth="1.5" fill="none"/></>}
+      {kind === "pencil" && <><path d="m13 36 4-9L34 10l7 7-17 17-9 4Z" fill="#facc15" {...common}/><path d="m34 10 4-4 7 7-4 4" fill="#fda4af" {...common}/><path d="m13 36-2 5 7-2" fill="#d6d3d1" {...common}/><path d="m18 28 7 7" stroke="#fff" strokeWidth="2"/></>}
+      {kind === "star" && <><path d="m24 4 6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2Z" fill="#facc15" stroke="#a16207" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="20" cy="22" r="1.5" fill="#fff"/></>}
+    </svg>
+  );
+}
+
+function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
+  const hasObject = /apple|orange|fish|banana|egg|book|pencil|ball|star/i.test(text);
+  return (
+    <span className="gs-opt">
+      {letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={25} />}
+      {text}
     </span>
   );
 }
 
+function numberValue(value: string): number {
+  const n = Number(value);
+  if (Number.isFinite(n)) return n;
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  return words[value.toLowerCase()] ?? 0;
+}
+
+function QuestionPrompt({ text, illustrated }: { text: string; illustrated: boolean }) {
+  const emojiPattern = /\p{Extended_Pictographic}\uFE0F?/gu;
+  const cleanText = text.replace(emojiPattern, "").replace(/\s{2,}/g, " ").trim();
+  const arithmetic = illustrated
+    ? cleanText.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s*(\+|plus|−|minus|×|times|\*|x)\s*(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b/i)
+    : null;
+  const left = arithmetic ? numberValue(arithmetic[1]) : 0;
+  const right = arithmetic ? numberValue(arithmetic[3]) : 0;
+  const operation = arithmetic?.[2]?.toLowerCase();
+  const valid = !!arithmetic && left > 0 && right > 0 && left <= 10 && right <= 10;
+  const kind = pictureKindFrom(cleanText);
+  const isAddition = operation === "+" || operation === "plus";
+  const isSubtraction = operation === "−" || operation === "minus";
+  const isMultiplication = operation === "×" || operation === "*" || operation === "x" || operation === "times";
+  const countMatch = illustrated && !arithmetic
+    ? cleanText.match(/(?:count|how many|number of|circle)\s+(?:the\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(apples?|oranges?|fish|bananas?|eggs?|books?|pencils?|balls?|stars?)/i)
+    : null;
+  const count = countMatch ? numberValue(countMatch[1]) : 0;
+  const renderGroup = (amount: number, crossed = false) => (
+    <span className="gs-object-group">
+      {Array.from({ length: amount }, (_, index) => (
+        <span className={crossed ? "gs-crossed-object" : ""} key={index}>
+          <ObjectPicture kind={kind} size={40} />
+        </span>
+      ))}
+    </span>
+  );
+
+  return (
+    <span className="gs-question-prompt">
+      <span>{cleanText}</span>
+      {illustrated && valid && (
+        <span className="gs-picture-math" aria-label="Picture representation of the original arithmetic question">
+          {isMultiplication ? (
+            <span className="gs-picture-groups">
+              {Array.from({ length: left }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(right)}</span>)}
+            </span>
+          ) : isSubtraction ? (
+            <>{renderGroup(left - right, false)}<span className="gs-picture-operator">+</span>{renderGroup(right, true)}</>
+          ) : (
+            <>{renderGroup(left)}<span className="gs-picture-operator">+</span>{renderGroup(right)}</>
+          )}
+          <span className="gs-picture-equals">= ?</span>
+        </span>
+      )}
+      {illustrated && count > 0 && count <= 10 && (
+        <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(count)}</span>
+      )}
+    </span>
+  );
+}
 function PaperBody({
   paper,
   large,
@@ -112,7 +179,7 @@ function PaperBody({
   paper: Paper;
   large: boolean;
 }) {
-  const countingSubject = /number work|quantitative/i.test(paper.subject.name);
+  const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|\bmath\b|numeracy/i.test(paper.subject.name);
 
   return (
     <div
@@ -222,7 +289,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} counting={countingSubject} />{" "}
+                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} />{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
@@ -230,19 +297,19 @@ function PaperBody({
 
                 <div className="gs-opts">
                   {q.optionA && (
-                    <Opt letter="A" text={q.optionA} />
+                    <Opt letter="A" text={q.optionA} illustrated={large && countingSubject} />
                   )}
 
                   {q.optionB && (
-                    <Opt letter="B" text={q.optionB} />
+                    <Opt letter="B" text={q.optionB} illustrated={large && countingSubject} />
                   )}
 
                   {q.optionC && (
-                    <Opt letter="C" text={q.optionC} />
+                    <Opt letter="C" text={q.optionC} illustrated={large && countingSubject} />
                   )}
 
                   {q.optionD && (
-                    <Opt letter="D" text={q.optionD} />
+                    <Opt letter="D" text={q.optionD} illustrated={large && countingSubject} />
                   )}
                 </div>
               </div>
@@ -453,6 +520,30 @@ function printExamPaper(el: HTMLElement | null, large: boolean) {
   #${PRINT_ID} .gs-counter-groups { gap: 12px; }
   #${PRINT_ID} .gs-counter-groups > span { display: inline-flex; gap: 3px; }
   #${PRINT_ID} .gs-counter-groups strong { font-size: 18pt; }
+
+
+  #${PRINT_ID} .gs-picture-math {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px 0 8px 28px;
+    padding: 8px 12px;
+    border: 1.5px solid #e7b93e;
+    border-radius: 12px;
+    background: #fff8df !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #${PRINT_ID} .gs-object-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  #${PRINT_ID} .gs-crossed-object { position: relative; opacity: .72; }
+  #${PRINT_ID} .gs-crossed-object::after { content: ""; position: absolute; left: 0; top: 50%; width: 100%; border-top: 3px solid #dc2626; transform: rotate(-35deg); }
+  #${PRINT_ID} .gs-picture-operator, #${PRINT_ID} .gs-picture-equals { font-size: 20pt; font-weight: 800; color: #1e3a8a; }
+  #${PRINT_ID} .gs-picture-groups { display: flex; flex-wrap: wrap; gap: 10px; }
+  #${PRINT_ID} .gs-picture-group { display: inline-flex; border: 1px dashed #d69e22; border-radius: 8px; padding: 3px; }
+  #${PRINT_ID} .gs-opt { display: inline-flex !important; align-items: center; gap: 4px; }
 
   #${PRINT_ID} .gs-q-text {
     font-size: ${q}pt !important;
