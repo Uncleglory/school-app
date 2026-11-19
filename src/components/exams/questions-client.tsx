@@ -30,6 +30,35 @@ interface Question {
 
 const SELECT = "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
+type ExamCategory = "LOWER CLASS" | "PRIMARY SCHOOL" | "SECONDARY SCHOOL" | "OTHER EXAMINATIONS";
+
+function getExamCategory(name: string): ExamCategory {
+  const normalized = name.toLowerCase();
+  if (normalized.includes("lower")) return "LOWER CLASS";
+  if (normalized.includes("primary")) return "PRIMARY SCHOOL";
+  if (normalized.trim() === "first term") return "SECONDARY SCHOOL";
+  return "OTHER EXAMINATIONS";
+}
+
+const EXAM_CATEGORY_DETAILS: Record<ExamCategory, { description: string; className: string }> = {
+  "LOWER CLASS": {
+    description: "Creche · KG1–KG2 · Nursery 1–3",
+    className: "border-amber-300 bg-amber-50 text-amber-950",
+  },
+  "PRIMARY SCHOOL": {
+    description: "Primary 1–6",
+    className: "border-sky-300 bg-sky-50 text-sky-950",
+  },
+  "SECONDARY SCHOOL": {
+    description: "JSS1–JSS3 · SS1–SS3",
+    className: "border-violet-300 bg-violet-50 text-violet-950",
+  },
+  "OTHER EXAMINATIONS": {
+    description: "Other examination records",
+    className: "border-slate-300 bg-slate-50 text-slate-800",
+  },
+};
+
 export function QuestionsClient({
   exams,
   classes,
@@ -143,6 +172,14 @@ export function QuestionsClient({
   }
 
   const ready = !!examId && !!classId && !!subjectId;
+  const selectedExam = exams.find((exam) => exam.id === examId);
+  const selectedCategory = selectedExam ? getExamCategory(selectedExam.name) : null;
+  const examGroups: ExamCategory[] = [
+    "LOWER CLASS",
+    "PRIMARY SCHOOL",
+    "SECONDARY SCHOOL",
+    "OTHER EXAMINATIONS",
+  ];
   const objective = (questions ?? []).filter((q) => q.section === "OBJECTIVE");
   const theory = (questions ?? []).filter((q) => q.section === "THEORY");
 
@@ -154,14 +191,26 @@ export function QuestionsClient({
             <Label className="text-base font-bold text-navy">Exam</Label>
             <select value={examId} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
               <option value="">Choose an exam</option>
-              {exams.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                  {ex.term ? ` · ${ex.term}` : ""}
-                  {ex.year ? ` · ${ex.year}` : ""}
-                </option>
-              ))}
+              {examGroups.map((category) => {
+                const categoryExams = exams.filter((exam) => getExamCategory(exam.name) === category);
+                if (categoryExams.length === 0) return null;
+                return (
+                  <optgroup key={category} label={category}>
+                    {categoryExams.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.term || ex.name} Examination{ex.year ? ` · ${ex.year}` : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
+            {selectedCategory && (
+              <div className={`mt-2 rounded-lg border px-3 py-2 text-xs font-bold ${EXAM_CATEGORY_DETAILS[selectedCategory].className}`}>
+                <span className="block tracking-wide">SELECTED: {selectedCategory}</span>
+                <span className="mt-0.5 block font-medium">{EXAM_CATEGORY_DETAILS[selectedCategory].description}</span>
+              </div>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="text-base font-bold text-navy">Class</Label>
