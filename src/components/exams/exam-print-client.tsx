@@ -72,18 +72,37 @@ function QNum({ n, large }: { n: number; large: boolean }) {
   );
 }
 
-type PictureKind = "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star";
+type PictureKind =
+  | "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star"
+  | "cup" | "plate" | "crayon" | "bird" | "bead" | "button" | "spoon" | "mango"
+  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat";
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
-  if (/fish|fishes/.test(value)) return "fish";
+  if (/umbrella/.test(value)) return "umbrella";
+  if (/pawpaw|papaya/.test(value)) return "pawpaw";
+  if (/mango/.test(value)) return "mango";
+  if (/fish/.test(value)) return "fish";
+  if (/bird|birds|chick/.test(value)) return "bird";
   if (/orange|oranges/.test(value)) return "orange";
   if (/banana|bananas/.test(value)) return "banana";
+  if (/guava|apple|apples|fruit|date|dates|crayon|crayons/.test(value)) return /crayon/.test(value) ? "crayon" : "apple";
   if (/egg|eggs/.test(value)) return "egg";
   if (/book|books/.test(value)) return "book";
-  if (/pencil|pencils/.test(value)) return "pencil";
-  if (/ball|balls/.test(value)) return "ball";
+  if (/pencil|pencils|pen\b/.test(value)) return "pencil";
+  if (/ball|balls|marble|marbles/.test(value)) return "ball";
   if (/star|stars/.test(value)) return "star";
+  if (/cup|cups|bowl|bowls|mug/.test(value)) return "cup";
+  if (/plate|plates/.test(value)) return "plate";
+  if (/spoon|spoons/.test(value)) return "spoon";
+  if (/button|buttons|bead|beads|counter|counters/.test(value)) return "bead";
+  if (/shoe|shoes|sock|socks/.test(value)) return "shoe";
+  if (/cat|kitten/.test(value)) return "cat";
+  if (/dog|puppy/.test(value)) return "dog";
+  if (/cow|calf/.test(value)) return "cow";
+  if (/goat/.test(value)) return "goat";
+  if (/\bman\b|\bperson\b|\bteacher\b|\bchild\b/.test(value)) return "person";
+  if (/\bmat\b/.test(value)) return "mat";
   return "apple";
 }
 
@@ -93,82 +112,114 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
     <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={kind} style={{ flex: "0 0 auto", overflow: "visible" }}>
       {kind === "apple" && <><path d="M24 13c-5-6-13-2-14 7-2 12 5 22 14 22s16-10 14-22c-1-9-9-13-14-7Z" fill="#ef4444" {...common}/><path d="M24 14c-1-5 1-8 4-10" fill="none" stroke="#6b4423" strokeWidth="3"/><path d="M27 7c5-5 10-2 10-2-1 5-5 8-10 7" fill="#22c55e" stroke="#166534" strokeWidth="1.5"/><path d="M15 22c1-4 3-5 5-6" fill="none" stroke="#fecaca" strokeWidth="2"/></>}
       {kind === "orange" && <><circle cx="24" cy="25" r="17" fill="#fb923c" {...common}/><path d="M24 8c-1-4 2-6 5-6" fill="none" stroke="#6b4423" strokeWidth="2.5"/><path d="M27 6c5-4 9-1 9-1-2 4-6 6-10 5" fill="#22c55e" stroke="#166534" strokeWidth="1.5"/><path d="M13 21c2-6 6-9 10-10" fill="none" stroke="#fed7aa" strokeWidth="2"/></>}
-      {kind === "fish" && <><path d="M5 24c8-12 24-15 33-2l7-8v20l-7-8C29 39 13 36 5 24Z" fill="#38bdf8" {...common}/><circle cx="16" cy="21" r="2" fill="#172554"/><path d="M25 15c-2 6-2 12 0 18" fill="none" stroke="#0e7490" strokeWidth="1.5"/><path d="M8 24h4" stroke="#fff" strokeWidth="2"/></>}
+      {kind === "mango" && <><path d="M9 29C7 15 20 6 31 10c11 4 12 17 3 27-10 10-23 3-25-8Z" fill="#facc15" {...common}/><path d="M29 11c2-5 6-6 10-5-1 5-5 8-10 8" fill="#22c55e" stroke="#166534" strokeWidth="1.5"/></>}
+      {kind === "pawpaw" && <><path d="M8 25c0-10 7-17 16-17s16 7 16 17-7 16-16 16S8 35 8 25Z" fill="#fb923c" {...common}/><path d="M16 25c0-6 4-10 8-10s8 4 8 10-4 10-8 10-8-4-8-10Z" fill="#fef3c7" stroke="#a16207" strokeWidth="1.5"/><g fill="#78350f"><circle cx="21" cy="22" r="1.2"/><circle cx="27" cy="22" r="1.2"/><circle cx="24" cy="27" r="1.2"/><circle cx="20" cy="29" r="1.2"/><circle cx="28" cy="30" r="1.2"/></g></>}
+      {kind === "fish" && <><path d="M5 24c8-12 24-15 33-2l7-8v20l-7-8C29 39 13 36 5 24Z" fill="#38bdf8" {...common}/><circle cx="16" cy="21" r="2" fill="#172554"/><path d="M25 15c-2 6-2 12 0 18" fill="none" stroke="#0e7490" strokeWidth="1.5"/></>}
+      {kind === "bird" && <><ellipse cx="22" cy="27" rx="14" ry="10" fill="#60a5fa" {...common}/><circle cx="31" cy="15" r="8" fill="#93c5fd" {...common}/><path d="m38 15 8 3-8 3" fill="#f59e0b" stroke="#92400e" strokeWidth="1.3"/><circle cx="33" cy="13" r="1.5" fill="#172554"/><path d="m12 35-2 6m10-5-1 5" stroke="#92400e" strokeWidth="2"/></>}
       {kind === "ball" && <><circle cx="24" cy="24" r="18" fill="#facc15" {...common}/><path d="M7 20c10 2 20 8 25 20M17 7c4 9 6 21 3 35M7 29c11-5 23-8 34-5" fill="none" stroke="#2563eb" strokeWidth="3"/></>}
-      {kind === "banana" && <><path d="M8 10c8 20 19 27 31 19-5 13-19 15-29 5C3 27 4 17 8 10Z" fill="#facc15" {...common}/><path d="M8 10 5 7M39 29l4 1" stroke="#654321" strokeWidth="3" strokeLinecap="round"/><path d="M12 15c7 14 16 19 25 15" fill="none" stroke="#fef08a" strokeWidth="2"/></>}
+      {kind === "banana" && <><path d="M8 10c8 20 19 27 31 19-5 13-19 15-29 5C3 27 4 17 8 10Z" fill="#facc15" {...common}/><path d="M8 10 5 7M39 29l4 1" stroke="#654321" strokeWidth="3" strokeLinecap="round"/></>}
       {kind === "egg" && <><ellipse cx="24" cy="25" rx="14" ry="19" fill="#fff7ed" stroke="#a16207" strokeWidth="1.8"/><path d="M17 17c3-5 8-7 12-5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"/></>}
       {kind === "book" && <><path d="M5 10c8-3 14-1 19 3v28c-6-4-12-5-19-2Z" fill="#60a5fa" {...common}/><path d="M43 10c-8-3-14-1-19 3v28c6-4 12-5 19-2Z" fill="#fca5a5" {...common}/><path d="M24 13v28M10 17c4-1 7 0 10 2M28 19c4-2 7-3 11-2" stroke="#fff" strokeWidth="1.5" fill="none"/></>}
-      {kind === "pencil" && <><path d="m13 36 4-9L34 10l7 7-17 17-9 4Z" fill="#facc15" {...common}/><path d="m34 10 4-4 7 7-4 4" fill="#fda4af" {...common}/><path d="m13 36-2 5 7-2" fill="#d6d3d1" {...common}/><path d="m18 28 7 7" stroke="#fff" strokeWidth="2"/></>}
-      {kind === "star" && <><path d="m24 4 6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2Z" fill="#facc15" stroke="#a16207" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="20" cy="22" r="1.5" fill="#fff"/></>}
+      {kind === "pencil" && <><path d="m13 36 4-9L34 10l7 7-17 17-9 4Z" fill="#facc15" {...common}/><path d="m34 10 4-4 7 7-4 4" fill="#fda4af" {...common}/><path d="m13 36-2 5 7-2" fill="#d6d3d1" {...common}/></>}
+      {kind === "crayon" && <><rect x="12" y="9" width="24" height="30" rx="5" fill="#f472b6" {...common}/><path d="m12 16 12-7 12 7M12 31h24" stroke="#fff" strokeWidth="2"/><path d="m18 9 6-6 6 6" fill="#fef08a" stroke="#a16207" strokeWidth="1.5"/></>}
+      {kind === "star" && <><path d="m24 4 6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2Z" fill="#facc15" stroke="#a16207" strokeWidth="1.8" strokeLinejoin="round"/></>}
+      {kind === "cup" && <><path d="M9 13h25l-3 27H13Z" fill="#7dd3fc" {...common}/><path d="M34 17h5c7 0 6 13-5 13" fill="none" stroke="#754c24" strokeWidth="3"/><path d="M13 20h17" stroke="#fff" strokeWidth="2"/></>}
+      {kind === "plate" && <><ellipse cx="24" cy="25" rx="21" ry="14" fill="#bfdbfe" {...common}/><ellipse cx="24" cy="25" rx="13" ry="8" fill="#fff" stroke="#2563eb" strokeWidth="1.5"/></>}
+      {kind === "spoon" && <><ellipse cx="18" cy="12" rx="7" ry="10" fill="#d1d5db" {...common}/><path d="m21 20 12 22" stroke="#9ca3af" strokeWidth="5" strokeLinecap="round"/><path d="m21 20 12 22" stroke="#fff" strokeWidth="1.2" strokeLinecap="round"/></>}
+      {kind === "bead" && <><circle cx="24" cy="24" r="16" fill="#f472b6" {...common}/><circle cx="19" cy="18" r="4" fill="#fbcfe8"/><circle cx="24" cy="24" r="4" fill="#831843"/></>}
+      {kind === "button" && <><circle cx="24" cy="24" r="17" fill="#f9a8d4" {...common}/><circle cx="18" cy="19" r="2.5" fill="#831843"/><circle cx="29" cy="19" r="2.5" fill="#831843"/><circle cx="18" cy="29" r="2.5" fill="#831843"/><circle cx="29" cy="29" r="2.5" fill="#831843"/></>}
+      {kind === "shoe" && <><path d="M7 29c8 0 11-5 14-14l7 4c1 7 6 10 13 11 4 1 4 10-1 10H9c-6 0-7-8-2-11Z" fill="#2563eb" {...common}/><path d="M24 23h8m-10 4h9" stroke="#fff" strokeWidth="2"/></>}
+      {kind === "umbrella" && <><path d="M5 23a19 19 0 0 1 38 0c-6-5-10 5-19 0-9 5-13-5-19 0Z" fill="#f472b6" {...common}/><path d="M24 23v17c0 6 9 6 9 0" fill="none" stroke="#754c24" strokeWidth="3" strokeLinecap="round"/></>}
+      {kind === "cat" && <><path d="m10 19 2-12 10 7 10-7 4 12v14c0 10-26 10-26 0Z" fill="#fbbf24" {...common}/><circle cx="18" cy="25" r="2" fill="#172554"/><circle cx="30" cy="25" r="2" fill="#172554"/><path d="m21 31 3 2 3-2m-3-1v-2m-7 4-7 1m17-1 7 1" stroke="#754c24" strokeWidth="1.5" fill="none"/></>}
+      {kind === "dog" && <><path d="M9 18 5 9l12 3h14l12-3-4 13v13c0 8-26 8-26 0Z" fill="#d6a56d" {...common}/><circle cx="18" cy="25" r="2" fill="#172554"/><circle cx="30" cy="25" r="2" fill="#172554"/><ellipse cx="24" cy="32" rx="5" ry="3" fill="#3f2d20"/></>}
+      {kind === "cow" && <><path d="M9 17 5 8l11 4h16l11-4-4 12v16H9Z" fill="#fff" {...common}/><path d="M13 20c5-5 9 2 5 7-4 4-8-2-5-7Zm18 7c-3-5 2-9 6-5 3 4-2 9-6 5Z" fill="#334155"/><circle cx="18" cy="27" r="1.5"/><circle cx="30" cy="27" r="1.5"/><path d="M19 35c3 3 7 3 10 0" stroke="#be123c" strokeWidth="2" fill="none"/></>}
+      {kind === "goat" && <><path d="M9 17 5 8l12 5h14l12-5-4 13v14c0 7-26 7-26 0Z" fill="#e5e7eb" {...common}/><path d="m15 13-3-8m21 8 3-8" stroke="#a16207" strokeWidth="2.5"/><circle cx="18" cy="26" r="1.8"/><circle cx="30" cy="26" r="1.8"/><path d="M21 34h6" stroke="#754c24" strokeWidth="2"/></>}
+      {kind === "person" && <><circle cx="24" cy="11" r="8" fill="#b7794a" stroke="#754c24" strokeWidth="1.5"/><path d="M11 43c0-13 5-21 13-21s13 8 13 21Z" fill="#2563eb" {...common}/><path d="m18 29-7 9m19-9 7 9" stroke="#b7794a" strokeWidth="4" strokeLinecap="round"/></>}
+      {kind === "mat" && <><rect x="5" y="12" width="38" height="25" rx="3" fill="#a16207" {...common}/><path d="M11 15v19m7-19v19m7-19v19m7-19v19m7-19v19" stroke="#fef3c7" strokeWidth="2"/><path d="M5 19h38M5 29h38" stroke="#fef3c7" strokeWidth="1.5"/></>}
     </svg>
   );
 }
 
 function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
-  const hasObject = /apple|orange|fish|banana|egg|book|pencil|ball|star/i.test(text);
-  return (
-    <span className="gs-opt">
-      {letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={25} />}
-      {text}
-    </span>
-  );
+  const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|shoe|sock|umbrella|cat|dog|cow|goat|mat|sun|map|bag|goat|hen|hat|chair|table|tree|fan|cup|hen|pen|bus|mug|water/i.test(text);
+  return <span className="gs-opt">{letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={28} />}{text}</span>;
 }
 
 function numberValue(value: string): number {
   const n = Number(value);
   if (Number.isFinite(n)) return n;
-  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 };
   return words[value.toLowerCase()] ?? 0;
 }
 
 function QuestionPrompt({ text, illustrated }: { text: string; illustrated: boolean }) {
-  const emojiPattern = /\p{Extended_Pictographic}\uFE0F?/gu;
-  const cleanText = text.replace(emojiPattern, "").replace(/\s{2,}/g, " ").trim();
+  const cleanText = text.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
+  const numeric = "(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d{1,2})";
   const arithmetic = illustrated
-    ? cleanText.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s*(\+|plus|−|minus|×|times|\*|x)\s*(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b/i)
+    ? cleanText.match(new RegExp("\\b" + numeric + "\\s*(\\+|plus|−|minus|-|take away|less|subtract)\\s*" + numeric + "\\b", "i"))
     : null;
-  const left = arithmetic ? numberValue(arithmetic[1]) : 0;
-  const right = arithmetic ? numberValue(arithmetic[3]) : 0;
-  const operation = arithmetic?.[2]?.toLowerCase();
-  const valid = !!arithmetic && left > 0 && right > 0 && left <= 10 && right <= 10;
+  let left = arithmetic ? numberValue(arithmetic[1]) : 0;
+  let right = arithmetic ? numberValue(arithmetic[3]) : 0;
+  let operation = arithmetic?.[2]?.toLowerCase() ?? "";
+  let mode: "add" | "subtract" | "multiply" | "divide" | null = arithmetic
+    ? (["+", "plus"].includes(operation) ? "add" : "subtract")
+    : null;
+
+  if (illustrated && !arithmetic) {
+    const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+" + numeric + "\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?" + numeric, "i"));
+    const contextAway = cleanText.match(new RegExp("\\b" + numeric + "\\s+([a-z]+).*?" + numeric + "\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
+    const shared = cleanText.match(new RegExp("\\b" + numeric + "\\s+[a-z]+\\s+are shared equally between\\s+" + numeric + "\\s+(?:bowls|groups)", "i"));
+    const groups = cleanText.match(new RegExp("\\b" + numeric + "\\s+(?:bowls|groups|rows)\\s+have\\s+" + numeric + "\\s+[a-z]+\\s+in each", "i"));
+    if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
+    else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
+    else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[3]); mode = "divide"; }
+    else if (groups) { left = numberValue(groups[1]); right = numberValue(groups[2]); mode = "multiply"; }
+  }
+
   const kind = pictureKindFrom(cleanText);
-  const isAddition = operation === "+" || operation === "plus";
-  const isSubtraction = operation === "−" || operation === "minus";
-  const isMultiplication = operation === "×" || operation === "*" || operation === "x" || operation === "times";
-  const countMatch = illustrated && !arithmetic
-    ? cleanText.match(/(?:count|how many|number of|circle)\s+(?:the\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(apples?|oranges?|fish|bananas?|eggs?|books?|pencils?|balls?|stars?)/i)
+  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat)\b/i.test(cleanText);
+  const quantityMatch = illustrated
+    ? cleanText.match(new RegExp("\\b" + numeric + "\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
-  const count = countMatch ? numberValue(countMatch[1]) : 0;
-  const renderGroup = (amount: number, crossed = false) => (
+  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
+  const validArithmetic = !!mode && left > 0 && right > 0 && left <= 20 && right <= 20;
+  const renderGroup = (amount: number, crossedFrom = amount) => (
     <span className="gs-object-group">
       {Array.from({ length: amount }, (_, index) => (
-        <span className={crossed ? "gs-crossed-object" : ""} key={index}>
-          <ObjectPicture kind={kind} size={40} />
+        <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index}>
+          <ObjectPicture kind={kind} size={amount > 12 ? 27 : 36} />
         </span>
       ))}
     </span>
   );
+  const renderSubtraction = () => (
+    <span className="gs-object-group">
+      {Array.from({ length: left }, (_, index) => (
+        <span className={index >= left - right ? "gs-crossed-object" : ""} key={index}>
+          <ObjectPicture kind={kind} size={left > 12 ? 27 : 36} />
+        </span>
+      ))}
+    </span>
+  );
+  const renderGroups = (groupsCount: number, each: number) => (
+    <span className="gs-picture-groups">
+      {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each, 0)}</span>)}
+    </span>
+  );
+  const showQuantity = !validArithmetic && quantity > 0 && quantity <= 20;
+  const showNamedObject = !validArithmetic && !showQuantity && illustrated && hasObjectWord;
 
   return (
     <span className="gs-question-prompt">
       <span>{cleanText}</span>
-      {illustrated && valid && (
+      {illustrated && validArithmetic && (
         <span className="gs-picture-math" aria-label="Picture representation of the original arithmetic question">
-          {isMultiplication ? (
-            <span className="gs-picture-groups">
-              {Array.from({ length: left }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(right)}</span>)}
-            </span>
-          ) : isSubtraction ? (
-            <>{renderGroup(left - right, false)}<span className="gs-picture-operator">+</span>{renderGroup(right, true)}</>
-          ) : (
-            <>{renderGroup(left)}<span className="gs-picture-operator">+</span>{renderGroup(right)}</>
-          )}
-          <span className="gs-picture-equals">= ?</span>
+          {mode === "subtract" ? renderSubtraction() : mode === "multiply" ? renderGroups(left, right) : mode === "divide" ? renderGroups(right, Math.floor(left / right)) : <>{renderGroup(left, 0)}<span className="gs-picture-operator">+</span>{renderGroup(right, 0)}</>}
+          {mode === "add" && <span className="gs-picture-equals">= ?</span>}
         </span>
       )}
-      {illustrated && count > 0 && count <= 10 && (
-        <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(count)}</span>
-      )}
+      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(quantity, 0)}</span>}
+      {showNamedObject && <span className="gs-question-object"><ObjectPicture kind={kind} size={40} /></span>}
     </span>
   );
 }
@@ -179,7 +230,7 @@ function PaperBody({
   paper: Paper;
   large: boolean;
 }) {
-  const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|\bmath\b|numeracy/i.test(paper.subject.name);
+  const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|\\bmath\\b|numeracy/i.test(paper.subject.name);
 
   return (
     <div
