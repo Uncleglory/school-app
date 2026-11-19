@@ -237,8 +237,9 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const renderGroup = (amount: number, crossedFrom = 0, objectKind: PictureKind = kind) => (
     <span className="gs-object-group" style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 3 }}>
       {Array.from({ length: amount }, (_, index) => (
-        <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index}>
+        <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index} style={{ position: "relative", opacity: index >= amount - crossedFrom ? 0.8 : 1 }}>
           <ObjectPicture kind={objectKind} size={amount > 12 ? 24 : 36} />
+          {index >= amount - crossedFrom && <span aria-hidden style={{ position: "absolute", left: 0, top: "50%", width: "100%", borderTop: "3px solid #dc2626", transform: "rotate(-35deg)" }} />}
         </span>
       ))}
     </span>
@@ -246,8 +247,9 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const renderSubtraction = () => (
     <span className="gs-object-group">
       {Array.from({ length: left }, (_, index) => (
-        <span className={index >= left - right ? "gs-crossed-object" : ""} key={index}>
+        <span className={index >= left - right ? "gs-crossed-object" : ""} key={index} style={{ position: "relative", opacity: index >= left - right ? 0.8 : 1 }}>
           <ObjectPicture kind={kind} size={left > 12 ? 24 : 36} />
+          {index >= left - right && <span aria-hidden style={{ position: "absolute", left: 0, top: "50%", width: "100%", borderTop: "3px solid #dc2626", transform: "rotate(-35deg)" }} />}
         </span>
       ))}
     </span>
