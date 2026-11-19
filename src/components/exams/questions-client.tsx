@@ -42,7 +42,7 @@ function getExamCategory(name: string): ExamCategory {
 
 const EXAM_CATEGORY_DETAILS: Record<ExamCategory, { description: string; className: string }> = {
   "LOWER CLASS": {
-    description: "Creche · KG1–KG2 · Nursery",
+    description: "Creche · KG1–KG2 · Nursery 1–3",
     className: "border-amber-300 bg-amber-50 text-amber-950",
   },
   "PRIMARY SCHOOL": {
