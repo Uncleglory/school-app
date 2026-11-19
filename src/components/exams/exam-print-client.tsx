@@ -184,12 +184,15 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
 }
 
 function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
-  const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|stone|shoe|sock|umbrella|cat|dog|cow|goat|mat|map|bag|hen|hat|broom|soap|bell|circle|triangle|square|rectangle/i.test(text);
-  const quantityMatch = text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(?:red\s+|blue\s+|green\s+|yellow\s+)?(?:apples?|oranges?|mangoes?|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|bowls?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|shoes?|socks?)\b/i);
+  const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|stone|shoe|sock|umbrella|cat|dog|cow|goat|mat|map|bag|hen|hat|broom|soap|bell|circle|triangle|square|rectangle|blocks?|dots?|beans?|cars?|balloons?|legs?|shells?|bus|sandal|blanket|mop|school|head|hand|ear|foot|sun/i.test(text);
+  const quantityMatch = text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(?:red\s+|blue\s+|green\s+|yellow\s+)?(?:apples?|oranges?|mangoes?|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|bowls?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|shoes?|socks?|dots?|beans?|blocks?|cars?|balloons?|shells?)\b/i);
   const quantity = quantityMatch ? Math.min(numberValue(quantityMatch[1]), 6) : 1;
+  const color = text.match(/\b(red|blue|green|yellow|orange|pink|purple|black|white)\b/i)?.[1]?.toLowerCase();
+  const colorFill: Record<string, string> = { red: "#ef4444", blue: "#3b82f6", green: "#22c55e", yellow: "#eab308", orange: "#f97316", pink: "#ec4899", purple: "#a855f7", black: "#171717", white: "#f8fafc" };
   return (
     <span className="gs-opt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-      {letter}. {illustrated && hasObject && Array.from({ length: quantity }, (_, index) => <ObjectPicture key={index} kind={pictureKindFrom(text)} size={24} />)}
+      {letter}. {illustrated && color && <span aria-label={color} style={{ display: "inline-block", width: 20, height: 20, borderRadius: "50%", background: colorFill[color], border: "1px solid #64748b" }} />}
+      {illustrated && hasObject && Array.from({ length: quantity }, (_, index) => <ObjectPicture key={index} kind={pictureKindFrom(text)} size={24} />)}
       {text}
     </span>
   );
@@ -222,7 +225,8 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
 
   if (illustrated && !arithmetic) {
     const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?(" + numeric + ")", "i"));
-    const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));\n    const addMore = cleanText.match(new RegExp("there are (" + numeric + ")\\s+([a-z]+).*?add (" + numeric + ")\\s+more", "i"));
+    const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));
+    const addMore = cleanText.match(new RegExp("there are (" + numeric + ")\\s+([a-z]+).*?add (" + numeric + ")\\s+more", "i"));
     const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
     const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups|plates|cups)", "i"));
     const share = cleanText.match(new RegExp("\\bshare\\s+(" + numeric + ")\\s+[a-z]+ equally between\\s+(" + numeric + ")\\s+(?:plates|bowls|cups)", "i"));
@@ -246,7 +250,8 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     const trayBeads = cleanText.match(new RegExp("tray has\\s+(" + numeric + ")\\s+beads?.*?(" + numeric + ")\\s+are red.*?how many are not red", "i"));
 
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
-    else if (contextAdd) { left = numberValue(contextAdd[1]); right = numberValue(contextAdd[3]); mode = "add"; }\n    else if (addMore) { left = numberValue(addMore[1]); right = numberValue(addMore[3]); mode = "add"; }
+    else if (contextAdd) { left = numberValue(contextAdd[1]); right = numberValue(contextAdd[3]); mode = "add"; }
+    else if (addMore) { left = numberValue(addMore[1]); right = numberValue(addMore[3]); mode = "add"; }
     else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
     else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[2]); mode = "divide"; }
     else if (share) { left = numberValue(share[1]); right = numberValue(share[2]); mode = "divide"; }
@@ -306,12 +311,16 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const quantityMatch = illustrated
     ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|counters?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|dots?|beans?|blocks?|cars?|balloons?|legs?|shells?)\\b", "i"))
     : null;
-  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;\n  const literalDotCount = (cleanText.match(/●/g) ?? []).length;\n  const numeralMatch = cleanText.match(/numeral\\s+(\\d{1,2})/i);\n  const numeralCount = numeralMatch ? Number(numeralMatch[1]) : 0;
+  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
+  const literalDotCount = (cleanText.match(/●/g) ?? []).length;
+  const numeralMatch = cleanText.match(/numeral\\s+(\\d{1,2})/i);
+  const numeralCount = numeralMatch ? Number(numeralMatch[1]) : 0;
   const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone|dot|dots)s?\s*(?:,\s*\1s?){2,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const colorWords = [...cleanText.matchAll(/\b(red|blue|green|yellow)\b/gi)].map((match) => match[1].toLowerCase());
   const shapeWords = [...cleanText.matchAll(/\b(circle|square|triangle|rectangle|star)\b/gi)].map((match) => match[1].toLowerCase() as PictureKind);
-  const showPattern = illustrated && ((colorWords.length >= 3 && /(pattern|what colour|what color|comes next|row has)/i.test(cleanText)) || (shapeWords.length >= 4 && /(pattern|what comes next|comes next)/i.test(cleanText)));\n  if (showPattern && shapeWords.length === 0 && !hasObjectWord) visualKind = "bead";
+  const showPattern = illustrated && ((colorWords.length >= 3 && /(pattern|what colour|what color|comes next|row has)/i.test(cleanText)) || (shapeWords.length >= 4 && /(pattern|what comes next|comes next)/i.test(cleanText)));
+  if (showPattern && shapeWords.length === 0 && !hasObjectWord) visualKind = "bead";
   const materialPrompt = /materials:|teacher shows pictures|picture cards showing|large picture cards|cards showing/i.test(cleanText);
   const materialKinds: PictureKind[] = materialPrompt ? ([
     [/apples?|apple/, "apple"], [/oranges?|orange/, "orange"], [/bananas?|banana/, "banana"], [/mangoes?|mango/, "mango"], [/fish/, "fish"], [/balls?|ball/, "ball"], [/cups?|cup/, "cup"], [/plates?|plate/, "plate"], [/spoons?|spoon/, "spoon"], [/books?|book/, "book"], [/pencils?|pencil|crayon/, "pencil"], [/bells?|bell/, "bell"], [/shoes?|sandal/, "shoe"], [/circles?|circle/, "circle"], [/squares?|square/, "square"], [/triangles?|triangle/, "triangle"], [/stars?|star/, "star"], [/hands?|head|ear/, "person"], [/napkin|blanket|mat/, "mat"], [/meal/, "plate"], [/brooms?|mop/, "broom"], [/cars?|bus/, "car"], [/blocks?|block/, "square"], [/counters?|beads?|stones?/, "bead"] ] as [RegExp, PictureKind][]).filter(([pattern]) => pattern.test(cleanText)).map(([, kind]) => kind).filter((kind, index, all) => all.indexOf(kind) === index) : [];
