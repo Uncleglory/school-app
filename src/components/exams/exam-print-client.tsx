@@ -159,7 +159,7 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
 
 function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
   const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|shoe|sock|umbrella|cat|dog|cow|goat|mat|sun|map|bag|goat|hen|hat|chair|table|tree|fan|cup|hen|pen|bus|mug|water/i.test(text);
-  return <span className="gs-opt">{letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={28} />}{text}</span>;
+  return <span className="gs-opt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={28} />}{text}</span>;
 }
 
 function numberValue(value: string): number {
@@ -235,7 +235,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const validArithmetic = !!mode && left > 0 && right > 0 && left <= 30 && right <= 30;
   const showPair = !!pairCounts && !!pairKinds;
   const renderGroup = (amount: number, crossedFrom = 0, objectKind: PictureKind = kind) => (
-    <span className="gs-object-group">
+    <span className="gs-object-group" style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 3 }}>
       {Array.from({ length: amount }, (_, index) => (
         <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index}>
           <ObjectPicture kind={objectKind} size={amount > 12 ? 24 : 36} />
@@ -253,16 +253,16 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     </span>
   );
   const renderGroups = (groupsCount: number, each: number) => (
-    <span className="gs-picture-groups">
+    <span className="gs-picture-groups" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
       {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each)}</span>)}
     </span>
   );
   const renderPair = () => pairCounts && pairKinds ? (
     <>
-      <span className="gs-picture-group">{renderGroup(pairCounts[0], 0, pairKinds[0])}</span>
-      <span className="gs-picture-operator">{pairVisualMode === "compare" ? "vs" : "+"}</span>
-      <span className="gs-picture-group">{renderGroup(pairCounts[1], 0, pairKinds[1])}</span>
-      {pairVisualMode === "add" && <span className="gs-picture-equals">= ?</span>}
+      <span className="gs-picture-group" style={{ display: "inline-flex", flexWrap: "wrap", gap: 3, padding: 3, border: "1px dashed #d69e22", borderRadius: 8 }}>{renderGroup(pairCounts[0], 0, pairKinds[0])}</span>
+      <span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>{pairVisualMode === "compare" ? "vs" : "+"}</span>
+      <span className="gs-picture-group" style={{ display: "inline-flex", flexWrap: "wrap", gap: 3, padding: 3, border: "1px dashed #d69e22", borderRadius: 8 }}>{renderGroup(pairCounts[1], 0, pairKinds[1])}</span>
+      {pairVisualMode === "add" && <span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span>}
     </>
   ) : null;
 
@@ -274,13 +274,13 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     <span className="gs-question-prompt">
       <span>{cleanText}</span>
       {illustrated && (validArithmetic || showPair) && (
-        <span className="gs-picture-math" aria-label="Picture representation of the original question">
-          {showPair ? renderPair() : mode === "subtract" ? renderSubtraction() : mode === "multiply" ? renderGroups(left, right) : mode === "divide" ? renderGroups(right, Math.floor(left / right)) : <>{renderGroup(left)}<span className="gs-picture-operator">+</span>{renderGroup(right)}</>}
+        <span className="gs-picture-math" aria-label="Picture representation of the original question" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, width: "fit-content", maxWidth: "100%", margin: "8px 0 8px 28px", padding: "8px 12px", border: "2px solid #e7b93e", borderRadius: 12, background: "#fff8df" }}>
+          {showPair ? renderPair() : mode === "subtract" ? renderSubtraction() : mode === "multiply" ? renderGroups(left, right) : mode === "divide" ? renderGroups(right, Math.floor(left / right)) : <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}</>}
           {!showPair && mode === "add" && <span className="gs-picture-equals">= ?</span>}
         </span>
       )}
-      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(shownCount)}</span>}
-      {showNamedObject && <span className="gs-question-object"><ObjectPicture kind={kind} size={40} /></span>}
+      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, width: "fit-content", maxWidth: "100%", margin: "8px 0 8px 28px", padding: "8px 12px", border: "2px solid #e7b93e", borderRadius: 12, background: "#fff8df" }}>{renderGroup(shownCount)}</span>}
+      {showNamedObject && <span className="gs-question-object" style={{ display: "inline-flex", margin: "6px 0 6px 12px", verticalAlign: "middle" }}><ObjectPicture kind={kind} size={40} /></span>}
     </span>
   );
 }
