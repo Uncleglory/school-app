@@ -158,7 +158,7 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
 }
 
 function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
-  const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|shoe|sock|umbrella|cat|dog|cow|goat|mat|sun|map|bag|goat|hen|hat|chair|table|tree|fan|cup|hen|pen|bus|mug|water/i.test(text);
+  const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|stone|shoe|sock|umbrella|cat|dog|cow|goat|mat|map|bag|hen|hat|broom|soap|bell/i.test(text);
   return <span className="gs-opt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={28} />}{text}</span>;
 }
 
@@ -291,7 +291,7 @@ function PaperBody({
   paper: Paper;
   large: boolean;
 }) {
-  const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|\\bmath\\b|numeracy/i.test(paper.subject.name);
+  const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|math|numeracy/i.test(paper.subject.name);
 
   return (
     <div
