@@ -154,7 +154,7 @@ function numberValue(value: string): number {
 
 function QuestionPrompt({ text, illustrated }: { text: string; illustrated: boolean }) {
   const cleanText = text.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
-  const numeric = "(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d{1,2})";
+  const numeric = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d{1,2})";
   const arithmetic = illustrated
     ? cleanText.match(new RegExp("\\b" + numeric + "\\s*(\\+|plus|−|minus|-|take away|less|subtract)\\s*" + numeric + "\\b", "i"))
     : null;
@@ -166,13 +166,13 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     : null;
 
   if (illustrated && !arithmetic) {
-    const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+" + numeric + "\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?" + numeric, "i"));
-    const contextAway = cleanText.match(new RegExp("\\b" + numeric + "\\s+([a-z]+).*?" + numeric + "\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
-    const shared = cleanText.match(new RegExp("\\b" + numeric + "\\s+[a-z]+\\s+are shared equally between\\s+" + numeric + "\\s+(?:bowls|groups)", "i"));
-    const groups = cleanText.match(new RegExp("\\b" + numeric + "\\s+(?:bowls|groups|rows)\\s+have\\s+" + numeric + "\\s+[a-z]+\\s+in each", "i"));
+    const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?(" + numeric + ")", "i"));
+    const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
+    const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups)", "i"));
+    const groups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:bowls|groups|rows)\\s+have\\s+(" + numeric + ")\\s+[a-z]+\\s+in each", "i"));
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
     else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
-    else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[3]); mode = "divide"; }
+    else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[2]); mode = "divide"; }
     else if (groups) { left = numberValue(groups[1]); right = numberValue(groups[2]); mode = "multiply"; }
   }
 
@@ -182,12 +182,12 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     ? cleanText.match(new RegExp("\\b" + numeric + "\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
   const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
-  const validArithmetic = !!mode && left > 0 && right > 0 && left <= 20 && right <= 20;
+  const validArithmetic = !!mode && left > 0 && right > 0 && left <= 30 && right <= 30;
   const renderGroup = (amount: number, crossedFrom = amount) => (
     <span className="gs-object-group">
       {Array.from({ length: amount }, (_, index) => (
         <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index}>
-          <ObjectPicture kind={kind} size={amount > 12 ? 27 : 36} />
+          <ObjectPicture kind={kind} size={amount > 12 ? 24 : 36} />
         </span>
       ))}
     </span>
@@ -196,7 +196,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     <span className="gs-object-group">
       {Array.from({ length: left }, (_, index) => (
         <span className={index >= left - right ? "gs-crossed-object" : ""} key={index}>
-          <ObjectPicture kind={kind} size={left > 12 ? 27 : 36} />
+          <ObjectPicture kind={kind} size={left > 12 ? 24 : 36} />
         </span>
       ))}
     </span>
