@@ -222,7 +222,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
 
   if (illustrated && !arithmetic) {
     const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?(" + numeric + ")", "i"));
-    const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));
+    const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));\n    const addMore = cleanText.match(new RegExp("there are (" + numeric + ")\\s+([a-z]+).*?add (" + numeric + ")\\s+more", "i"));
     const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
     const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups|plates|cups)", "i"));
     const share = cleanText.match(new RegExp("\\bshare\\s+(" + numeric + ")\\s+[a-z]+ equally between\\s+(" + numeric + ")\\s+(?:plates|bowls|cups)", "i"));
@@ -246,7 +246,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     const trayBeads = cleanText.match(new RegExp("tray has\\s+(" + numeric + ")\\s+beads?.*?(" + numeric + ")\\s+are red.*?how many are not red", "i"));
 
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
-    else if (contextAdd) { left = numberValue(contextAdd[1]); right = numberValue(contextAdd[3]); mode = "add"; }
+    else if (contextAdd) { left = numberValue(contextAdd[1]); right = numberValue(contextAdd[3]); mode = "add"; }\n    else if (addMore) { left = numberValue(addMore[1]); right = numberValue(addMore[3]); mode = "add"; }
     else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
     else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[2]); mode = "divide"; }
     else if (share) { left = numberValue(share[1]); right = numberValue(share[2]); mode = "divide"; }
@@ -306,12 +306,12 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const quantityMatch = illustrated
     ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|counters?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|dots?|beans?|blocks?|cars?|balloons?|legs?|shells?)\\b", "i"))
     : null;
-  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
+  const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;\n  const literalDotCount = (cleanText.match(/●/g) ?? []).length;\n  const numeralMatch = cleanText.match(/numeral\\s+(\\d{1,2})/i);\n  const numeralCount = numeralMatch ? Number(numeralMatch[1]) : 0;
   const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone|dot|dots)s?\s*(?:,\s*\1s?){2,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const colorWords = [...cleanText.matchAll(/\b(red|blue|green|yellow)\b/gi)].map((match) => match[1].toLowerCase());
   const shapeWords = [...cleanText.matchAll(/\b(circle|square|triangle|rectangle|star)\b/gi)].map((match) => match[1].toLowerCase() as PictureKind);
-  const showPattern = illustrated && colorWords.length >= 3 && /(pattern|what colour|what color|comes next|row has)/i.test(cleanText);
+  const showPattern = illustrated && ((colorWords.length >= 3 && /(pattern|what colour|what color|comes next|row has)/i.test(cleanText)) || (shapeWords.length >= 4 && /(pattern|what comes next|comes next)/i.test(cleanText)));\n  if (showPattern && shapeWords.length === 0 && !hasObjectWord) visualKind = "bead";
   const materialPrompt = /materials:|teacher shows pictures|picture cards showing|large picture cards|cards showing/i.test(cleanText);
   const materialKinds: PictureKind[] = materialPrompt ? ([
     [/apples?|apple/, "apple"], [/oranges?|orange/, "orange"], [/bananas?|banana/, "banana"], [/mangoes?|mango/, "mango"], [/fish/, "fish"], [/balls?|ball/, "ball"], [/cups?|cup/, "cup"], [/plates?|plate/, "plate"], [/spoons?|spoon/, "spoon"], [/books?|book/, "book"], [/pencils?|pencil|crayon/, "pencil"], [/bells?|bell/, "bell"], [/shoes?|sandal/, "shoe"], [/circles?|circle/, "circle"], [/squares?|square/, "square"], [/triangles?|triangle/, "triangle"], [/stars?|star/, "star"], [/hands?|head|ear/, "person"], [/napkin|blanket|mat/, "mat"], [/meal/, "plate"], [/brooms?|mop/, "broom"], [/cars?|bus/, "car"], [/blocks?|block/, "square"], [/counters?|beads?|stones?/, "bead"] ] as [RegExp, PictureKind][]).filter(([pattern]) => pattern.test(cleanText)).map(([, kind]) => kind).filter((kind, index, all) => all.indexOf(kind) === index) : [];
@@ -357,7 +357,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     </>
   ) : null;
 
-  const shownCount = quantity || repeatedCount;
+  const shownCount = quantity || repeatedCount || literalDotCount || numeralCount;
   const showQuantity = !validArithmetic && !showPair && shownCount > 0 && shownCount <= 30;
   const showMaterialObjects = materialKinds.length > 1;
   const showNamedObject = !validArithmetic && !showQuantity && !showPair && !showMaterialObjects && illustrated && hasObjectWord;
@@ -368,7 +368,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       <span>{cleanText}</span>
       {showPicture && (
         <span className="gs-picture-math" aria-label="Picture representation of the original question" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, width: "fit-content", maxWidth: "100%", margin: "8px 0 8px 28px", padding: "8px 12px", border: "2px solid #e7b93e", borderRadius: 12, background: "#fff8df" }}>
-          {showPair ? renderPair() : validArithmetic && mode === "subtract" ? renderSubtraction() : validArithmetic && mode === "multiply" ? renderGroups(left, right) : validArithmetic && mode === "divide" ? renderGroups(right, Math.floor(left / right)) : validArithmetic ? <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}<span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span></> : showQuantity ? renderGroup(shownCount) : showMaterialObjects ? materialKinds.map((kind, index) => <ObjectPicture key={index} kind={kind} size={36} />) : showPattern ? colorWords.map((color, index) => <span key={index} style={{ filter: color === "red" ? "hue-rotate(300deg) saturate(1.4)" : color === "blue" ? "hue-rotate(170deg) saturate(1.5)" : color === "green" ? "hue-rotate(80deg) saturate(1.4)" : "hue-rotate(20deg) saturate(1.4)" }}><ObjectPicture kind={shapeWords[index] ?? visualKind} size={30} /></span>) : <ObjectPicture kind={visualKind} size={40} />}
+          {showPair ? renderPair() : validArithmetic && mode === "subtract" ? renderSubtraction() : validArithmetic && mode === "multiply" ? renderGroups(left, right) : validArithmetic && mode === "divide" ? renderGroups(right, Math.floor(left / right)) : validArithmetic ? <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}<span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span></> : showQuantity ? renderGroup(shownCount) : showMaterialObjects ? materialKinds.map((kind, index) => <ObjectPicture key={index} kind={kind} size={36} />) : showPattern ? (shapeWords.length ? shapeWords.map((shape, index) => <span key={index} style={{ filter: colorWords[index] === "red" ? "hue-rotate(300deg) saturate(1.4)" : colorWords[index] === "blue" ? "hue-rotate(170deg) saturate(1.5)" : colorWords[index] === "green" ? "hue-rotate(80deg) saturate(1.4)" : colorWords[index] === "yellow" ? "hue-rotate(20deg) saturate(1.4)" : undefined }}><ObjectPicture kind={shape} size={30} /></span>) : colorWords.map((color, index) => <span key={index} style={{ filter: color === "red" ? "hue-rotate(300deg) saturate(1.4)" : color === "blue" ? "hue-rotate(170deg) saturate(1.5)" : color === "green" ? "hue-rotate(80deg) saturate(1.4)" : "hue-rotate(20deg) saturate(1.4)" }}><ObjectPicture kind={visualKind} size={30} /></span>)) : <ObjectPicture kind={visualKind} size={40} />}
         </span>
       )}
     </span>
