@@ -206,9 +206,9 @@ export function QuestionsClient({
               })}
             </select>
             {selectedCategory && (
-              <div className={`mt-2 rounded-lg border px-3 py-2 text-xs font-bold ${EXAM_CATEGORY_DETAILS[selectedCategory].className}`}>
-                <span className="block tracking-wide">SELECTED: {selectedCategory}</span>
-                <span className="mt-0.5 block font-medium">{EXAM_CATEGORY_DETAILS[selectedCategory].description}</span>
+              <div className={`mt-2 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 px-4 py-3 text-amber-950 shadow-md ring-1 ring-amber-300/60 ${EXAM_CATEGORY_DETAILS[selectedCategory].className}`}>
+                <span className="block text-sm font-black uppercase tracking-[0.14em] underline decoration-2 underline-offset-4">SELECTED: {selectedCategory}</span>
+                <span className="mt-1 block text-xs font-bold">{EXAM_CATEGORY_DETAILS[selectedCategory].description}</span>
               </div>
             )}
           </div>
