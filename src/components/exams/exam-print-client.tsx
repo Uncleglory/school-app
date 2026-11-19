@@ -169,9 +169,15 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
 
 function Opt({ letter, text, illustrated }: { letter: string; text: string; illustrated: boolean }) {
   const hasObject = /apple|orange|mango|pawpaw|papaya|fish|banana|egg|book|pencil|pen\b|ball|star|cup|bowl|plate|spoon|crayon|bird|button|bead|stone|shoe|sock|umbrella|cat|dog|cow|goat|mat|map|bag|hen|hat|broom|soap|bell|circle|triangle|square|rectangle/i.test(text);
-  return <span className="gs-opt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{letter}. {illustrated && hasObject && <ObjectPicture kind={pictureKindFrom(text)} size={28} />}{text}</span>;
+  const quantityMatch = text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(?:red\s+|blue\s+|green\s+|yellow\s+)?(?:apples?|oranges?|mangoes?|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|bowls?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|shoes?|socks?)\b/i);
+  const quantity = quantityMatch ? Math.min(numberValue(quantityMatch[1]), 6) : 1;
+  return (
+    <span className="gs-opt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      {letter}. {illustrated && hasObject && Array.from({ length: quantity }, (_, index) => <ObjectPicture key={index} kind={pictureKindFrom(text)} size={24} />)}
+      {text}
+    </span>
+  );
 }
-
 function numberValue(value: string): number {
   const n = Number(value);
   if (Number.isFinite(n)) return n;
@@ -335,7 +341,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       <span>{cleanText}</span>
       {showPicture && (
         <span className="gs-picture-math" aria-label="Picture representation of the original question" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, width: "fit-content", maxWidth: "100%", margin: "8px 0 8px 28px", padding: "8px 12px", border: "2px solid #e7b93e", borderRadius: 12, background: "#fff8df" }}>
-          {showPair ? renderPair() : validArithmetic && mode === "subtract" ? renderSubtraction() : validArithmetic && mode === "multiply" ? renderGroups(left, right) : validArithmetic && mode === "divide" ? renderGroups(right, Math.floor(left / right)) : validArithmetic ? <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}<span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span></> : showQuantity ? renderGroup(shownCount) : showPattern ? colorWords.map((color, index) => <ObjectPicture key={index} kind="bead" size={30} />) : <ObjectPicture kind={visualKind} size={40} />}
+          {showPair ? renderPair() : validArithmetic && mode === "subtract" ? renderSubtraction() : validArithmetic && mode === "multiply" ? renderGroups(left, right) : validArithmetic && mode === "divide" ? renderGroups(right, Math.floor(left / right)) : validArithmetic ? <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}<span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span></> : showQuantity ? renderGroup(shownCount) : showPattern ? colorWords.map((color, index) => <span key={index} style={{ filter: color === "red" ? "hue-rotate(300deg) saturate(1.4)" : color === "blue" ? "hue-rotate(170deg) saturate(1.5)" : color === "green" ? "hue-rotate(80deg) saturate(1.4)" : "hue-rotate(20deg) saturate(1.4)" }}><ObjectPicture kind="bead" size={30} /></span>) : <ObjectPicture kind={visualKind} size={40} />}
         </span>
       )}
     </span>
