@@ -313,7 +313,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     : null;
   const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
   const literalDotCount = (cleanText.match(/●/g) ?? []).length;
-  const numeralMatch = cleanText.match(/numeral\\s+(\\d{1,2})/i);
+  const numeralMatch = cleanText.match(/numeral\s+(\d{1,2})/i);
   const numeralCount = numeralMatch ? Number(numeralMatch[1]) : 0;
   const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone|dot|dots)s?\s*(?:,\s*\1s?){2,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
