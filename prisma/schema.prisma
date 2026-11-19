@@ -6,3 +6,93 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// ───────── ENUMS ─────────
+
+enum Role {
+  ADMIN
+  TEACHER
+  STAFF
+  STUDENT
+  PARENT
+  LIBRARIAN
+  ACCOUNTANT
+  MANAGER
+  REGISTRAR
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum StudentStatus {
+  ACTIVE
+  GRADUATED
+  TRANSFERRED
+  SUSPENDED
+  WITHDRAWN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+  HALF_DAY
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  WAIVED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  MOBILE_MONEY
+  CHEQUE
+}
+
+enum MaterialType {
+  NOTE
+  ASSIGNMENT
+  SLIDE
+  PAST_PAPER
+  VIDEO
+  OTHER
+}
+
+enum LibraryItemType {
+  VIDEO
+  AUDIO
+  NOTES
+  TEXTBOOK
+  STORYBOOK
+  WORKSHEET
+  QUIZ
+  PICTURE
+  PRACTICAL
+  EXAM_PREP
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+  LOST
+}
+
+enum NotificationType {
+  ABSENCE_ALERT
+  STAFF_ABSENCE_ALERT
+  FEE_REMINDER
+  PAYMENT_RECEIVED
+  LIBRARY_DUE
+  GENERAL
+}
