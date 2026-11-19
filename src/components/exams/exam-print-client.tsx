@@ -75,12 +75,25 @@ function QNum({ n, large }: { n: number; large: boolean }) {
 type PictureKind =
   | "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star"
   | "cup" | "plate" | "crayon" | "bird" | "bead" | "button" | "spoon" | "mango"
-  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map" | "circle" | "triangle" | "square" | "rectangle" | "leg";
+  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map" | "circle" | "triangle" | "square" | "rectangle" | "leg" | "car" | "balloon";
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
   if (/plate has no oranges/.test(value)) return "plate";
   if (/umbrella/.test(value)) return "umbrella";
+  if (/bus|car|cars|vehicle/.test(value)) return "car";
+  if (/balloon|balloons/.test(value)) return "balloon";
+  if (/sandal|shoe|shoes/.test(value)) return "shoe";
+  if (/blanket|napkin|mat/.test(value)) return "mat";
+  if (/mop|broom/.test(value)) return "broom";
+  if (/school|book/.test(value)) return "book";
+  if (/meal|plate/.test(value)) return "plate";
+  if (/head|hand|ear|baby/.test(value)) return "person";
+  if (/foot|feet|legs?/.test(value)) return "leg";
+  if (/sun/.test(value)) return "star";
+  if (/block|blocks/.test(value)) return "square";
+  if (/dot|dots|bean|beans/.test(value)) return "bead";
+  if (/shell|shells/.test(value)) return "stone";
   if (/circle|no corners/.test(value)) return "circle";
   if (/triangle|3 sides|three sides/.test(value)) return "triangle";
   if (/square|four equal sides/.test(value)) return "square";
@@ -164,6 +177,8 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
       {kind === "square" && <rect x="7" y="7" width="34" height="34" rx="2" fill="#f87171" {...common}/>}
       {kind === "rectangle" && <rect x="4" y="12" width="40" height="24" rx="2" fill="#a78bfa" {...common}/>}
       {kind === "leg" && <><path d="M18 5h13l-2 22 7 9c2 4-1 7-5 7H14c-5 0-7-5-3-8l8-8Z" fill="#b7794a" {...common}/><path d="M13 36c5-2 11-2 18 0" fill="none" stroke="#754c24" strokeWidth="2"/></>}
+      {kind === "car" && <><path d="M6 27 11 15h24l7 12v11H6Z" fill="#60a5fa" {...common}/><path d="M13 16 9 27h30l-5-11Z" fill="#bfdbfe" stroke="#1d4ed8" strokeWidth="1.5"/><circle cx="15" cy="38" r="4" fill="#334155"/><circle cx="34" cy="38" r="4" fill="#334155"/></>}
+      {kind === "balloon" && <><path d="M24 5c-11 0-16 8-15 18 1 8 7 14 15 14s14-6 15-14C40 13 35 5 24 5Z" fill="#f472b6" {...common}/><path d="m21 37 3 6 3-6" fill="none" stroke="#754c24" strokeWidth="1.8"/><path d="M17 13c2-3 5-4 8-4" stroke="#fce7f3" strokeWidth="2" fill="none"/></>}
     </svg>
   );
 }
