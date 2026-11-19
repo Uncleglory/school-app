@@ -103,7 +103,8 @@ function pictureKindFrom(text: string): PictureKind {
   if (/cup|cups|bowl|bowls|mug/.test(value)) return "cup";
   if (/plate|plates/.test(value)) return "plate";
   if (/spoon|spoons/.test(value)) return "spoon";
-  if (/button|buttons/.test(value)) return "button";\n  if (/bead|beads|counter|counters|marble|marbles/.test(value)) return "bead";
+  if (/button|buttons/.test(value)) return "button";
+  if (/bead|beads|counter|counters|marble|marbles/.test(value)) return "bead";
   if (/shoe|shoes|sock|socks/.test(value)) return "shoe";
   if (/cat|kitten/.test(value)) return "cat";
   if (/dog|puppy/.test(value)) return "dog";
@@ -174,49 +175,70 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const arithmetic = illustrated
     ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s*(\\+|plus|−|minus|-|take away|less|subtract)\\s*(" + numeric + ")\\b", "i"))
     : null;
+
   let left = arithmetic ? numberValue(arithmetic[1]) : 0;
   let right = arithmetic ? numberValue(arithmetic[3]) : 0;
-  let operation = arithmetic?.[2]?.toLowerCase() ?? "";
+  const operation = arithmetic?.[2]?.toLowerCase() ?? "";
   let mode: "add" | "subtract" | "multiply" | "divide" | null = arithmetic
     ? (["+", "plus"].includes(operation) ? "add" : "subtract")
     : null;
+  let pairCounts: [number, number] | null = null;
+  let pairKinds: [PictureKind, PictureKind] | null = null;
+  let pairVisualMode: "add" | "compare" | null = null;
 
   if (illustrated && !arithmetic) {
     const contextSubtract = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gives?|gave|given|give|loses?|lost|take away)\\s+(?:away\\s+)?(" + numeric + ")", "i"));
     const contextAdd = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+([a-z]+).*?(?:gets?|get|receives?|received)\\s+(" + numeric + ")\\s+more", "i"));
     const contextAway = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+([a-z]+).*?(" + numeric + ")\\s+(?:are\\s+)?(?:given away|taken away|fly away)", "i"));
-    const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups)", "i"));
+    const shared = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+.*?shared equally between\\s+(" + numeric + ")\\s+(?:bowls|groups|plates|cups)", "i"));
+    const share = cleanText.match(new RegExp("\\bshare\\s+(" + numeric + ")\\s+[a-z]+ equally between\\s+(" + numeric + ")\\s+(?:plates|bowls|cups)", "i"));
     const groups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:bowls|groups|rows)\\s+have\\s+(" + numeric + ")\\s+[a-z]+\\s+in each", "i"));
     const half = cleanText.match(new RegExp("\\bhalf of\\s+(" + numeric + ")\\s+[a-z]+", "i"));
     const childGroups = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+children each need one\\s+([a-z]+)", "i"));
     const comparison = cleanText.match(new RegExp("\\bhas\\s+(" + numeric + ")\\s+[a-z]+.*?has\\s+(" + numeric + ")\\s+[a-z]+.*?(?:how many more|how many fewer|how many less)", "i"));
     const twoLengths = cleanText.match(/(\d{1,2})\s*cm.*?(\d{1,2})\s*cm.*?(?:how many|longer|shorter)/i);
-    const coloured = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+[a-z]+.*?(" + numeric + ")\\s+are [a-z]+.*?how many are not", "i"));\n    const pairAddition = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:(?:red|blue|green|yellow)\\s+)?([a-z]+)\\s+and\\s+(" + numeric + ")\\s+(?:(?:red|blue|green|yellow)\\s+)?([a-z]+).*?(?:altogether|in all)", "i"));\n    const basketCompare = cleanText.match(new RegExp("Basket A has (" + numeric + ")\\s+([a-z]+).*?Basket B has (" + numeric + ")\\s+([a-z]+)", "i"));\n    const share = cleanText.match(new RegExp("\\bshare\\s+(" + numeric + ")\\s+[a-z]+ equally between\\s+(" + numeric + ")\\s+(?:plates|bowls|cups)", "i"));
+    const pairAddition = cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(?:(?:red|blue|green|yellow)\\s+)?([a-z]+)\\s+and\\s+(" + numeric + ")\\s+(?:(?:red|blue|green|yellow)\\s+)?([a-z]+).*?(?:altogether|in all)", "i"));
+    const basketCompare = cleanText.match(new RegExp("Basket A has (" + numeric + ")\\s+([a-z]+).*?Basket B has (" + numeric + ")\\s+([a-z]+)", "i"));
+
     if (contextSubtract) { left = numberValue(contextSubtract[1]); right = numberValue(contextSubtract[3]); mode = "subtract"; }
+    else if (contextAdd) { left = numberValue(contextAdd[1]); right = numberValue(contextAdd[3]); mode = "add"; }
     else if (contextAway) { left = numberValue(contextAway[1]); right = numberValue(contextAway[3]); mode = "subtract"; }
     else if (shared) { left = numberValue(shared[1]); right = numberValue(shared[2]); mode = "divide"; }
+    else if (share) { left = numberValue(share[1]); right = numberValue(share[2]); mode = "divide"; }
     else if (groups) { left = numberValue(groups[1]); right = numberValue(groups[2]); mode = "multiply"; }
     else if (half) { left = numberValue(half[1]); right = 2; mode = "divide"; }
     else if (childGroups) { left = numberValue(childGroups[1]); right = 1; mode = "multiply"; }
     else if (comparison) { left = numberValue(comparison[1]); right = numberValue(comparison[2]); mode = "subtract"; }
     else if (twoLengths) { left = Number(twoLengths[1]); right = Number(twoLengths[2]); mode = "subtract"; }
-    else if (coloured) { left = numberValue(coloured[1]); right = numberValue(coloured[2]); mode = "subtract"; }\n    else if (share) { left = numberValue(share[1]); right = numberValue(share[2]); mode = "divide"; }\n    else if (pairAddition) { pairCounts = [numberValue(pairAddition[1]), numberValue(pairAddition[3])]; pairKinds = [pictureKindFrom(pairAddition[2]), pictureKindFrom(pairAddition[4])]; pairVisualMode = "add"; mode = "add"; left = pairCounts[0]; right = pairCounts[1]; }\n    else if (basketCompare) { pairCounts = [numberValue(basketCompare[1]), numberValue(basketCompare[3])]; pairKinds = [pictureKindFrom(basketCompare[2]), pictureKindFrom(basketCompare[4])]; pairVisualMode = "compare"; mode = null; }
+    else if (pairAddition) {
+      pairCounts = [numberValue(pairAddition[1]), numberValue(pairAddition[3])];
+      pairKinds = [pictureKindFrom(pairAddition[2]), pictureKindFrom(pairAddition[4])];
+      pairVisualMode = "add";
+      mode = "add";
+      left = pairCounts[0];
+      right = pairCounts[1];
+    } else if (basketCompare) {
+      pairCounts = [numberValue(basketCompare[1]), numberValue(basketCompare[3])];
+      pairKinds = [pictureKindFrom(basketCompare[2]), pictureKindFrom(basketCompare[4])];
+      pairVisualMode = "compare";
+    }
   }
 
-  let pairCounts: [number, number] | null = null;\n  let pairKinds: [PictureKind, PictureKind] | null = null;\n  let pairVisualMode: "add" | "compare" | null = null;\n  const kind = pictureKindFrom(cleanText);
-  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat)\b/i.test(cleanText);
+  const kind = pictureKindFrom(cleanText);
+  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat|hat|broom|soap|bell|bag|map)\b/i.test(cleanText);
   const quantityMatch = illustrated
-    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
+    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
   const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
-  const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book)s?\s*(?:,\s*\1s?){2,}/i);
+  const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone)s?\s*(?:,\s*\1s?){2,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const validArithmetic = !!mode && left > 0 && right > 0 && left <= 30 && right <= 30;
-  const renderGroup = (amount: number, crossedFrom = amount) => (
+  const showPair = !!pairCounts && !!pairKinds;
+  const renderGroup = (amount: number, crossedFrom = 0, objectKind: PictureKind = kind) => (
     <span className="gs-object-group">
       {Array.from({ length: amount }, (_, index) => (
         <span className={index >= amount - crossedFrom ? "gs-crossed-object" : ""} key={index}>
-          <ObjectPicture kind={kind} size={amount > 12 ? 24 : 36} />
+          <ObjectPicture kind={objectKind} size={amount > 12 ? 24 : 36} />
         </span>
       ))}
     </span>
@@ -230,25 +252,34 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       ))}
     </span>
   );
-  const renderPair = () => pairCounts && pairKinds ? <><span className="gs-picture-group">{renderGroup(pairCounts[0], 0).props.children && Array.from({ length: pairCounts[0] }, (_, index) => <ObjectPicture key={index} kind={pairKinds![0]} size={pairCounts![0] > 12 ? 24 : 36} />)}</span><span className="gs-picture-operator">{pairVisualMode === "compare" ? "vs" : "+"}</span><span className="gs-picture-group">{Array.from({ length: pairCounts[1] }, (_, index) => <ObjectPicture key={index} kind={pairKinds![1]} size={pairCounts![1] > 12 ? 24 : 36} />)}</span>{pairVisualMode === "add" && <span className="gs-picture-equals">= ?</span>}</> : null;\n  const renderGroups = (groupsCount: number, each: number) => (
+  const renderGroups = (groupsCount: number, each: number) => (
     <span className="gs-picture-groups">
-      {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each, 0)}</span>)}
+      {Array.from({ length: groupsCount }, (_, index) => <span className="gs-picture-group" key={index}>{renderGroup(each)}</span>)}
     </span>
   );
+  const renderPair = () => pairCounts && pairKinds ? (
+    <>
+      <span className="gs-picture-group">{renderGroup(pairCounts[0], 0, pairKinds[0])}</span>
+      <span className="gs-picture-operator">{pairVisualMode === "compare" ? "vs" : "+"}</span>
+      <span className="gs-picture-group">{renderGroup(pairCounts[1], 0, pairKinds[1])}</span>
+      {pairVisualMode === "add" && <span className="gs-picture-equals">= ?</span>}
+    </>
+  ) : null;
+
   const shownCount = quantity || repeatedCount;
-  const showQuantity = !validArithmetic && shownCount > 0 && shownCount <= 30;
-  const showNamedObject = !validArithmetic && !showQuantity && !pairCounts && illustrated && hasObjectWord;
+  const showQuantity = !validArithmetic && !showPair && shownCount > 0 && shownCount <= 30;
+  const showNamedObject = !validArithmetic && !showQuantity && !showPair && illustrated && hasObjectWord;
 
   return (
     <span className="gs-question-prompt">
       <span>{cleanText}</span>
-      {illustrated && validArithmetic && (
-        <span className="gs-picture-math" aria-label="Picture representation of the original arithmetic question">
-          {pairCounts && pairKinds ? renderPair() : mode === "subtract" ? renderSubtraction() : mode === "multiply" ? renderGroups(left, right) : mode === "divide" ? renderGroups(right, Math.floor(left / right)) : <>{renderGroup(left, 0)}<span className="gs-picture-operator">+</span>{renderGroup(right, 0)}</>}
-          {mode === "add" && <span className="gs-picture-equals">= ?</span>}
+      {illustrated && (validArithmetic || showPair) && (
+        <span className="gs-picture-math" aria-label="Picture representation of the original question">
+          {showPair ? renderPair() : mode === "subtract" ? renderSubtraction() : mode === "multiply" ? renderGroups(left, right) : mode === "divide" ? renderGroups(right, Math.floor(left / right)) : <>{renderGroup(left)}<span className="gs-picture-operator">+</span>{renderGroup(right)}</>}
+          {!showPair && mode === "add" && <span className="gs-picture-equals">= ?</span>}
         </span>
       )}
-      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(shownCount, 0)}</span>}
+      {showQuantity && <span className="gs-picture-math" aria-label="Countable object pictures">{renderGroup(shownCount)}</span>}
       {showNamedObject && <span className="gs-question-object"><ObjectPicture kind={kind} size={40} /></span>}
     </span>
   );
