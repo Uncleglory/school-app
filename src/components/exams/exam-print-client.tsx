@@ -75,15 +75,15 @@ function QNum({ n, large }: { n: number; large: boolean }) {
 type PictureKind =
   | "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star"
   | "cup" | "plate" | "crayon" | "bird" | "bead" | "button" | "spoon" | "mango"
-  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat";
+  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map";
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
-  if (/umbrella/.test(value)) return "umbrella";
+  if (/umbrella/.test(value)) return "umbrella";\n  if (/stone|stones/.test(value)) return "stone";\n  if (/hat/.test(value)) return "hat";\n  if (/broom/.test(value)) return "broom";\n  if (/soap/.test(value)) return "soap";\n  if (/bell/.test(value)) return "bell";\n  if (/sock/.test(value)) return "sock";\n  if (/bag/.test(value)) return "bag";\n  if (/map/.test(value)) return "map";
   if (/pawpaw|papaya/.test(value)) return "pawpaw";
   if (/mango/.test(value)) return "mango";
   if (/fish/.test(value)) return "fish";
-  if (/bird|birds|chick/.test(value)) return "bird";
+  if (/bird|birds|chick|hen/.test(value)) return "bird";
   if (/orange|oranges/.test(value)) return "orange";
   if (/banana|bananas/.test(value)) return "banana";
   if (/guava|apple|apples|fruit|date|dates|crayon|crayons/.test(value)) return /crayon/.test(value) ? "crayon" : "apple";
@@ -135,7 +135,7 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
       {kind === "cow" && <><path d="M9 17 5 8l11 4h16l11-4-4 12v16H9Z" fill="#fff" {...common}/><path d="M13 20c5-5 9 2 5 7-4 4-8-2-5-7Zm18 7c-3-5 2-9 6-5 3 4-2 9-6 5Z" fill="#334155"/><circle cx="18" cy="27" r="1.5"/><circle cx="30" cy="27" r="1.5"/><path d="M19 35c3 3 7 3 10 0" stroke="#be123c" strokeWidth="2" fill="none"/></>}
       {kind === "goat" && <><path d="M9 17 5 8l12 5h14l12-5-4 13v14c0 7-26 7-26 0Z" fill="#e5e7eb" {...common}/><path d="m15 13-3-8m21 8 3-8" stroke="#a16207" strokeWidth="2.5"/><circle cx="18" cy="26" r="1.8"/><circle cx="30" cy="26" r="1.8"/><path d="M21 34h6" stroke="#754c24" strokeWidth="2"/></>}
       {kind === "person" && <><circle cx="24" cy="11" r="8" fill="#b7794a" stroke="#754c24" strokeWidth="1.5"/><path d="M11 43c0-13 5-21 13-21s13 8 13 21Z" fill="#2563eb" {...common}/><path d="m18 29-7 9m19-9 7 9" stroke="#b7794a" strokeWidth="4" strokeLinecap="round"/></>}
-      {kind === "mat" && <><rect x="5" y="12" width="38" height="25" rx="3" fill="#a16207" {...common}/><path d="M11 15v19m7-19v19m7-19v19m7-19v19m7-19v19" stroke="#fef3c7" strokeWidth="2"/><path d="M5 19h38M5 29h38" stroke="#fef3c7" strokeWidth="1.5"/></>}
+      {kind === "mat" && <><rect x="5" y="12" width="38" height="25" rx="3" fill="#a16207" {...common}/><path d="M11 15v19m7-19v19m7-19v19m7-19v19m7-19v19" stroke="#fef3c7" strokeWidth="2"/><path d="M5 19h38M5 29h38" stroke="#fef3c7" strokeWidth="1.5"/></>}\n      {kind === "stone" && <><path d="M7 30 13 14l13-6 13 10 3 14-12 9-18-3Z" fill="#9ca3af" {...common}/><path d="m15 18 8-5m-7 15 17 4" stroke="#e5e7eb" strokeWidth="2"/></>}\n      {kind === "hat" && <><path d="M8 30c2-12 8-19 16-19s14 7 16 19Z" fill="#f59e0b" {...common}/><path d="M5 30h38v7H5Z" fill="#92400e" {...common}/></>}\n      {kind === "broom" && <><path d="M12 5 35 34" stroke="#92400e" strokeWidth="4" strokeLinecap="round"/><path d="m26 29 13 9-5 5-14-9Z" fill="#facc15" {...common}/><path d="m23 31 11 10m-15-7 10 10" stroke="#a16207" strokeWidth="1.5"/></>}\n      {kind === "soap" && <><rect x="7" y="13" width="34" height="25" rx="9" fill="#93c5fd" {...common}/><path d="M15 21c5-4 12-4 18 0" stroke="#fff" strokeWidth="2" fill="none"/></>}\n      {kind === "bell" && <><path d="M11 33h26l-4-5V20a9 9 0 0 0-18 0v8Z" fill="#facc15" {...common}/><path d="M20 38c1 5 7 5 8 0" fill="none" stroke="#92400e" strokeWidth="2"/><path d="M24 8V4" stroke="#92400e" strokeWidth="2"/></>}\n      {kind === "sock" && <><path d="M13 7h17v18c0 4 4 6 10 7 4 1 4 9-2 9H14c-5 0-7-5-3-9l4-4Z" fill="#f472b6" {...common}/><path d="M13 14h17" stroke="#fff" strokeWidth="3"/></>}\n      {kind === "bag" && <><rect x="9" y="15" width="30" height="28" rx="5" fill="#60a5fa" {...common}/><path d="M17 16v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#754c24" strokeWidth="2.5"/><path d="M18 27h12v9H18Z" fill="#bfdbfe" stroke="#1d4ed8" strokeWidth="1.5"/></>}\n      {kind === "map" && <><path d="m5 12 12-5 14 5 12-5v29l-12 5-14-5-12 5Z" fill="#86efac" {...common}/><path d="M17 7v29m14-24v29" stroke="#166534" strokeWidth="1.5"/><path d="m11 30 6-7 6 4 5-9 5 4" fill="none" stroke="#2563eb" strokeWidth="2"/></>}
     </svg>
   );
 }
