@@ -75,7 +75,7 @@ function QNum({ n, large }: { n: number; large: boolean }) {
 type PictureKind =
   | "apple" | "orange" | "fish" | "ball" | "banana" | "egg" | "book" | "pencil" | "star"
   | "cup" | "plate" | "crayon" | "bird" | "bead" | "button" | "spoon" | "mango"
-  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map" | "circle" | "triangle" | "square" | "rectangle" | "leg" | "car" | "balloon";
+  | "pawpaw" | "shoe" | "umbrella" | "cat" | "dog" | "cow" | "goat" | "person" | "mat" | "stone" | "hat" | "broom" | "soap" | "bell" | "sock" | "bag" | "map" | "circle" | "triangle" | "square" | "rectangle" | "leg" | "car" | "balloon" | "finger";
 
 function pictureKindFrom(text: string): PictureKind {
   const value = text.toLowerCase();
@@ -89,6 +89,7 @@ function pictureKindFrom(text: string): PictureKind {
   if (/school|book/.test(value)) return "book";
   if (/meal|plate/.test(value)) return "plate";
   if (/head|hand|ear|baby/.test(value)) return "person";
+  if (/finger|fingers/.test(value)) return "finger";
   if (/foot|feet|legs?/.test(value)) return "leg";
   if (/sun/.test(value)) return "star";
   if (/block|blocks/.test(value)) return "square";
@@ -178,6 +179,7 @@ function ObjectPicture({ kind, size = 42 }: { kind: PictureKind; size?: number }
       {kind === "rectangle" && <rect x="4" y="12" width="40" height="24" rx="2" fill="#a78bfa" {...common}/>}
       {kind === "leg" && <><path d="M18 5h13l-2 22 7 9c2 4-1 7-5 7H14c-5 0-7-5-3-8l8-8Z" fill="#b7794a" {...common}/><path d="M13 36c5-2 11-2 18 0" fill="none" stroke="#754c24" strokeWidth="2"/></>}
       {kind === "car" && <><path d="M6 27 11 15h24l7 12v11H6Z" fill="#60a5fa" {...common}/><path d="M13 16 9 27h30l-5-11Z" fill="#bfdbfe" stroke="#1d4ed8" strokeWidth="1.5"/><circle cx="15" cy="38" r="4" fill="#334155"/><circle cx="34" cy="38" r="4" fill="#334155"/></>}
+      {kind === "finger" && <><path d="M18 42c-3-1-5-4-5-8V19c0-3 5-3 5 0v8-17c0-4 6-4 6 0v16-20c0-4 6-4 6 0v20-15c0-4 6-4 6 0v18c0 8-5 13-13 13Z" fill="#f6c49b" stroke="#8b5e3c" strokeWidth="1.8" strokeLinejoin="round"/><path d="M19 34c5 2 10 2 15 0" fill="none" stroke="#d49a73" strokeWidth="1.5"/></>}
       {kind === "balloon" && <><path d="M24 5c-11 0-16 8-15 18 1 8 7 14 15 14s14-6 15-14C40 13 35 5 24 5Z" fill="#f472b6" {...common}/><path d="m21 37 3 6 3-6" fill="none" stroke="#754c24" strokeWidth="1.8"/><path d="M17 13c2-3 5-4 8-4" stroke="#fce7f3" strokeWidth="2" fill="none"/></>}
     </svg>
   );
@@ -204,7 +206,7 @@ function numberValue(value: string): number {
   return words[value.toLowerCase()] ?? 0;
 }
 
-function QuestionPrompt({ text, illustrated }: { text: string; illustrated: boolean }) {
+function QuestionPrompt({ text, illustrated, numberVisual = false }: { text: string; illustrated: boolean; numberVisual?: boolean }) {
   const cleanText = text.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
   const numeric = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d{1,2})";
   const arithmetic = illustrated
@@ -299,7 +301,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     }
   }
 
-  const shapeCue = /3\s+straight sides|three straight sides|3 sides|three sides/i.test(cleanText)
+  const shapeCue = /round|3\s+straight sides|three straight sides|3 sides|three sides/i.test(cleanText)
     ? "triangle"
     : /no corners/i.test(cleanText)
       ? "circle"
@@ -307,7 +309,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
         ? "square"
         : null;
   if (shapeCue) visualKind = shapeCue;
-  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat|hat|broom|soap|bell|bag|map|circle|triangle|square|rectangle|blocks?|dots?|beans?|cars?|balloons?|legs?|shells?|bus|sandal|blanket|mop|school|head|hand|ear|foot|sun)\b/i.test(cleanText) || !!shapeCue;
+  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat|hat|broom|soap|bell|bag|map|circle|triangle|square|rectangle|blocks?|dots?|beans?|cars?|balloons?|legs?|shells?|bus|sandal|blanket|mop|school|head|hand|ear|foot|finger|fingers|sun)\b/i.test(cleanText) || !!shapeCue;
   const quantityMatch = illustrated
     ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|counters?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|dots?|beans?|blocks?|cars?|balloons?|legs?|shells?)\\b", "i"))
     : null;
@@ -315,7 +317,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const literalDotCount = (cleanText.match(/●/g) ?? []).length;
   const numeralMatch = cleanText.match(/numeral\s+(\d{1,2})/i);
   const numeralCount = numeralMatch ? Number(numeralMatch[1]) : 0;
-  const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone|dot|dots)s?\s*(?:,\s*\1s?){2,}/i);
+  const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone|dot|dots|finger)s?\b(?:\s*,\s*\b\1s?\b){1,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const colorWords = [...cleanText.matchAll(/\b(red|blue|green|yellow)\b/gi)].map((match) => match[1].toLowerCase());
   const shapeWords = [...cleanText.matchAll(/\b(circle|square|triangle|rectangle|star)\b/gi)].map((match) => match[1].toLowerCase() as PictureKind);
@@ -371,6 +373,10 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   const showMaterialObjects = materialKinds.length > 1;
   const showNamedObject = !validArithmetic && !showQuantity && !showPair && !showMaterialObjects && illustrated && hasObjectWord;
   const showPicture = illustrated && (validArithmetic || showPair || showQuantity || showNamedObject || showPattern || showMaterialObjects);
+  const sequence = numberVisual ? cleanText.match(/(?:after|next after)\s+(\d{1,2})/i) ?? cleanText.match(/before\s+(\d{1,2})/i) : null;
+  const sequenceStart = sequence ? Number(sequence[1]) + (/before/i.test(cleanText) ? -1 : 0) : 0;
+  const firstNumber = cleanText.match(/\b(\d{1,2})\b/);
+  const showNumberCue = illustrated && numberVisual && !showPicture;
 
   return (
     <span className="gs-question-prompt">
@@ -380,6 +386,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
           {showPair ? renderPair() : validArithmetic && mode === "subtract" ? renderSubtraction() : validArithmetic && mode === "multiply" ? renderGroups(left, right) : validArithmetic && mode === "divide" ? renderGroups(right, Math.floor(left / right)) : validArithmetic ? <>{renderGroup(left)}<span className="gs-picture-operator" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>+</span>{renderGroup(right)}<span className="gs-picture-equals" style={{ fontSize: 24, fontWeight: 800, color: "#1e3a8a" }}>= ?</span></> : showQuantity ? renderGroup(shownCount) : showMaterialObjects ? materialKinds.map((kind, index) => <ObjectPicture key={index} kind={kind} size={36} />) : showPattern ? (shapeWords.length ? shapeWords.map((shape, index) => <span key={index} style={{ filter: colorWords[index] === "red" ? "hue-rotate(300deg) saturate(1.4)" : colorWords[index] === "blue" ? "hue-rotate(170deg) saturate(1.5)" : colorWords[index] === "green" ? "hue-rotate(80deg) saturate(1.4)" : colorWords[index] === "yellow" ? "hue-rotate(20deg) saturate(1.4)" : undefined }}><ObjectPicture kind={shape} size={30} /></span>) : colorWords.map((color, index) => <span key={index} style={{ filter: color === "red" ? "hue-rotate(300deg) saturate(1.4)" : color === "blue" ? "hue-rotate(170deg) saturate(1.5)" : color === "green" ? "hue-rotate(80deg) saturate(1.4)" : "hue-rotate(20deg) saturate(1.4)" }}><ObjectPicture kind={visualKind} size={30} /></span>)) : <ObjectPicture kind={visualKind} size={40} />}
         </span>
       )}
+      {showNumberCue && <span className="gs-picture-math" aria-label="Number visual" style={{ display: "flex", alignItems: "center", gap: 10, width: "fit-content", margin: "8px 0 8px 28px", padding: "8px 12px", border: "2px solid #e7b93e", borderRadius: 12, background: "#fff8df" }}>{sequence ? <><span style={{ fontSize: 26, fontWeight: 800, color: "#1e3a8a" }}>{sequenceStart}</span><span style={{ fontSize: 24, color: "#1e3a8a" }}>→</span><span style={{ fontSize: 26, fontWeight: 800, color: "#1e3a8a" }}>{sequenceStart + 1}</span></> : <><span style={{ fontSize: 12, fontWeight: 700, color: "#92400e" }}>NUMBER IDEA</span>{firstNumber ? <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 42, height: 42, borderRadius: 9, background: KID_COLORS[Number(firstNumber[1]) % KID_COLORS.length], color: "#fff", fontSize: 27, fontWeight: 900, padding: "0 8px" }}>{firstNumber[1]}</span> : <span style={{ display: "inline-flex", gap: 5 }}>{[1,2,3].map(n => <span key={n} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 8, background: KID_COLORS[n-1], color: "#fff", fontWeight: 800 }}>{n}</span>)}</span>}</>}</span>}
     </span>
   );
 }
@@ -391,6 +398,7 @@ function PaperBody({
   large: boolean;
 }) {
   const countingSubject = /number work|quantitative|verbal reasoning|letter work|phonics|english|mathematics|math|numeracy/i.test(paper.subject.name);
+  const numberVisual = /number work|quantitative|numeracy|mathematics|math/i.test(paper.subject.name);
 
   return (
     <div
@@ -500,7 +508,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} />{" "}
+                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} numberVisual={numberVisual} />{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
@@ -553,7 +561,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} />{" "}
+                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} numberVisual={numberVisual} />{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
