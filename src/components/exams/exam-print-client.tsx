@@ -290,8 +290,8 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
       mode = "add";
       left = pairCounts[0];
       right = pairCounts[1];
-    } else if (basketCompare || groupCompare) {
-      const pair = basketCompare ?? groupCompare!;
+    } else if (basketCompare || groupCompare || numberedGroups || bowlCompare) {
+      const pair = basketCompare ?? groupCompare ?? numberedGroups ?? bowlCompare!;
       pairCounts = [numberValue(pair[1]), numberValue(pair[3])];
       pairKinds = [pictureKindFrom(pair[2]), pictureKindFrom(pair[4])];
       pairLabels = basketCompare ? ["Basket A", "Basket B"] : groupCompare ? ["Group A", "Group B"] : numberedGroups ? ["Group 1", "Group 2"] : ["Bowl 1", "Bowl 2"];
