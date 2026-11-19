@@ -182,7 +182,7 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
     ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
   const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
-  const repeatedObjects = cleanText.match(/\\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book)s?\\s*(?:,\\s*\\1s?){2,}/i);
+  const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book)s?\s*(?:,\s*\1s?){2,}/i);
   const repeatedCount = repeatedObjects ? repeatedObjects[0].split(",").length : 0;
   const validArithmetic = !!mode && left > 0 && right > 0 && left <= 30 && right <= 30;
   const renderGroup = (amount: number, crossedFrom = amount) => (
