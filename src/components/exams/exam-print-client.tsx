@@ -225,9 +225,9 @@ function QuestionPrompt({ text, illustrated }: { text: string; illustrated: bool
   }
 
   const kind = pictureKindFrom(cleanText);
-  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat|hat|broom|soap|bell|bag|map)\b/i.test(cleanText);
+  const hasObjectWord = /\b(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|counters?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?|umbrella|mat|hat|broom|soap|bell|bag|map)\b/i.test(cleanText);
   const quantityMatch = illustrated
-    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
+    ? cleanText.match(new RegExp("\\b(" + numeric + ")\\s+(apples?|oranges?|mango|pawpaw|papaya|fish|bananas?|eggs?|books?|pencils?|pens?|balls?|stars?|cups?|plates?|spoons?|crayons?|birds?|stones?|counters?|beads?|buttons?|marbles?|guavas?|dates?|bowls?|children|cats?|dogs?|cows?|goats?|shoes?|socks?)\\b", "i"))
     : null;
   const quantity = quantityMatch ? numberValue(quantityMatch[1]) : 0;
   const repeatedObjects = cleanText.match(/\b(button|star|fish|apple|orange|ball|bead|beads|pencil|spoon|cup|egg|book|stone)s?\s*(?:,\s*\1s?){2,}/i);
@@ -454,7 +454,7 @@ function PaperBody({
                     large ? "text-base" : "text-sm"
                   }`}
                 >
-                  <QNum n={q.number} large={large} />{q.questionText}{" "}
+                  <QNum n={q.number} large={large} /><QuestionPrompt text={q.questionText} illustrated={large && countingSubject} />{" "}
                   <span className="font-normal text-gray-500">
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
