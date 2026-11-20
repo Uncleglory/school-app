@@ -857,7 +857,13 @@ const THEORY_ICON: Record<string, string> = {
 
 function theoryPicture(text: string): Picture | null {
   const t = text.toLowerCase();
-  const countMatch = /\b(?:draw|colour|color|make|show)\s+(?:exactly\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|twelve|1\d|20|\d)\s+(circles?|stars?|sticks?|lines?|balls?|apples?|flowers?|balloons?|blocks?|counters?|dots?|leaves?)\b/i.exec(text);
+  if (/draw (?:one|a) (?:big|large) circle and (?:one|a) (?:small|little) circle/i.test(text)) {
+    return { kind: "scene", icons: ["🔵", "⚪"] };
+  }
+  if (/draw (?:one|a) circle and (?:one|a) triangle/i.test(text)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  }
+  const countMatch = /\b(?:draw|colour|color|make|show)\s+(?:exactly\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|twelve|1\d|20|\d)\s+(?:(?:round|short|large|small|real|outlined|printed)\s+)?(circles?|stars?|sticks?|lines?|balls?|apples?|flowers?|balloons?|blocks?|counters?|dots?|leaves?)\b/i.exec(text);
   if (countMatch) {
     const n = smallNumber(countMatch[1]);
     const noun = singularNoun(countMatch[2]);
