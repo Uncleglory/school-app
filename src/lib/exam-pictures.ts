@@ -104,12 +104,25 @@ const NOUN_ICON: Record<string, string> = {
   fan: "🪭", sock: "🧦", cap: "🧢", tap: "🚰", map: "🗺️", pen: "🖊️",
   sponge: "🧽", pillow: "🛏️", drum: "🥁", mouse: "🐭", sheep: "🐑", duck: "🦆", horse: "🐴",
   eye: "👁️", sad: "😢", tired: "🥱", run: "🏃", jump: "🦘",
+  bean: "🫘", beans: "🫘", crayon: "🖍️", crayons: "🖍️", bead: "📿", beads: "📿",
+  marble: "🔵", marbles: "🔵", guava: "🍐", guavas: "🍐", date: "🌴", dates: "🌴",
+  ribbon: "🎀", string: "🧵", straw: "🥤", bottle: "🍼", bowl: "🥣", bowls: "🥣",
+  balloon: "🎈", balloons: "🎈", plate: "🍽️", plates: "🍽️", key: "🔑", keys: "🔑",
+  teddy: "🧸", ice: "🧊", cold: "❄️", hot: "🔥", night: "🌙", morning: "🌅",
+  afternoon: "☀️", parents: "👨‍👩‍👧‍👦", toys: "🧸", teacher: "🧑‍🏫",
+  friend: "🤝", pawpaw: "🍈", leaf: "🍃", tree: "🌳", mop: "🧹", bed: "🛏️",
+  mat: "🧘", calf: "🐄", puppy: "🐶", chick: "🐥", knee: "🦵", pond: "🪷",
+  kennel: "🐕", nest: "🪺", stable: "🐴", umbrella: "☂️", sunshine: "☀️",
+  snow: "❄️", lunch: "🍱", lunchtime: "🍱", soup: "🥣", clothes: "👕",
+  lock: "🔒", farm: "🚜", rope: "🪢", pencil: "✏️", counter: "🔵", counters: "🔵",
 };
 
 const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5,
   six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
 };
 
 const LOWER_CLASS = /^(creche|kg\s*\d|nursery\s*\d)/i;
@@ -288,7 +301,7 @@ const isBlank = (t: string) => /^_+$/.test(t);
 
 const ruleSequence: Rule = (c) => {
   const m =
-    /^(Missing number:|Next number:|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
+    /^(Missing number:|Next number:|What number is missing\?|What number comes next\?|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
       c.text
     );
   if (!m) return null;
@@ -341,7 +354,10 @@ const ruleShapeCount: Rule = (c) => {
 
 const ruleShapeWords: Rule = (c) => {
   if (!/\bshape\b/i.test(c.text)) return null;
-  const first = c.opts.slice(0, 3).map((o) => o.toLowerCase());
+  const four = c.opts.slice(0, 4).map((o) => o.toLowerCase());
+  const first = four.length === 4 && four.every((o) => (SHAPE_WORDS as string[]).includes(o))
+    ? four
+    : c.opts.slice(0, 3).map((o) => o.toLowerCase());
   if (first.length < 3 || !first.every((o) => (SHAPE_WORDS as string[]).includes(o))) return null;
   return {
     text: stripEmoji(c.text),
@@ -585,7 +601,7 @@ const ruleTextCount: Rule = (c) => {
 };
 
 const ruleTextCompare: Rule = (c) => {
-  const m = /Group (?:A|1) has (\d+) ([a-z]+)\.\s*Group (?:B|2) has (\d+) ([a-z]+)\.?/i.exec(c.text);
+  const m = /(?:Group|Tower) (?:A|1) has (\d+) ([a-z]+)[,.]\s*(?:Group|Tower) (?:B|2) has (\d+) ([a-z]+)[,.]?/i.exec(c.text);
   if (!m) return null;
   const nounA = singularNoun(m[2]);
   const nounB = singularNoun(m[4]);
@@ -627,7 +643,7 @@ const ruleStorySum: Rule = (c) => {
 };
 
 const ruleWordOptionPictures: Rule = (c) => {
-  if (!/\b(which word|which animal|which object|which colour|which color|which vehicle|which body part)\b/i.test(c.text)) return null;
+  if (!/\b(which word|which animal|which object|which colour|which color|which vehicle|which body part|which one is not an animal|which one can fly)\b/i.test(c.text)) return null;
   const options = c.opts.slice(0, 4);
   if (options.length < 3) return null;
   const items = options.map((option, index) => {
@@ -645,15 +661,138 @@ const ruleWordOptionPictures: Rule = (c) => {
   };
 };
 
+const ruleCountFromPrompt: Rule = (c) => {
+  if (!/count|how many|which number matches/i.test(c.text) || /not red|not (?:a )?red/i.test(c.text)) return null;
+  const matches = c.text.matchAll(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(red|blue|green|yellow|orange|purple|pink)\s+)?(?:real\s+)?([a-z]+)\b/gi);
+  for (const match of matches) {
+    const noun = singularNoun(match[3]);
+    const colour = match[2]?.toLowerCase();
+    const icon = colour && noun === "ball" ? NOUN_ICON[colour] : NOUN_ICON[noun];
+    const n = smallNumber(match[1]);
+    if (!icon || !Number.isInteger(n) || n < 1 || n > 20) continue;
+    return { picture: { kind: "count", groups: [{ icon, n }] } };
+  }
+  return null;
+};
+
+const ruleColourBallRow: Rule = (c) => {
+  if (!/how many (?:real )?balls? (?:are|is) in the row/i.test(c.text)) return null;
+  const colours = [...c.text.matchAll(/(?:one|1) (red|blue|green|yellow) balls?/gi)].map((m) => m[1].toLowerCase());
+  if (colours.length < 2) return null;
+  return { picture: { kind: "count", groups: colours.map((colour) => ({ icon: NOUN_ICON[colour], n: 1 })) } };
+};
+
+const ruleDotRows: Rule = (c) => {
+  const m = /first row has (\d+) dots? and the second row has (\d+) dots?/i.exec(c.text);
+  if (!m || !/altogether|in all/i.test(c.text)) return null;
+  const x = Number(m[1]), y = Number(m[2]);
+  if (x < 1 || y < 1 || x > 12 || y > 12 || x + y > 20) return null;
+  const a = { icon: "⚫", n: x }, b = { icon: "⚫", n: y };
+  return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
+};
+
+const ruleNaturalMath: Rule = (c) => {
+  const m = /(?:What is|What is the answer to)\s*(\d+)\s*(\+|−|-|take away)\s*(\d+)\??/i.exec(c.text);
+  if (!m) return null;
+  const x = Number(m[1]), y = Number(m[3]);
+  const op: "+" | "-" = m[2] === "+" ? "+" : "-";
+  if (x < 1 || y < 1 || x > 20 || y > 20 || (op === "-" && y > x) || (op === "+" && x + y > 20)) return null;
+  const a = { icon: "🔵", n: x }, b = { icon: "🔴", n: y };
+  return { picture: { kind: "sum", op, a, b }, answerPicture: { kind: "sum", op, a, b, result: op === "+" ? x + y : x - y } };
+};
+
+const ruleNumberWord: Rule = (c) => {
+  const m = /Which word names (?:the numeral|the number)?\s*(\d+)\?/i.exec(c.text);
+  if (!m) return null;
+  return { picture: { kind: "sequence", cells: [{ text: m[1], blank: false }] } };
+};
+
+const ruleNaturalStory: Rule = (c) => {
+  let m = /(?:A child|[A-Z][a-z]+) has (\d+) ([a-z]+) and gets (\d+) more/i.exec(c.text);
+  if (m) {
+    const icon = NOUN_ICON[singularNoun(m[2])], x = Number(m[1]), y = Number(m[3]);
+    if (icon && x > 0 && y > 0 && x <= 20 && y <= 20 && x + y <= 20) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
+    }
+  }
+
+  m = /There are (\d+) ([a-z]+)(?: on [^.]+)?\.\s*(\w+) are given away/i.exec(c.text);
+  if (!m) m = /There are (\d+) ([a-z]+)(?: on [^.]+)?\.\s*(\w+) fly away/i.exec(c.text);
+  if (m) {
+    const icon = NOUN_ICON[singularNoun(m[2])], x = Number(m[1]), y = smallNumber(m[3]);
+    if (icon && x > 0 && y > 0 && x <= 20 && y <= 20 && y <= x) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "-", a, b }, answerPicture: { kind: "sum", op: "-", a, b, result: x - y } };
+    }
+  }
+
+  m = /([A-Z][a-z]+) has (\d+) ([a-z]+)\.\s*[A-Z][a-z]+ has (\d+) ([a-z]+)\.\s*How many more/i.exec(c.text);
+  if (m && singularNoun(m[3]) === singularNoun(m[5])) {
+    const icon = NOUN_ICON[singularNoun(m[3])], x = Number(m[2]), y = Number(m[4]);
+    if (icon && x > y && x <= 20 && y > 0) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "-", a, b }, answerPicture: { kind: "sum", op: "-", a, b, result: x - y } };
+    }
+  }
+  return null;
+};
+
+const ruleMixedAddition: Rule = (c) => {
+  const m = /There are (\d+) ([a-z]+) and (\d+) ([a-z]+).*altogether/i.exec(c.text);
+  if (!m) return null;
+  const iconA = NOUN_ICON[singularNoun(m[2])], iconB = NOUN_ICON[singularNoun(m[4])];
+  const x = Number(m[1]), y = Number(m[3]);
+  if (!iconA || !iconB || x < 1 || y < 1 || x > 10 || y > 10 || x + y > 20) return null;
+  const a = { icon: iconA, n: x }, b = { icon: iconB, n: y };
+  return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
+};
+
+const ruleRepeatedGroups: Rule = (c) => {
+  const m = /(\d+|one|two|three|four|five|six|seven|eight|nine|ten) bowls? have (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+) in each bowl/i.exec(c.text);
+  if (!m) return null;
+  const times = smallNumber(m[1]), per = smallNumber(m[2]), icon = NOUN_ICON[singularNoun(m[3])];
+  if (!icon || times < 2 || times > 6 || per < 1 || per > 10) return null;
+  return { picture: { kind: "groups", icon, per, times }, answerPicture: { kind: "groups", icon, per, times, total: true } };
+};
+
+const ruleBowlCompare: Rule = (c) => {
+  const m = /One bowl has (\d+) ([a-z]+)\.\s*Another bowl has (\d+) ([a-z]+)/i.exec(c.text);
+  if (!m) return null;
+  const noun = singularNoun(m[2]);
+  if (noun !== singularNoun(m[4]) || !NOUN_ICON[noun]) return null;
+  const a = { icon: NOUN_ICON[noun], n: Number(m[1]) }, b = { icon: NOUN_ICON[noun], n: Number(m[3]) };
+  if (a.n < 1 || b.n < 1 || a.n > 20 || b.n > 20) return null;
+  const winner = /more/i.test(c.text) ? (a.n === b.n ? "same" : a.n > b.n ? "A" : "B") : undefined;
+  return { picture: { kind: "compare", a, b }, answerPicture: winner ? { kind: "compare", a, b, winner } : null };
+};
+
+const ruleColorPattern: Rule = (c) => {
+  const m = /(?:Complete the pattern:|colour pattern goes)\s*((?:(?:red|blue|green|yellow|orange|purple|pink),?\s*){3,8})(?:__|_+|\.\.\.)/i.exec(c.text);
+  if (!m) return null;
+  const items = m[1].match(/red|blue|green|yellow|orange|purple|pink/gi) ?? [];
+  if (items.length < 3) return null;
+  return { picture: { kind: "swatches", items, blankLast: true } };
+};
+
 const RULES: Rule[] = [
-  ruleTextCount,
   ruleTextCompare,
+  ruleBowlCompare,
   ruleStorySum,
+  ruleNaturalStory,
+  ruleMixedAddition,
+  ruleRepeatedGroups,
+  ruleColorPattern,
+  ruleDotRows,
+  ruleColourBallRow,
+  ruleNaturalMath,
+  ruleWordSum,
+  ruleTextCount,
+  ruleNumberWord,
   ruleWordOptionPictures,
   ruleCount,
   ruleCompare,
   ruleSum,
-  ruleWordSum,
   ruleBareSum,
   ruleCountAloud,
   ruleGroups,
@@ -673,6 +812,7 @@ const RULES: Rule[] = [
   ruleOdd,
   ruleBigger,
   ruleLetter,
+  ruleCountFromPrompt,
   ruleScene,
 ];
 
