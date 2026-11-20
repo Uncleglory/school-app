@@ -841,7 +841,7 @@ const THEORY_ICON: Record<string, string> = {
   apple: "🍎", banana: "🍌", orange: "🍊", mango: "🥭", ball: "⚽",
   cat: "🐱", dog: "🐶", hen: "🐔", cow: "🐄", fish: "🐟",
   pen: "🖊️", cap: "🧢", mat: "🧘", car: "🚗", bus: "🚌",
-  basket: "🧺", crayon: "🖍️", counter: "🔵", counters: "🔵",
+  basket: "🧺", counter: "🔵", counters: "🔵",
 };
 
 function theoryPicture(text: string): Picture | null {
