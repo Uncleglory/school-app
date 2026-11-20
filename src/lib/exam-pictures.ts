@@ -301,7 +301,7 @@ const isBlank = (t: string) => /^_+$/.test(t);
 
 const ruleSequence: Rule = (c) => {
   const m =
-    /^(Missing number:|Next number:|What number is missing\\?|What number comes next\\?|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
+    /^(Missing number:|Next number:|What number is missing\?|What number comes next\?|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
       c.text
     );
   if (!m) return null;
