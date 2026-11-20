@@ -423,3 +423,30 @@ test("word, animal, colour and object choices show four labelled picture options
   const object = view("Nursery 2", "Which object makes a ringing sound when it is rung?", ["bell", "blanket", "cup", "shoe"], "A");
   assert.equal(must(object.picture, "cards").items[0].icon, "🔔");
 });
+
+
+test("production wording variants for dots, stars and numbered groups are illustrated", () => {
+  const dots = view("KG 1", "Count the dots: one dot, one dot, one dot, one dot, one dot. How many dots are there?");
+  assert.equal(must(dots.picture, "count").groups[0].n, 5);
+
+  const stars = view("Nursery 1", "Count these stars: star, star, star, star, star.");
+  assert.equal(must(stars.picture, "count").groups[0].icon, "⭐");
+  assert.equal(must(stars.picture, "count").groups[0].n, 5);
+
+  const numbered = view("Creche", "Which group has more cups? Group 1 has 2 cups. Group 2 has 4 cups.", ["Group 1", "Group 2", "Both", NONE], "B");
+  const groups = must(numbered.picture, "compare");
+  assert.equal(groups.a.n, 2);
+  assert.equal(groups.b.n, 4);
+  assert.equal(must(numbered.answerPicture, "compare").winner, "B");
+});
+
+test("word-choice illustrations include production vocabulary beyond the first pilot", () => {
+  const livingWater = view("Creche", "Which animal lives in water?", ["Cat", "Dog", "Fish", "Hen"], "C");
+  assert.equal(must(livingWater.picture, "cards").items[2].icon, "🐟");
+
+  const fly = view("KG 1", "Which animal can fly?", ["Fish", "Goat", "Dog", "Bird"], "D");
+  assert.equal(must(fly.picture, "cards").items[3].icon, "🐦");
+
+  const colour = view("KG 1", "Which word is a colour?", ["Table", "Spoon", "Bag", "Yellow"], "D");
+  assert.equal(must(colour.picture, "cards").items[3].icon, "🟡");
+});
