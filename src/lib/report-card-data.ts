@@ -65,8 +65,10 @@ export async function loadReportCardData(opts: {
     (a: { id: string; name: string }, b: { id: string; name: string }) =>
       classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
   );
-  const termRow = terms.find((t) => t.id === opts.termId) ?? terms.find((t) => t.isActive) ?? terms[0] ?? null;
-  const termList = terms.map((t) => ({ id: t.id, name: t.name, sessionName: t.academicYear.name }));
+  type TermSummary = { id: string; name: string; isActive: boolean; academicYear: { name: string } };
+  const termRows = terms as TermSummary[];
+  const termRow = termRows.find((t: TermSummary) => t.id === opts.termId) ?? termRows.find((t: TermSummary) => t.isActive) ?? termRows[0] ?? null;
+  const termList = termRows.map((t: TermSummary) => ({ id: t.id, name: t.name, sessionName: t.academicYear.name }));
   const term = termRow
     ? { id: termRow.id, name: termRow.name, sessionName: termRow.academicYear.name }
     : null;
