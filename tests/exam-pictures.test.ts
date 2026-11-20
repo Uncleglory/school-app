@@ -364,3 +364,62 @@ test("'Count from 1 to 10 aloud.' shows the numbers in a row", () => {
   assert.equal(q.cells[9].text, "10");
   assert.ok(q.cells.every((c) => !c.blank));
 });
+
+
+test("ordinary text-only lower-class counting questions receive object pictures", () => {
+  for (const className of ["Creche", "KG 1", "KG 2", "Nursery 1", "Nursery 2", "Nursery 3"]) {
+    const v = view(className, "Count the cups in this group: cup, cup, cup, cup.");
+    const picture = must(v.picture, "count");
+    assert.equal(picture.groups[0].icon, "🥤");
+    assert.equal(picture.groups[0].n, 4);
+  }
+  const fingers = view("Creche", "Count the fingers in this group: finger, finger, finger, finger, finger.");
+  assert.equal(must(fingers.picture, "count").groups[0].n, 5);
+  assert.equal(
+    view("KG 1", "Count the cups in this group: cup, cup, cup, cup.", [], undefined, undefined, false).answerPicture,
+    null
+  );
+});
+
+test("text-described groups are drawn side by side without giving away the answer", () => {
+  const v = view("Nursery 2", "Which group has more? Group A has 2 stones. Group B has 5 stones.", ["A", "B", "Same", NONE], "B");
+  const picture = must(v.picture, "compare");
+  assert.equal(picture.a.n, 2);
+  assert.equal(picture.b.n, 5);
+  assert.equal(picture.a.icon, "🪨");
+  assert.equal(picture.winner, undefined);
+  assert.equal(must(v.answerPicture, "compare").winner, "B");
+});
+
+test("story addition and subtraction are illustrated with the named objects", () => {
+  const add = view("KG 2", "There are 2 oranges. Add 1 more orange. How many oranges are there now?", [], undefined, "Answer: 3");
+  const addPicture = must(add.picture, "sum");
+  assert.equal(addPicture.a.icon, "🍊");
+  assert.equal(addPicture.a.n, 2);
+  assert.equal(addPicture.b.n, 1);
+  assert.equal(addPicture.result, undefined);
+  assert.equal(must(add.answerPicture, "sum").result, 3);
+
+  const take = view("Nursery 3", "There are 5 blocks. Take away 2 blocks. How many blocks remain?", [], undefined, "Answer: 3");
+  const takePicture = must(take.picture, "sum");
+  assert.equal(takePicture.op, "-");
+  assert.equal(takePicture.a.icon, "🧱");
+  assert.equal(must(take.answerPicture, "sum").result, 3);
+});
+
+test("word, animal, colour and object choices show four labelled picture options", () => {
+  const fruit = view("Creche", "Which word names a fruit?", ["book", "banana", "shoe", "bus"], "B");
+  const fruitCards = must(fruit.picture, "cards");
+  assert.deepEqual(fruitCards.items.map((item) => item.letter), ["A", "B", "C", "D"]);
+  assert.equal(must(fruit.answerPicture, "cards").ring, 1);
+
+  const animal = view("KG 1", "Which animal says meow?", ["cow", "hen", "dog", "cat"], "D");
+  assert.equal(must(animal.picture, "cards").items[3].icon, "🐱");
+  assert.equal(must(animal.answerPicture, "cards").ring, 3);
+
+  const colour = view("Nursery 1", "Which colour is a leaf often?", ["blue", "red", "green", "yellow"], "C");
+  assert.equal(must(colour.picture, "cards").items[2].icon, "🟢");
+
+  const object = view("Nursery 2", "Which object makes a ringing sound when it is rung?", ["bell", "blanket", "cup", "shoe"], "A");
+  assert.equal(must(object.picture, "cards").items[0].icon, "🔔");
+});
