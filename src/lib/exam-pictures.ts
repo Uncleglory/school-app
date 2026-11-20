@@ -569,7 +569,7 @@ function smallNumber(value: string): number {
 }
 
 const ruleTextCount: Rule = (c) => {
-  const m = /^Count (?:the|these) ([a-z]+)(?: in (?:this|the) group)?\\s*:\\s*(.+?)(?:\\s+How many\\b.*)?$/i.exec(c.text.trim());
+  const m = /^Count (?:the|these) ([a-z]+)(?: in (?:this|the) group)?\s*:\s*(.+?)(?:\s+How many\b.*)?$/i.exec(c.text.trim());
   if (!m) return null;
   const noun = singularNoun(m[1]);
   const icon = NOUN_ICON[noun];
@@ -585,7 +585,7 @@ const ruleTextCount: Rule = (c) => {
 };
 
 const ruleTextCompare: Rule = (c) => {
-  const m = /Group (?:A|1) has (\\d+) ([a-z]+)\\.\\s*Group (?:B|2) has (\\d+) ([a-z]+)\\.?/i.exec(c.text);
+  const m = /Group (?:A|1) has (\d+) ([a-z]+)\.\s*Group (?:B|2) has (\d+) ([a-z]+)\.?/i.exec(c.text);
   if (!m) return null;
   const nounA = singularNoun(m[2]);
   const nounB = singularNoun(m[4]);
