@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { illustrate, isLowerClass, stripEmoji, type Picture } from "../src/lib/exam-pictures";
+import { illustrate, illustrateTheory, isLowerClass, stripEmoji, type Picture } from "../src/lib/exam-pictures";
 
 const NONE = "None of the above";
 
@@ -527,4 +527,49 @@ test("dot rows and colour patterns are drawn as pupil-facing visuals", () => {
 
   const pattern = view("Nursery 3", "A colour pattern goes red, blue, blue, red, blue, __. Which colour comes next?");
   assert.deepEqual(must(pattern.picture, "swatches").items, ["red", "blue", "blue", "red", "blue"]);
+});
+
+test("lower-class theory papers replace teacher-provided materials with printed pictures", () => {
+  const creche = illustrateTheory({
+    className: "Creche",
+    text: "Materials: chunky crayon and plain paper. With the real crayon, draw 3 round circles on the paper (like three real balls).",
+  });
+  assert.equal(creche.text, "With the real crayon, draw 3 round circles on the paper (like three real balls).");
+  assert.equal(must(creche.picture, "count").groups[0].n, 3);
+
+  const balloons = illustrateTheory({
+    className: "Creche",
+    text: "Materials: crayon and paper with 5 real balloon outlines drawn by the teacher. Colour 4 of the balloons.",
+  });
+  assert.equal(must(balloons.picture, "count").groups[0].n, 5);
+
+  const shapes = illustrateTheory({
+    className: "KG 1",
+    text: "Materials: pencil and paper. Draw one circle and one triangle.",
+  });
+  assert.equal(must(shapes.picture, "shapes").items.length, 2);
+
+  const wash = illustrateTheory({
+    className: "Nursery 1",
+    text: "Materials: basin, clean water, soap and towel (set out by the teacher). Show how you wash your hands before eating.",
+  });
+  assert.deepEqual(must(wash.picture, "scene").icons, ["🚰", "🧼", "👐", "🧻"]);
+  assert.ok(!wash.text.startsWith("Materials:"));
+
+  const letters = illustrateTheory({
+    className: "Nursery 2",
+    text: "Materials: letter cards p, e and n. The teacher says the sounds slowly. Put the cards in order and say the word.",
+  });
+  assert.equal(must(letters.picture, "cards").items.length, 3);
+  assert.ok(!letters.text.startsWith("Materials:"));
+
+  const sequence = illustrateTheory({
+    className: "Nursery 3",
+    text: "Materials: numeral cards 3, 6, 9, 12, 14, 15 and 16. Choose the card that continues the pattern.",
+  });
+  assert.equal(must(sequence.picture, "sequence").cells.length >= 4, true);
+
+  const upper = illustrateTheory({ className: "Primary 1", text: "Materials: counters. Draw 3 circles." });
+  assert.equal(upper.picture, null);
+  assert.ok(upper.text.startsWith("Materials:"));
 });
