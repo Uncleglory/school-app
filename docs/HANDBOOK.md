@@ -31,6 +31,8 @@ ADMIN (proprietor), MANAGER (school director / "School Manager"; everything exce
 ## 4. Where things live (main pages)
 Students, Classes, Subjects, Attendance (+ Summary), Fees (+ Collections dashboard, Clearance, Receipts), Exams (Questions, By Class, Print, Bulk Import, Report Card), Quick Mark (type each pupil's A-D answers; the app marks them against the stored key; Admin/Manager/Teacher), Results, Start of Term (terms, copy fees, invoices), Report Cards (+ publish to parents), Message Parents (class SMS, absentees, fee reminders), Student Logins, Parent Logins, Student ID Cards, Learning Library, Materials, Notifications, Work Hub (tasks, projects, routines; Admin/Manager), File Storage (Admin), Two-Step Login, Reports (Admin), Settings (Admin), Users (Admin), My Children and My Results (parents and students).
 
+Command line and agent (read-only): admins, managers, registrars, accountants and librarians can generate a 10-minute token at `/cli` and use the `glory` command or the `glory-agent` assistant on their own computer (code in `cli/`, docs in `docs/GLORY_AGENT.md`). They only read data through `/api/cli/v1`; there are no write commands, and none may be added without the owner's separate approval.
+
 Automated jobs: a Friday weekly summary email (Vercel Cron, 16:00 Lagos, protected by `CRON_SECRET`) and a nightly encrypted database backup (section 8).
 
 Printing pages (clearance passes, receipts, report cards, ID cards) share one pattern: a hidden print area plus an `@media print` block that hides the sidebar. Copy that pattern for new printable pages.

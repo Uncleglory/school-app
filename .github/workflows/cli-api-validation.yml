@@ -1,0 +1,65 @@
+name: CLI API validation
+
+on:
+  pull_request:
+    branches: [main, feature/glory-schools-cli-anything]
+  push:
+    branches: [feature/glory-schools-cli-anything]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-api-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client (no database connection)
+        run: npx prisma generate
+
+      - name: Run CLI pagination unit tests
+        run: npm run test:cli-read-pagination
+
+      - name: Run CLI token security tests
+        run: npm run test:cli-token
+
+      - name: Run CLI attendance date validation tests
+        run: npm run test:cli-date
+
+      - name: Type-check application
+        run: npx tsc --noEmit
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile and install standalone CLI
+        run: |
+          python -m compileall -q cli/src
+          python -m pip install ./cli
+          glory --help
+          glory exams --help
+          glory-agent --help
+
+      - name: Run agent tests (no network, no API key)
+        run: python -m unittest discover -s cli/tests -v
