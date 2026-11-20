@@ -214,8 +214,9 @@ export async function loadReportCardData(opts: {
     publication: pub
       ? {
           publishedAt: pub.publishedAt.toISOString(),
-          weights: (pub.weights ?? {}) as Record<string, number>,
-          nextTerm: pub.nextTerm ?? "",
+          // The current publication schema stores release state only, not per-exam weights.
+          weights: Object.fromEntries(exams.map((exam) => [exam.id, 100])),
+          nextTerm: "",
         }
       : null,
   };
