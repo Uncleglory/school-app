@@ -549,6 +549,12 @@ test("lower-class theory papers replace teacher-provided materials with printed 
   });
   assert.equal(must(shapes.picture, "shapes").items.length, 2);
 
+  const kg2 = illustrateTheory({
+    className: "KG 2",
+    text: "Materials: a teacher-prepared worksheet with 8 outlined stars and crayons. Colour exactly 6 stars and leave the other 2 uncoloured.",
+  });
+  assert.equal(must(kg2.picture, "count").groups[0].n, 8);
+
   const wash = illustrateTheory({
     className: "Nursery 1",
     text: "Materials: basin, clean water, soap and towel (set out by the teacher). Show how you wash your hands before eating.",
