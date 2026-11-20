@@ -8,21 +8,7 @@ async function main() {
 
   const passwordHash = await bcrypt.hash("password123", 12);
 
-  // ─── SCHOOL SETTINGS ────────────────────────
-  const existingSettings = await prisma.schoolSettings.findFirst();
-  if (!existingSettings) {
-    await prisma.schoolSettings.create({
-      data: {
-        name: "Sunrise International School",
-        motto: "Knowledge · Character · Excellence",
-        address: "15 Education Road, Lagos",
-        phone: "+234 801 234 5678",
-        email: "info@sunrise.edu.ng",
-        principal: "Dr. Amina Yusuf",
-      },
-    });
-    console.log("✅ School settings created");
-  }
+  // School identity is managed through the current SystemSetting model.
 
   // ─── ADMIN ──────────────────────────────────
   const admin = await prisma.user.upsert({
