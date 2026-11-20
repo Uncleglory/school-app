@@ -600,7 +600,7 @@ const ruleTextCompare: Rule = (c) => {
 };
 
 const ruleStorySum: Rule = (c) => {
-  const m = /There (?:are|is) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)\.\s*(Add|take away|remove) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)\.?/i.exec(c.text);
+  const m = /There (?:are|is) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)\.\s*(Add|take away|remove) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:more )?([a-z]+)\.?/i.exec(c.text);
   if (!m) return null;
   const nounA = singularNoun(m[2]);
   const nounB = singularNoun(m[5]);
