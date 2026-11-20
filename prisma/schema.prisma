@@ -559,6 +559,8 @@ model ExamImportBatch {
   totalQuestions Int
   createdAt      DateTime @default(now())
 
+  @@unique([examId, contentHash])
+  @@index([examId, createdAt])
 }
 
 model ExamQuestionReplacementBatch {
