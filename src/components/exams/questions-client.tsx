@@ -173,7 +173,9 @@ export function QuestionsClient({
     setMessage("");
     startTransition(async () => {
       try {
-        const blob = await upload(`exam-questions/nursery2-numberwork/${questionId}-${file.name}`, file, {
+        const classSlug = selectedClassName.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const subjectSlug = selectedSubjectName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const blob = await upload(`exam-questions/${classSlug}-${subjectSlug}/${questionId}-${file.name}`, file, {
           access: "public",
           handleUploadUrl: "/api/upload",
           multipart: false,
@@ -206,7 +208,7 @@ export function QuestionsClient({
   const selectedExam = exams.find((exam) => exam.id === examId);
   const selectedClassName = classes.find((item) => item.id === classId)?.name ?? "";
   const selectedSubjectName = subjects.find((item) => item.id === subjectId)?.name ?? "";
-  const showNursery2PilotImages = selectedClassName.toLowerCase().includes("nursery 2") && selectedSubjectName.toLowerCase() === "number work";
+  const showLowerClassImages = /^(creche|kg\s*1|kg\s*2|nursery\s*1|nursery\s*2|nursery\s*3)$/i.test(selectedClassName.trim());
   const selectedCategory = selectedExam ? getExamCategory(selectedExam.name) : null;
   const examGroups: ExamCategory[] = [
     "LOWER CLASS",
@@ -396,10 +398,10 @@ export function QuestionsClient({
                           </li>
                         ))}
                       </ul>
-                      {showNursery2PilotImages && [1, 11, 12, 14, 15].includes(q.number) && canEdit && (
+                      {showLowerClassImages && canEdit && (
                         <div className="mt-3 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3">
                           <Label className="mb-2 block text-xs font-bold text-amber-950">
-                            Question picture (Nursery 2 pilot)
+                            Question picture
                           </Label>
                           {q.questionImageUrl && (
                             <img src={q.questionImageUrl} alt={`Illustration for question ${q.number}`} className="mb-2 max-h-44 rounded-md border bg-white object-contain" />
@@ -443,6 +445,25 @@ export function QuestionsClient({
                         )}
                       </div>
                       {q.markingGuide && <p className="mt-2 whitespace-pre-line rounded bg-muted/40 p-2 text-xs"><strong>Teacher marking guide:</strong> {q.markingGuide}</p>}
+                      {showLowerClassImages && canEdit && (
+                        <div className="mt-3 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3">
+                          <Label className="mb-2 block text-xs font-bold text-amber-950">Theory question picture</Label>
+                          {q.questionImageUrl && (
+                            <img src={q.questionImageUrl} alt={`Illustration for theory question ${q.number}`} className="mb-2 max-h-44 rounded-md border bg-white object-contain" />
+                          )}
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            disabled={isPending}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleQuestionImageUpload(q.id, file);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                          <p className="mt-1 text-xs text-amber-900">Upload one clear picture for this theory question. Maximum 8 MB.</p>
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>
                     </div>
                   ))}
