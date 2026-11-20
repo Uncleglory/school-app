@@ -12,13 +12,11 @@ export async function buildWeeklyDigest() {
   const today = lagosDay();
   const todayDate = new Date(`${today}T00:00:00.000Z`);
 
-  const [tasks, programs, absent, invoices, activeStudents, noPhone, school] = await Promise.all([
-    db.workTask.findMany({
-      where: { status: { not: "DONE" } },
-      orderBy: [{ dueDate: "asc" }],
-      select: { title: true, priority: true, dueDate: true, assignee: true },
-    }),
-    db.workProgram.findMany({ where: { nextDueAt: { lte: todayDate } }, select: { name: true, nextDueAt: true } }),
+  // Work-task and routine-program models are not part of the current Prisma schema.
+  // Keep the digest compatible with the live schema; attendance and fee summaries remain active.
+  const tasks: Array<{ title: string; priority: string; dueDate: Date | null }> = [];
+  const programs: Array<{ name: string; nextDueAt: Date | null }> = [];
+  const [absent, invoices, activeStudents, noPhone] = await Promise.all([
     db.studentAttendance.findMany({
       where: { date: todayDate, status: "ABSENT", student: { status: "ACTIVE" } },
       select: { student: { select: { class: { select: { name: true } } } } },
@@ -29,7 +27,6 @@ export async function buildWeeklyDigest() {
     }),
     db.student.count({ where: { status: "ACTIVE" } }),
     db.student.count({ where: { status: "ACTIVE", OR: [{ parentPhone: null }, { parentPhone: "" }] } }),
-    db.schoolSettings.findFirst({ select: { name: true } }),
   ]);
 
   const overdue = tasks.filter((t) => t.dueDate && t.dueDate < todayDate);
@@ -48,7 +45,7 @@ export async function buildWeeklyDigest() {
     absentByClass.set(c, (absentByClass.get(c) ?? 0) + 1);
   }
 
-  const name = school?.name || "Glory Schools";
+  const name = "Glory Schools";
   const li = (items: string[]) =>
     items.length ? `<ul style="margin:4px 0 12px;padding-left:18px">${items.map((i) => `<li>${i}</li>`).join("")}</ul>` : `<p style="margin:4px 0 12px;color:#64748b">None</p>`;
 
