@@ -598,7 +598,7 @@ const ruleTextCount: Rule = (c) => {
 };
 
 const ruleTextCompare: Rule = (c) => {
-  const m = /Group (?:A|1) has (\d+) ([a-z]+)\.\s*Group (?:B|2) has (\d+) ([a-z]+)\.?/i.exec(c.text);
+  const m = /(?:Group|Tower) (?:A|1) has (\d+) ([a-z]+)[,.]\s*(?:Group|Tower) (?:B|2) has (\d+) ([a-z]+)[,.]?/i.exec(c.text);
   if (!m) return null;
   const nounA = singularNoun(m[2]);
   const nounB = singularNoun(m[4]);
@@ -640,7 +640,7 @@ const ruleStorySum: Rule = (c) => {
 };
 
 const ruleWordOptionPictures: Rule = (c) => {
-  if (!/\b(which word|which animal|which object|which colour|which color|which vehicle|which body part)\b/i.test(c.text)) return null;
+  if (!/\b(which word|which animal|which object|which colour|which color|which vehicle|which body part|which one is not an animal|which one can fly)\b/i.test(c.text)) return null;
   const options = c.opts.slice(0, 4);
   if (options.length < 3) return null;
   const items = options.map((option, index) => {
@@ -660,7 +660,7 @@ const ruleWordOptionPictures: Rule = (c) => {
 
 const ruleCountFromPrompt: Rule = (c) => {
   if (!/count|how many|which number matches/i.test(c.text) || /not red|not (?:a )?red/i.test(c.text)) return null;
-  const matches = c.text.matchAll(/(?:has|have|places?|shows?|contains?|there are|there is)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:real\s+)?([a-z]+)/gi);
+  const matches = c.text.matchAll(/(?:has|have|places?|shows?|contains?|there are|there is|and)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:real\s+)?([a-z]+)/gi);
   for (const match of matches) {
     const noun = singularNoun(match[2]);
     const icon = NOUN_ICON[noun];
@@ -687,9 +687,73 @@ const ruleNumberWord: Rule = (c) => {
   return { picture: { kind: "sequence", cells: [{ text: m[1], blank: false }] } };
 };
 
+const ruleNaturalStory: Rule = (c) => {
+  let m = /(?:A child|[A-Z][a-z]+) has (\d+) ([a-z]+) and gets (\d+) more/i.exec(c.text);
+  if (m) {
+    const icon = NOUN_ICON[singularNoun(m[2])], x = Number(m[1]), y = Number(m[3]);
+    if (icon && x > 0 && y > 0 && x <= 20 && y <= 20 && x + y <= 20) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
+    }
+  }
+
+  m = /There are (\d+) ([a-z]+)(?: on [^.]+)?\.\s*(\w+) are given away/i.exec(c.text);
+  if (!m) m = /There are (\d+) ([a-z]+)(?: on [^.]+)?\.\s*(\w+) fly away/i.exec(c.text);
+  if (m) {
+    const icon = NOUN_ICON[singularNoun(m[2])], x = Number(m[1]), y = smallNumber(m[3]);
+    if (icon && x > 0 && y > 0 && x <= 20 && y <= 20 && y <= x) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "-", a, b }, answerPicture: { kind: "sum", op: "-", a, b, result: x - y } };
+    }
+  }
+
+  m = /([A-Z][a-z]+) has (\d+) ([a-z]+)\.\s*[A-Z][a-z]+ has (\d+) ([a-z]+)\.\s*How many more/i.exec(c.text);
+  if (m && singularNoun(m[3]) === singularNoun(m[5])) {
+    const icon = NOUN_ICON[singularNoun(m[3])], x = Number(m[2]), y = Number(m[4]);
+    if (icon && x > y && x <= 20 && y > 0) {
+      const a = { icon, n: x }, b = { icon, n: y };
+      return { picture: { kind: "sum", op: "-", a, b }, answerPicture: { kind: "sum", op: "-", a, b, result: x - y } };
+    }
+  }
+  return null;
+};
+
+const ruleMixedAddition: Rule = (c) => {
+  const m = /There are (\d+) ([a-z]+) and (\d+) ([a-z]+).*altogether/i.exec(c.text);
+  if (!m) return null;
+  const iconA = NOUN_ICON[singularNoun(m[2])], iconB = NOUN_ICON[singularNoun(m[4])];
+  const x = Number(m[1]), y = Number(m[3]);
+  if (!iconA || !iconB || x < 1 || y < 1 || x > 10 || y > 10 || x + y > 20) return null;
+  const a = { icon: iconA, n: x }, b = { icon: iconB, n: y };
+  return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
+};
+
+const ruleBowlCompare: Rule = (c) => {
+  const m = /One bowl has (\d+) ([a-z]+)\.\s*Another bowl has (\d+) ([a-z]+)/i.exec(c.text);
+  if (!m) return null;
+  const noun = singularNoun(m[2]);
+  if (noun !== singularNoun(m[4]) || !NOUN_ICON[noun]) return null;
+  const a = { icon: NOUN_ICON[noun], n: Number(m[1]) }, b = { icon: NOUN_ICON[noun], n: Number(m[3]) };
+  if (a.n < 1 || b.n < 1 || a.n > 20 || b.n > 20) return null;
+  const winner = /more/i.test(c.text) ? (a.n === b.n ? "same" : a.n > b.n ? "A" : "B") : undefined;
+  return { picture: { kind: "compare", a, b }, answerPicture: winner ? { kind: "compare", a, b, winner } : null };
+};
+
+const ruleColorPattern: Rule = (c) => {
+  const m = /(?:Complete the pattern:|colour pattern goes)\s*((?:(?:red|blue|green|yellow|orange|purple|pink),?\s*){3,8})(?:__|_+|\.\.\.)/i.exec(c.text);
+  if (!m) return null;
+  const items = m[1].match(/red|blue|green|yellow|orange|purple|pink/gi) ?? [];
+  if (items.length < 3) return null;
+  return { picture: { kind: "swatches", items, blankLast: true } };
+};
+
 const RULES: Rule[] = [
   ruleTextCompare,
+  ruleBowlCompare,
   ruleStorySum,
+  ruleNaturalStory,
+  ruleMixedAddition,
+  ruleColorPattern,
   ruleNaturalMath,
   ruleCountFromPrompt,
   ruleTextCount,
