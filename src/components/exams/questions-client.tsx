@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { upload } from "@vercel/blob/client";
 import {
   deleteQuestion,
   getClassSubjects,
   getQuestionCounts,
   getQuestionSet,
   saveQuestions,
+  saveQuestionImageUrl,
 } from "@/server/actions/exam-questions";
 import { parseQuestions } from "@/lib/exam-question-parse";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ interface Question {
   correctAnswer: string | null;
   markingGuide: string | null;
   marks: number;
+  questionImageUrl: string | null;
 }
 
 const SELECT = "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
@@ -158,6 +161,34 @@ export function QuestionsClient({
     });
   }
 
+  function handleQuestionImageUpload(questionId: string, file: File) {
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please choose an image file.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMessage("Please choose an image smaller than 8 MB.");
+      return;
+    }
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const blob = await upload(`exam-questions/nursery2-numberwork/${questionId}-${file.name}`, file, {
+          access: "public",
+          handleUploadUrl: "/api/upload",
+          multipart: false,
+        });
+        await saveQuestionImageUrl(questionId, blob.url);
+        setQuestions((prev) =>
+          prev ? prev.map((q) => q.id === questionId ? { ...q, questionImageUrl: blob.url } : q) : prev
+        );
+        setMessage("Question picture uploaded and attached successfully.");
+      } catch (err) {
+        fail(err, "Could not upload or attach the question picture.");
+      }
+    });
+  }
+
   function handleDelete(id: string) {
     if (!window.confirm("Delete this question?")) return;
     startTransition(async () => {
@@ -173,6 +204,9 @@ export function QuestionsClient({
 
   const ready = !!examId && !!classId && !!subjectId;
   const selectedExam = exams.find((exam) => exam.id === examId);
+  const selectedClassName = classes.find((item) => item.id === classId)?.name ?? "";
+  const selectedSubjectName = subjects.find((item) => item.id === subjectId)?.name ?? "";
+  const showNursery2PilotImages = selectedClassName.toLowerCase().includes("nursery 2") && selectedSubjectName.toLowerCase() === "number work";
   const selectedCategory = selectedExam ? getExamCategory(selectedExam.name) : null;
   const examGroups: ExamCategory[] = [
     "LOWER CLASS",
@@ -362,6 +396,27 @@ export function QuestionsClient({
                           </li>
                         ))}
                       </ul>
+                      {showNursery2PilotImages && [1, 11, 12, 14, 15].includes(q.number) && canEdit && (
+                        <div className="mt-3 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3">
+                          <Label className="mb-2 block text-xs font-bold text-amber-950">
+                            Question picture (Nursery 2 pilot)
+                          </Label>
+                          {q.questionImageUrl && (
+                            <img src={q.questionImageUrl} alt={`Illustration for question ${q.number}`} className="mb-2 max-h-44 rounded-md border bg-white object-contain" />
+                          )}
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            disabled={isPending}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleQuestionImageUpload(q.id, file);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                          <p className="mt-1 text-xs text-amber-900">Upload one clear picture for this question. Maximum 8 MB.</p>
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-muted-foreground">{q.marks} mark(s)</p>
                     </div>
                   ))}

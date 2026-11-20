@@ -109,6 +109,7 @@ export async function getQuestionSet(examId: string, classId: string, subjectId:
     correctAnswer: q.correctAnswer,
     markingGuide: q.markingGuide,
     marks: q.marks,
+    questionImageUrl: q.questionImageUrl,
   }));
 }
 
@@ -203,4 +204,37 @@ export async function deleteQuestion(id: string) {
   if (!q) throw new Error("Question not found");
   await db.examQuestion.delete({ where: { id } });
   revalidatePath("/dashboard/exams/questions");
+}
+
+
+/**
+ * Attach a Vercel Blob image to one existing question.
+ * This updates only questionImageUrl; options, answers and marks remain untouched.
+ */
+export async function saveQuestionImageUrl(questionId: string, imageUrl: string) {
+  await requireQuestionAdmin();
+
+  let parsed: URL;
+  try {
+    parsed = new URL(imageUrl);
+  } catch {
+    throw new Error("The uploaded image URL is invalid.");
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith("blob.vercel-storage.com")) {
+    throw new Error("Only images uploaded to the school's Vercel Blob storage are allowed.");
+  }
+
+  const question = await db.examQuestion.findUnique({
+    where: { id: questionId },
+    select: { id: true },
+  });
+  if (!question) throw new Error("Question not found.");
+
+  await db.examQuestion.update({
+    where: { id: questionId },
+    data: { questionImageUrl: parsed.toString() },
+  });
+  revalidatePath("/dashboard/exams/questions");
+  revalidatePath("/dashboard/exams/print");
+  return { success: true };
 }
