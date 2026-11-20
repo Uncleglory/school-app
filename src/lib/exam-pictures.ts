@@ -661,18 +661,31 @@ const ruleWordOptionPictures: Rule = (c) => {
 const ruleCountFromPrompt: Rule = (c) => {
   if (!/count|how many|which number matches/i.test(c.text) || /not red|not (?:a )?red/i.test(c.text)) return null;
   const matches = c.text.matchAll(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(red|blue|green|yellow|orange|purple|pink)\s+)?(?:real\s+)?([a-z]+)\b/gi);
-  const groups: Group[] = [];
   for (const match of matches) {
     const noun = singularNoun(match[3]);
     const colour = match[2]?.toLowerCase();
     const icon = colour && noun === "ball" ? NOUN_ICON[colour] : NOUN_ICON[noun];
     const n = smallNumber(match[1]);
     if (!icon || !Number.isInteger(n) || n < 1 || n > 20) continue;
-    const existing = groups.find((group) => group.icon === icon);
-    if (existing) existing.n += n;
-    else groups.push({ icon, n });
+    return { picture: { kind: "count", groups: [{ icon, n }] } };
   }
-  return groups.length ? { picture: { kind: "count", groups } } : null;
+  return null;
+};
+
+const ruleColourBallRow: Rule = (c) => {
+  if (!/how many (?:real )?balls? (?:are|is) in the row/i.test(c.text)) return null;
+  const colours = [...c.text.matchAll(/(?:one|1) (red|blue|green|yellow) balls?/gi)].map((m) => m[1].toLowerCase());
+  if (colours.length < 2) return null;
+  return { picture: { kind: "count", groups: colours.map((colour) => ({ icon: NOUN_ICON[colour], n: 1 })) } };
+};
+
+const ruleDotRows: Rule = (c) => {
+  const m = /first row has (\d+) dots? and the second row has (\d+) dots?/i.exec(c.text);
+  if (!m || !/altogether|in all/i.test(c.text)) return null;
+  const x = Number(m[1]), y = Number(m[2]);
+  if (x < 1 || y < 1 || x > 12 || y > 12 || x + y > 20) return null;
+  const a = { icon: "⚫", n: x }, b = { icon: "⚫", n: y };
+  return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
 };
 
 const ruleNaturalMath: Rule = (c) => {
@@ -767,6 +780,8 @@ const RULES: Rule[] = [
   ruleMixedAddition,
   ruleRepeatedGroups,
   ruleColorPattern,
+  ruleDotRows,
+  ruleColourBallRow,
   ruleNaturalMath,
   ruleTextCount,
   ruleCountFromPrompt,
