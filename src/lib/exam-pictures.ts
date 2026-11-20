@@ -104,12 +104,25 @@ const NOUN_ICON: Record<string, string> = {
   fan: "🪭", sock: "🧦", cap: "🧢", tap: "🚰", map: "🗺️", pen: "🖊️",
   sponge: "🧽", pillow: "🛏️", drum: "🥁", mouse: "🐭", sheep: "🐑", duck: "🦆", horse: "🐴",
   eye: "👁️", sad: "😢", tired: "🥱", run: "🏃", jump: "🦘",
+  bean: "🫘", beans: "🫘", crayon: "🖍️", crayons: "🖍️", bead: "📿", beads: "📿",
+  marble: "🔵", marbles: "🔵", guava: "🍐", guavas: "🍐", date: "🌴", dates: "🌴",
+  ribbon: "🎀", string: "🧵", straw: "🥤", bottle: "🍼", bowl: "🥣", bowls: "🥣",
+  balloon: "🎈", balloons: "🎈", plate: "🍽️", plates: "🍽️", key: "🔑", keys: "🔑",
+  teddy: "🧸", ice: "🧊", cold: "❄️", hot: "🔥", night: "🌙", morning: "🌅",
+  afternoon: "☀️", parents: "👨‍👩‍👧‍👦", toys: "🧸", teacher: "🧑‍🏫",
+  friend: "🤝", pawpaw: "🍈", leaf: "🍃", tree: "🌳", mop: "🧹", bed: "🛏️",
+  mat: "🧘", calf: "🐄", puppy: "🐶", chick: "🐥", knee: "🦵", pond: "🪷",
+  kennel: "🐕", nest: "🪺", stable: "🐴", umbrella: "☂️", sunshine: "☀️",
+  snow: "❄️", lunch: "🍱", lunchtime: "🍱", soup: "🥣", clothes: "👕",
+  lock: "🔒", farm: "🚜", rope: "🪢", pencil: "✏️", counter: "🔵", counters: "🔵",
 };
 
 const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5,
   six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
 };
 
 const LOWER_CLASS = /^(creche|kg\s*\d|nursery\s*\d)/i;
@@ -288,7 +301,7 @@ const isBlank = (t: string) => /^_+$/.test(t);
 
 const ruleSequence: Rule = (c) => {
   const m =
-    /^(Missing number:|Next number:|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
+    /^(Missing number:|Next number:|What number is missing\\?|What number comes next\\?|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
       c.text
     );
   if (!m) return null;
@@ -341,7 +354,7 @@ const ruleShapeCount: Rule = (c) => {
 
 const ruleShapeWords: Rule = (c) => {
   if (!/\bshape\b/i.test(c.text)) return null;
-  const first = c.opts.slice(0, 3).map((o) => o.toLowerCase());
+  const first = c.opts.slice(0, 4).map((o) => o.toLowerCase());
   if (first.length < 3 || !first.every((o) => (SHAPE_WORDS as string[]).includes(o))) return null;
   return {
     text: stripEmoji(c.text),
@@ -645,10 +658,42 @@ const ruleWordOptionPictures: Rule = (c) => {
   };
 };
 
+const ruleCountFromPrompt: Rule = (c) => {
+  if (!/count|how many|which number matches/i.test(c.text) || /not red|not (?:a )?red/i.test(c.text)) return null;
+  const matches = c.text.matchAll(/(?:has|have|places?|shows?|contains?|there are|there is)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:real\s+)?([a-z]+)/gi);
+  for (const match of matches) {
+    const noun = singularNoun(match[2]);
+    const icon = NOUN_ICON[noun];
+    const n = smallNumber(match[1]);
+    if (!icon || !Number.isInteger(n) || n < 1 || n > 20) continue;
+    return { picture: { kind: "count", groups: [{ icon, n }] } };
+  }
+  return null;
+};
+
+const ruleNaturalMath: Rule = (c) => {
+  const m = /(?:What is|What is the answer to)\s*(\d+)\s*(\+|−|-|take away)\s*(\d+)\??/i.exec(c.text);
+  if (!m) return null;
+  const x = Number(m[1]), y = Number(m[3]);
+  const op: "+" | "-" = m[2] === "+" ? "+" : "-";
+  if (x < 1 || y < 1 || x > 20 || y > 20 || (op === "-" && y > x) || (op === "+" && x + y > 20)) return null;
+  const a = { icon: "🔵", n: x }, b = { icon: "🔴", n: y };
+  return { picture: { kind: "sum", op, a, b }, answerPicture: { kind: "sum", op, a, b, result: op === "+" ? x + y : x - y } };
+};
+
+const ruleNumberWord: Rule = (c) => {
+  const m = /Which word names (?:the numeral|the number)?\s*(\d+)\?/i.exec(c.text);
+  if (!m) return null;
+  return { picture: { kind: "sequence", cells: [{ text: m[1], blank: false }] } };
+};
+
 const RULES: Rule[] = [
-  ruleTextCount,
   ruleTextCompare,
   ruleStorySum,
+  ruleNaturalMath,
+  ruleCountFromPrompt,
+  ruleTextCount,
+  ruleNumberWord,
   ruleWordOptionPictures,
   ruleCount,
   ruleCompare,
