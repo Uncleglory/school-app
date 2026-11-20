@@ -859,6 +859,8 @@ function theoryPicture(text: string): Picture | null {
   const t = text.toLowerCase();
   const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
   if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
+  const outlinedStars = /\b(\d+)\s+outlined stars?\b/i.exec(text);
+  if (outlinedStars) return { kind: "count", groups: [{ icon: "⭐", n: Number(outlinedStars[1]) }] };
   if (/draw (?:one|a) (?:big|large) circle and (?:one|a) (?:small|little) circle/i.test(text)) {
     return { kind: "scene", icons: ["🔵", "⚪"] };
   }
