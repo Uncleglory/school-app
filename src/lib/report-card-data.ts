@@ -61,7 +61,7 @@ export async function loadReportCardData(opts: {
     getSchoolSettings(),
   ]);
 
-  const classes = classesRaw.sort(
+  const classes = (classesRaw as Array<{ id: string; name: string }>).sort(
     (a: { id: string; name: string }, b: { id: string; name: string }) =>
       classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
   );
@@ -73,7 +73,7 @@ export async function loadReportCardData(opts: {
     ? { id: termRow.id, name: termRow.name, sessionName: termRow.academicYear.name }
     : null;
 
-  const cls = classes.find((c) => c.id === opts.classId) ?? classes[0] ?? null;
+  const cls = classes.find((c: { id: string; name: string }) => c.id === opts.classId) ?? classes[0] ?? null;
 
   // Attendance period. The term dates in the system can be out of date, so the
   // admin can set the period; by default it runs from the first recorded
