@@ -23,7 +23,14 @@ export async function POST(request: Request): Promise<NextResponse> {
           if (role !== "ADMIN") {
             throw new Error("Only an administrator can upload exam question pictures.");
           }
-          if (!pathname.startsWith("exam-questions/nursery2-numberwork/")) {
+          // Allow picture uploads only for the six approved lower classes.
+          // Class folders use compact lowercase slugs, followed by a subject
+          // folder (for example: nursery2-numberwork/).
+          const isApprovedLowerClassPath =
+            /^exam-questions\/(creche|kg1|kg2|nursery1|nursery2|nursery3)-[a-z0-9][a-z0-9/_-]*$/.test(pathname) &&
+            !pathname.split("/").some((segment) => segment === "." || segment === "..");
+
+          if (!isApprovedLowerClassPath) {
             throw new Error("This exam-question upload location is not permitted.");
           }
 
