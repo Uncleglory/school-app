@@ -220,15 +220,35 @@ export async function saveQuestionImageUrl(questionId: string, imageUrl: string)
   } catch {
     throw new Error("The uploaded image URL is invalid.");
   }
-  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith("blob.vercel-storage.com")) {
-    throw new Error("Only images uploaded to the school's Vercel Blob storage are allowed.");
+  if (
+    parsed.protocol !== "https:" ||
+    !parsed.hostname.endsWith(".blob.vercel-storage.com") ||
+    !parsed.pathname.includes("/exam-questions/nursery2-numberwork/")
+  ) {
+    throw new Error("Only Nursery 2 pilot images uploaded to the school's Vercel Blob storage are allowed.");
   }
 
   const question = await db.examQuestion.findUnique({
     where: { id: questionId },
-    select: { id: true },
+    select: {
+      id: true,
+      number: true,
+      section: true,
+      class: { select: { name: true } },
+      subject: { select: { name: true } },
+    },
   });
   if (!question) throw new Error("Question not found.");
+
+  const allowedNumbers = [1, 11, 12, 14, 15];
+  if (
+    question.class.name.trim().toLowerCase() !== "nursery 2" ||
+    question.subject.name.trim().toLowerCase() !== "number work" ||
+    question.section !== "OBJECTIVE" ||
+    !allowedNumbers.includes(question.number)
+  ) {
+    throw new Error("Pictures can only be attached to Nursery 2 Number Work pilot questions 1, 11, 12, 14 and 15.");
+  }
 
   await db.examQuestion.update({
     where: { id: questionId },
