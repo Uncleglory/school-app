@@ -559,37 +559,58 @@ model ExamImportBatch {
   totalQuestions Int
   createdAt      DateTime @default(now())
 
-  replacements ExamQuestionReplacementBatch[]
 }
 
 model ExamQuestionReplacementBatch {
-  id             String   @id @default(cuid())
+  id             String   @id
   examId         String
-  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
-  importBatchId  String?
-  importBatch    ExamImportBatch? @relation(fields: [importBatchId], references: [id])
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Restrict)
   createdById    String
   createdBy      User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  note           String?
+  ss2ContentHash String
+  ss3ContentHash String
+  totalPapers    Int
+  totalQuestions Int
+  status         String   @default("APPLIED")
   createdAt      DateTime @default(now())
+  rolledBackAt   DateTime?
 
   backups   ExamQuestionReplacementBackup[]
   inserted  ExamQuestionReplacementInsertedRow[]
 }
 
 model ExamQuestionReplacementBackup {
-  id        String @id @default(cuid())
-  batchId   String
-  batch     ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  questionId String
-  snapshot  Json
+  backupId          BigInt @id @default(autoincrement())
+  batchId           String
+  batch             ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  originalQuestionId String
+  examId            String
+  classId           String
+  subjectId         String
+  section            String
+  number             Int
+  questionText       String
+  optionA            String?
+  optionB            String?
+  optionC            String?
+  optionD            String?
+  correctAnswer      String?
+  marks              Int
+  createdAt          DateTime
+  markingGuide       String?
+
+  @@unique([batchId, originalQuestionId])
+  @@index([batchId])
 }
 
 model ExamQuestionReplacementInsertedRow {
-  id        String @id @default(cuid())
-  batchId   String
-  batch     ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  id         BigInt @id @default(autoincrement())
+  batchId    String
+  batch      ExamQuestionReplacementBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
   questionId String
+
+  @@unique([batchId, questionId])
+  @@index([batchId])
 }
 
 // ───────── REPORT CARDS ─────────
