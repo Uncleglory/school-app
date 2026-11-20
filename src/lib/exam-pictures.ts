@@ -877,7 +877,7 @@ function theoryPicture(text: string): Picture | null {
   if (/\b(body parts|sense organs|eyes|nose|ears|mouth|teeth)\b/.test(t)) return { kind: "face" };
   if (/rainbow/.test(t)) return { kind: "rainbow" };
   if (/nigerian flag|colours? of the flag/.test(t)) return { kind: "flag" };
-  if (/wash(?:ing)? hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
+  if (/wash(?:ing)? (?:your )?hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
   if (/plant needs|parts of a plant|plant to grow/.test(t)) return { kind: "scene", icons: ["🌱", "☀️", "💧", "🌿"] };
   if (/prayer|pray|amen/.test(t)) return { kind: "scene", icons: ["🙏", "🕊️", "❤️"] };
   if (/ark|noah/.test(t)) return { kind: "scene", icons: ["🚢", "🐘", "🦒", "🌧️"] };
