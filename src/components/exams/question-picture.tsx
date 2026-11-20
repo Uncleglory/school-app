@@ -18,7 +18,8 @@ const GREEN = "#2e7d32";
 // ---------- small drawn icons, each on a 40 x 40 grid ----------
 
 function disc(fill: string, stroke = "#00000033"): () => ReactNode {
-  return () => <circle cx="20" cy="20" r="15" fill={fill} stroke={stroke} strokeWidth="1.5" />;
+  const Disc = () => <circle cx="20" cy="20" r="15" fill={fill} stroke={stroke} strokeWidth="1.5" />;
+  return Disc;
 }
 
 const ICONS: Record<string, () => ReactNode> = {

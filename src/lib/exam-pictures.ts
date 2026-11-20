@@ -56,14 +56,6 @@ export const COLOUR_HEX: Record<string, string> = {
   white: "#ffffff",
 };
 
-const EMOJI_COLOUR: Record<string, string> = {
-  "🔴": "red",
-  "🟡": "yellow",
-  "🔵": "blue",
-  "🟢": "green",
-  "⚪": "white",
-};
-
 const EMOJI_NAME: Record<string, string> = {
   "🍎": "apple",
   "🍌": "banana",
