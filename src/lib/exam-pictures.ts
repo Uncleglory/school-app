@@ -826,6 +826,17 @@ function cleanTheoryText(value: string): string {
     .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
     .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
     .replace(/the teacher provides?/gi, "shown below")
+    .replace(/put the two blocks with the same colour together/gi, "Look at the pictured blocks. Circle the two blocks with the same colour.")
+    .replace(/put all the red tops together and all the blue tops together/gi, "Look at the pictured tops. Circle the red tops and underline the blue tops.")
+    .replace(/put the smooth counters together and the ridged counters together/gi, "Look at the pictured counters. Circle the smooth counters and underline the ridged counters.")
+    .replace(/stack the blocks to make a tower/gi, "Count the blocks shown below.")
+    .replace(/put one spoon in each cup/gi, "Draw a line from each spoon to one cup.")
+    .replace(/share the counters equally between the plates/gi, "Count the counters shown and write how many each plate receives.")
+    .replace(/put all the counters equally into the cups/gi, "Count the counters shown in the cups. Write how many are in each cup.")
+    .replace(/arrange the cards in counting order, starting with 1/gi, "Write the numbers in the correct counting order.")
+    .replace(/arrange the cards from smallest to biggest/gi, "Write the numbers from smallest to biggest.")
+    .replace(/arrange the strips from shortest to longest/gi, "Look at the strips shown. Number them from shortest to longest.")
+    .replace(/put the book inside the bag/gi, "Look at the pictures. Draw a line from the book to the bag.")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -870,7 +881,11 @@ function theoryPicture(text: string): Picture | null {
   if (/toothbrush|brush your teeth|teeth clean/.test(t)) return { kind: "scene", icons: ["🪥", "🦷", "🧼"] };
   if (/wet.*dry|dry.*wet/.test(t)) return { kind: "scene", icons: ["💧", "🧽", "☀️"] };
   if (/first.*next.*last|arrange.*order|sequence|happens first/.test(t)) return { kind: "scene", icons: ["1️⃣", "2️⃣", "3️⃣"] };
-  if (/share.*equally|equally.*plates|equally.*cups/.test(t)) return { kind: "groups", icon: "🔵", per: 5, times: 2 };
+  if (/share.*equally|equally.*plates|equally.*cups/.test(t)) {
+    const total = /\b(\d+)\s+counters?\b/i.exec(text)?.[1];
+    const per = total ? Math.max(1, Math.floor(Number(total) / 2)) : 4;
+    return { kind: "groups", icon: "🔵", per, times: 2 };
+  }
   if (/circle.*triangle|triangle.*circle/.test(t)) return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
   if (/shape pattern|triangle, square|square, square/.test(t)) return { kind: "sequence", cells: [{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"",blank:true},{text:"",blank:true}] };
   if (/write the numerals|number cards|arrange.*cards|counting order|smallest to biggest/.test(t)) {
@@ -922,6 +937,7 @@ function theoryPicture(text: string): Picture | null {
 /** Theory-specific renderer: strips teacher-material instructions and supplies pupil-facing visuals. */
 export function illustrateTheory(q: QuestionInput): QuestionView {
   const base = illustrate(q);
+  if (!base.lower) return base;
   const cleaned = cleanTheoryText(base.text || q.text);
   const picture = base.picture ?? theoryPicture(cleaned);
   return { ...base, text: cleaned, picture };
