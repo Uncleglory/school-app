@@ -354,7 +354,10 @@ const ruleShapeCount: Rule = (c) => {
 
 const ruleShapeWords: Rule = (c) => {
   if (!/\bshape\b/i.test(c.text)) return null;
-  const first = c.opts.slice(0, 4).map((o) => o.toLowerCase());
+  const four = c.opts.slice(0, 4).map((o) => o.toLowerCase());
+  const first = four.length === 4 && four.every((o) => (SHAPE_WORDS as string[]).includes(o))
+    ? four
+    : c.opts.slice(0, 3).map((o) => o.toLowerCase());
   if (first.length < 3 || !first.every((o) => (SHAPE_WORDS as string[]).includes(o))) return null;
   return {
     text: stripEmoji(c.text),
@@ -783,14 +786,13 @@ const RULES: Rule[] = [
   ruleDotRows,
   ruleColourBallRow,
   ruleNaturalMath,
+  ruleWordSum,
   ruleTextCount,
-  ruleCountFromPrompt,
   ruleNumberWord,
   ruleWordOptionPictures,
   ruleCount,
   ruleCompare,
   ruleSum,
-  ruleWordSum,
   ruleBareSum,
   ruleCountAloud,
   ruleGroups,
@@ -810,6 +812,7 @@ const RULES: Rule[] = [
   ruleOdd,
   ruleBigger,
   ruleLetter,
+  ruleCountFromPrompt,
   ruleScene,
 ];
 
