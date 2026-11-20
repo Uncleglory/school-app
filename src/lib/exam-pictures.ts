@@ -857,6 +857,8 @@ const THEORY_ICON: Record<string, string> = {
 
 function theoryPicture(text: string): Picture | null {
   const t = text.toLowerCase();
+  const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
+  if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
   if (/draw (?:one|a) (?:big|large) circle and (?:one|a) (?:small|little) circle/i.test(text)) {
     return { kind: "scene", icons: ["🔵", "⚪"] };
   }
@@ -882,6 +884,7 @@ function theoryPicture(text: string): Picture | null {
   if (/rhym|row, row|hickory|pat-a-cake|hey diddle|bo-peep|ding dong/.test(t)) return { kind: "scene", icons: ["🎵", "👏", "🐭", "🐄"] };
   if (/house|home/.test(t)) return { kind: "scene", icons: ["🏠", "🚪", "🪟", "🔺"] };
   if (/flower/.test(t)) return { kind: "scene", icons: ["🌸", "🌼", "🍃"] };
+  if (/draw one fruit|draw a fruit|fruit you know/.test(t)) return { kind: "scene", icons: ["🍎", "🍌", "🍊"] };
   if (/sun/.test(t)) return { kind: "scene", icons: ["☀️", "🌤️"] };
   if (/boat|sail/.test(t)) return { kind: "scene", icons: ["⛵", "🌊", "🔺"] };
   if (/toothbrush|brush your teeth|teeth clean/.test(t)) return { kind: "scene", icons: ["🪥", "🦷", "🧼"] };
@@ -945,7 +948,7 @@ export function illustrateTheory(q: QuestionInput): QuestionView {
   const base = illustrate(q);
   if (!base.lower) return base;
   const cleaned = cleanTheoryText(base.text || q.text);
-  const picture = base.picture ?? theoryPicture(cleaned);
+  const picture = base.picture ?? theoryPicture(q.text);
   return { ...base, text: cleaned, picture };
 }
 
