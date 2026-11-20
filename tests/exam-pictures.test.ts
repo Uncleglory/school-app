@@ -504,3 +504,27 @@ test("number words, missing-number prompts and four shape choices receive visual
   const pattern = view("KG 1", "Complete the pattern: red, blue, red, blue, __.", ["Blue", "Green", "Yellow", "Red"], "A");
   assert.deepEqual(must(pattern.picture, "swatches").items, ["red", "blue", "red", "blue"]);
 });
+
+
+test("group comparisons and bowl quantities use the real question wording", () => {
+  const groups = view("Creche", "The teacher places two groups of real cups: Group 1 has 2 cups, Group 2 has 4 cups. Which group has more cups?", ["Group 1", "Group 2", "Both groups", NONE], "B");
+  assert.equal(must(groups.picture, "compare").a.n, 2);
+  assert.equal(must(groups.picture, "compare").b.n, 4);
+  assert.equal(must(groups.answerPicture, "compare").winner, "B");
+
+  const bowls = view("KG 1", "One bowl has 3 beans. Another bowl has 5 beans. Which bowl has more beans?", ["The first bowl", "The second bowl", "Both", NONE], "B");
+  assert.equal(must(bowls.picture, "compare").a.n, 3);
+  assert.equal(must(bowls.picture, "compare").b.n, 5);
+  assert.equal(must(bowls.answerPicture, "compare").winner, "B");
+});
+
+test("dot rows and colour patterns are drawn as pupil-facing visuals", () => {
+  const dots = view("Nursery 3", "A card shows 2 rows of dots. The first row has 6 dots and the second row has 3 dots. How many dots are there altogether?");
+  const dotSum = must(dots.picture, "sum");
+  assert.equal(dotSum.a.n, 6);
+  assert.equal(dotSum.b.n, 3);
+  assert.equal(dotSum.result, undefined);
+
+  const pattern = view("Nursery 3", "A colour pattern goes red, blue, blue, red, blue, __. Which colour comes next?");
+  assert.deepEqual(must(pattern.picture, "swatches").items, ["red", "blue", "blue", "red", "blue"]);
+});
