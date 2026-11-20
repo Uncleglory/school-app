@@ -660,15 +660,19 @@ const ruleWordOptionPictures: Rule = (c) => {
 
 const ruleCountFromPrompt: Rule = (c) => {
   if (!/count|how many|which number matches/i.test(c.text) || /not red|not (?:a )?red/i.test(c.text)) return null;
-  const matches = c.text.matchAll(/(?:has|have|places?|shows?|contains?|there are|there is|and)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:real\s+)?([a-z]+)/gi);
+  const matches = c.text.matchAll(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(red|blue|green|yellow|orange|purple|pink)\s+)?(?:real\s+)?([a-z]+)\b/gi);
+  const groups: Group[] = [];
   for (const match of matches) {
-    const noun = singularNoun(match[2]);
-    const icon = NOUN_ICON[noun];
+    const noun = singularNoun(match[3]);
+    const colour = match[2]?.toLowerCase();
+    const icon = colour && noun === "ball" ? NOUN_ICON[colour] : NOUN_ICON[noun];
     const n = smallNumber(match[1]);
     if (!icon || !Number.isInteger(n) || n < 1 || n > 20) continue;
-    return { picture: { kind: "count", groups: [{ icon, n }] } };
+    const existing = groups.find((group) => group.icon === icon);
+    if (existing) existing.n += n;
+    else groups.push({ icon, n });
   }
-  return null;
+  return groups.length ? { picture: { kind: "count", groups } } : null;
 };
 
 const ruleNaturalMath: Rule = (c) => {
@@ -728,6 +732,14 @@ const ruleMixedAddition: Rule = (c) => {
   return { picture: { kind: "sum", op: "+", a, b }, answerPicture: { kind: "sum", op: "+", a, b, result: x + y } };
 };
 
+const ruleRepeatedGroups: Rule = (c) => {
+  const m = /(\d+|one|two|three|four|five|six|seven|eight|nine|ten) bowls? have (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+) in each bowl/i.exec(c.text);
+  if (!m) return null;
+  const times = smallNumber(m[1]), per = smallNumber(m[2]), icon = NOUN_ICON[singularNoun(m[3])];
+  if (!icon || times < 2 || times > 6 || per < 1 || per > 10) return null;
+  return { picture: { kind: "groups", icon, per, times }, answerPicture: { kind: "groups", icon, per, times, total: true } };
+};
+
 const ruleBowlCompare: Rule = (c) => {
   const m = /One bowl has (\d+) ([a-z]+)\.\s*Another bowl has (\d+) ([a-z]+)/i.exec(c.text);
   if (!m) return null;
@@ -753,10 +765,11 @@ const RULES: Rule[] = [
   ruleStorySum,
   ruleNaturalStory,
   ruleMixedAddition,
+  ruleRepeatedGroups,
   ruleColorPattern,
   ruleNaturalMath,
-  ruleCountFromPrompt,
   ruleTextCount,
+  ruleCountFromPrompt,
   ruleNumberWord,
   ruleWordOptionPictures,
   ruleCount,
