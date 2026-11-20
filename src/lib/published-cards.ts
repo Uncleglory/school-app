@@ -19,14 +19,14 @@ export async function getPublishedCardsFor(studentId: string, classId: string | 
   const out: PublishedCard[] = [];
   if (!classId) return out;
   const pubs = await db.reportCardPublication.findMany({
-    where: { classId },
+    where: { classId, isPublished: true },
     orderBy: { publishedAt: "desc" },
-    select: { termId: true, classId: true, weights: true, nextTerm: true, fromDay: true, toDay: true },
+    select: { termId: true, classId: true, publishedAt: true },
   });
   for (const pub of pubs) {
-    const full = await loadReportCardData({ termId: pub.termId, classId: pub.classId, from: pub.fromDay, to: pub.toDay });
-    const w = (pub.weights ?? {}) as Record<string, number>;
-    const exams: ExamCol[] = full.exams.map((e) => ({ id: e.id, name: e.name, weight: Number(w[e.id]) || 0 }));
+    const full = await loadReportCardData({ termId: pub.termId, classId: pub.classId });
+    // The current publication schema does not persist per-exam weights; use equal weighting.
+    const exams: ExamCol[] = full.exams.map((e) => ({ id: e.id, name: e.name, weight: 100 }));
     const mine = buildCards(full.students, full.subjects, exams).find((c) => c.student.id === studentId);
     if (!mine) continue;
     out.push({
@@ -34,7 +34,7 @@ export async function getPublishedCardsFor(studentId: string, classId: string | 
       card: mine,
       exams,
       data: { ...full, students: [], terms: [], classes: [], publication: null },
-      nextTerm: pub.nextTerm ?? "",
+      nextTerm: "",
     });
   }
   return out;
