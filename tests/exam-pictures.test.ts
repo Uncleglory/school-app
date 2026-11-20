@@ -450,3 +450,57 @@ test("word-choice illustrations include production vocabulary beyond the first p
   const colour = view("KG 1", "Which word is a colour?", ["Table", "Spoon", "Bag", "Yellow"], "D");
   assert.equal(must(colour.picture, "cards").items[3].icon, "🟡");
 });
+
+
+test("production lower-class prompts with teacher setup text still get pictures", () => {
+  const oranges = view("KG 1", "A tray has 6 oranges. How many oranges are on the tray?");
+  assert.equal(must(oranges.picture, "count").groups[0].n, 6);
+
+  const fingers = view("Creche", "The teacher places five real fingers (or a picture of a hand with five fingers) in front of the child. Count the fingers.");
+  assert.equal(must(fingers.picture, "count").groups[0].n, 5);
+
+  const apples = view("Creche", "The teacher shows a large number card 4 and four real apples (or a clear picture of four apples). Which number matches the apples?");
+  assert.equal(must(apples.picture, "count").groups[0].n, 4);
+
+  const colouredBalls = view("Creche", "The teacher places one red ball, one blue ball and one yellow ball in a row on the table. How many real balls are in the row?");
+  assert.deepEqual(must(colouredBalls.picture, "count").groups.map((group) => group.icon), ["🔴", "🔵", "🟡"]);
+});
+
+test("natural-language arithmetic and quantity patterns are illustrated", () => {
+  const takeAway = view("Nursery 2", "What is 8 take away 3?", ["4", "5", "6", NONE], "B");
+  assert.equal(must(takeAway.picture, "sum").op, "-");
+  assert.equal(must(takeAway.answerPicture, "sum").result, 5);
+
+  const givenAway = view("Nursery 3", "There are 14 guavas. Five are given away. How many are left?");
+  assert.equal(must(givenAway.picture, "sum").op, "-");
+  assert.equal(must(givenAway.answerPicture, "sum").result, 9);
+
+  const more = view("Nursery 3", "Amina has 15 crayons. Ben has 12 crayons. How many more crayons does Amina have?");
+  assert.equal(must(more.picture, "sum").op, "-");
+  assert.equal(must(more.answerPicture, "sum").result, 3);
+
+  const mixed = view("Nursery 3", "There are 4 cups and 3 plates on a table. How many things are there altogether?");
+  assert.equal(must(mixed.picture, "sum").a.n, 4);
+  assert.equal(must(mixed.answerPicture, "sum").result, 7);
+
+  const groups = view("Nursery 3", "Three bowls have 4 dates in each bowl. How many dates are there altogether?");
+  assert.equal(must(groups.picture, "groups").times, 3);
+  assert.equal(must(groups.picture, "groups").per, 4);
+});
+
+test("number words, missing-number prompts and four shape choices receive visuals", () => {
+  const word = view("KG 1", "Which word names the numeral 7?", ["Seven", "Six", "Nine", "Two"], "A");
+  assert.equal(must(word.picture, "sequence").cells[0].text, "7");
+
+  const missing = view("Nursery 3", "What number is missing? 32, 33, __, 35", ["34", "36", "31", "33"], "A");
+  assert.equal(must(missing.picture, "sequence").cells.length, 4);
+
+  const next = view("Nursery 3", "What number comes next? 2, 4, 6, __", ["7", "8", "9", "10"], "B");
+  assert.equal(must(next.picture, "sequence").cells[3].blank, true);
+
+  const shapes = view("Nursery 3", "Which shape has four equal sides?", ["rectangle", "square", "triangle", "circle"], "B");
+  assert.equal(must(shapes.picture, "shapes").items.length, 4);
+
+  const pattern = view("KG 1", "Complete the pattern: red, blue, red, blue, __.", ["Blue", "Green", "Yellow", "Red"], "A");
+  assert.deepEqual(must(pattern.picture, "swatches").items, ["red", "blue", "red", "blue"]);
+});
