@@ -8,16 +8,33 @@ export async function POST(request: Request): Promise<NextResponse> {
     const jsonResponse = await handleUpload({
       body,
       request,
-      onBeforeGenerateToken: async () => {
-        // This route is shared by the Materials page (teachers) and the
-        // Learning Library (admin). Saving a Learning Library item is still
-        // admin-only (enforced in the library server actions), so allowing
-        // teachers here only lets them upload their own class materials.
+      onBeforeGenerateToken: async (pathname) => {
         const session = await auth();
-        if (
-          !session?.user ||
-          !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)
-        ) {
+        const role = session?.user?.role;
+
+        if (!session?.user) {
+          throw new Error("You are not allowed to upload files.");
+        }
+
+        // Exam question pictures are a separate, administrator-only upload
+        // scope. Keep the existing Materials and Learning Library permissions
+        // unchanged for their established users.
+        if (pathname.startsWith("exam-questions/")) {
+          if (role !== "ADMIN") {
+            throw new Error("Only an administrator can upload exam question pictures.");
+          }
+          if (!pathname.startsWith("exam-questions/nursery2-numberwork/")) {
+            throw new Error("This exam-question upload location is not permitted.");
+          }
+
+          return {
+            allowedContentTypes: ["image/*"],
+            maximumSizeInBytes: 8 * 1024 * 1024,
+            addRandomSuffix: true,
+          };
+        }
+
+        if (!["ADMIN", "MANAGER", "TEACHER"].includes(role ?? "")) {
           throw new Error("You are not allowed to upload files.");
         }
 
@@ -41,7 +58,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         };
       },
       onUploadCompleted: async () => {
-        // The file URL is saved with the library record after the admin submits.
+        // The file URL is saved with its record after the admin submits.
       },
     });
 

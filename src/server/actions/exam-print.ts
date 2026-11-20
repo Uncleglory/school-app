@@ -160,6 +160,7 @@ export async function getPrintablePaper(
         section: true,
         number: true,
         questionText: true,
+        questionImageUrl: true,
         optionA: true,
         optionB: true,
         optionC: true,
