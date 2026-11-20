@@ -90,6 +90,7 @@ const NOUN_ICON: Record<string, string> = {
   book: "📘", books: "📘",
   shoe: "👞", shoes: "👞",
   sandal: "🩴", sandals: "🩴",
+  hat: "🎩", shirt: "👕",
   head: "👤", foot: "🦶", feet: "🦶", hand: "✋", ear: "👂", ears: "👂",
   cow: "🐄", hen: "🐔", dog: "🐶", cat: "🐱",
   bell: "🔔", blanket: "🛏️",
@@ -100,7 +101,10 @@ const NOUN_ICON: Record<string, string> = {
 };
 
 const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
-const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
 
 const LOWER_CLASS = /^(creche|kg\s*\d|nursery\s*\d)/i;
 
@@ -546,7 +550,6 @@ const ruleBigger: Rule = (c) => {
 // objects into clear drawings instead of requiring emoji to be embedded in the question text.
 function singularNoun(word: string): string {
   const w = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (NOUN_ICON[w]) return w;
   if (w.endsWith("ies") && NOUN_ICON[w.slice(0, -3) + "y"]) return w.slice(0, -3) + "y";
   if (w.endsWith("es") && NOUN_ICON[w.slice(0, -2)]) return w.slice(0, -2);
   if (w.endsWith("s") && NOUN_ICON[w.slice(0, -1)]) return w.slice(0, -1);
