@@ -569,6 +569,9 @@ function PaperBody({
                     ({q.marks} mark{q.marks === 1 ? "" : "s"})
                   </span>
                 </p>
+                {q.questionImageUrl && (
+                  <img src={q.questionImageUrl} alt={`Picture for theory question ${q.number}`} className="my-2 max-h-48 max-w-full rounded-md object-contain print:max-h-40" />
+                )}
 
                 <div className="gs-lines mt-3">
                   {Array.from({ length: large ? 4 : 2 }).map((_, i) => (
