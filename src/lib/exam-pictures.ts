@@ -824,6 +824,8 @@ function cleanTheoryText(value: string): string {
     .replace(/^(?:Practical task|Oral task):\s*/i, "")
     .replace(/^Instruction:\s*/i, "")
     .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
+    .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
+    .replace(/the teacher provides?/gi, "shown below")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -881,6 +883,35 @@ function theoryPicture(text: string): Picture | null {
     if (letters.length) return { kind: "sequence", cells: letters.map(x=>({text:x,blank:false})) };
   }
 
+
+  if (/same colour|same color|sort.*colour|sort.*color|put.*together/.test(t) && /block|top|counter|circle/.test(t)) {
+    return { kind: "scene", icons: ["🟥", "🟥", "🟦", "🟦"] };
+  }
+  if (/soft object|cotton ball|spoon/.test(t) && /soft|point/.test(t)) return { kind: "scene", icons: ["☁️", "🥄"] };
+  if (/stack.*blocks|building blocks|tower/.test(t)) return { kind: "count", groups: [{ icon: "🧱", n: 3 }] };
+  if (/spoon.*cup|cup.*spoon/.test(t)) return { kind: "scene", icons: ["🥤", "🥤", "🥄", "🥄"] };
+  if (/balloons/.test(t)) return { kind: "count", groups: [{ icon: "🎈", n: 5 }] };
+  if (/trace.*number\s+(\d+)/.test(t)) {
+    const n = /\b(\d+)\b/.exec(t)?.[1] ?? "2";
+    return { kind: "sequence", cells: [{ text: n, blank: false }] };
+  }
+  if (/match.*same shape|cards.*circles?.*squares?|circles?.*squares?/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "circle", letter: "B" }, { shape: "square", letter: "C" }, { shape: "square", letter: "D" }] };
+  }
+  if (/counter.*bowl|counter.*plate|counter.*cup|share.*counter/.test(t)) {
+    return { kind: "groups", icon: "🔵", per: 4, times: 2 };
+  }
+  if (/letter cards|arrange.*letters|word made by.*sounds/.test(t)) {
+    return { kind: "cards", items: [{ icon: "🅿️", letter: "P" }, { icon: "🅴", letter: "E" }, { icon: "🅽", letter: "N" }] };
+  }
+  if (/picture cards|arrange.*cards|first.*next.*last/.test(t)) {
+    return { kind: "scene", icons: ["1️⃣", "2️⃣", "3️⃣"] };
+  }
+  if (/book.*bag|inside.*bag/.test(t)) return { kind: "scene", icons: ["📘", "🎒"] };
+  if (/doorbell|ding-dong|ding dong/.test(t)) return { kind: "scene", icons: ["🔔", "🚪"] };
+  if (/leaf rubbing|leaf/.test(t)) return { kind: "scene", icons: ["🍃", "🖍️", "📄"] };
+  if (/paint|mix.*red.*yellow|orange patch/.test(t)) return { kind: "swatches", items: ["red", "yellow", "orange"] };
+  if (/pan balance|heavier|heaviest/.test(t)) return { kind: "scene", icons: ["⚖️", "🟠", "🔵"] };
   const fruitOrObject = [...t.matchAll(/\b(apple|banana|orange|mango|ball|book|cup|spoon|bell|cat|dog|hen|cow|fish|bird|car|bus|flower|sun|tree|leaf|house|boat)\b/g)]
     .map(m => THEORY_ICON[m[1]] ?? NOUN_ICON[m[1]])
     .filter(Boolean);
