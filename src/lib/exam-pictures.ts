@@ -1,0 +1,579 @@
+// Picture engine for the lower-class exam papers (Creche, KG, Nursery).
+//
+// The pictures are worked out from the question's own text and options each time they are shown,
+// so a picture can never disagree with the question, and nothing extra is stored in the database.
+// Question pictures are meant for the pupils and are what gets printed. Answer pictures are only
+// built when the caller sets `withAnswers`, which only the admin, manager and assigned-teacher
+// screens do (the same people who already see the correct answers). Printing never sets it.
+
+export type Group = { icon: string; n: number };
+export type ShapeName = "triangle" | "square" | "rectangle" | "circle";
+
+export type Picture =
+  | { kind: "count"; groups: Group[]; numbered?: boolean }
+  | { kind: "compare"; a: Group; b: Group; winner?: "A" | "B" | "same" }
+  | { kind: "sum"; op: "+" | "-"; a: Group; b: Group; result?: number }
+  | { kind: "groups"; icon: string; per: number; times: number; total?: boolean }
+  | { kind: "sequence"; cells: { text: string; blank: boolean }[]; filled?: boolean }
+  | { kind: "shape"; shape: ShapeName; mark?: "sides" | "corners" }
+  | { kind: "shapes"; items: { shape: ShapeName; letter: string }[] }
+  | { kind: "mix"; a: string; b: string; result?: string }
+  | { kind: "swatches"; items: string[]; blankLast?: boolean }
+  | { kind: "rainbow"; labelled?: boolean }
+  | { kind: "flag"; labelled?: boolean }
+  | { kind: "hand"; fingers: number; hands: number }
+  | { kind: "face"; show?: string[] }
+  | { kind: "cards"; items: { icon: string; letter?: string }[]; ring?: number }
+  | { kind: "letter"; letter: string; dotted: boolean }
+  | { kind: "scene"; icons: string[] };
+
+export type QuestionInput = {
+  className: string | null | undefined;
+  text: string;
+  options?: (string | null | undefined)[]; // A to D
+  correct?: string | null; // "A" to "D" (teacher and admin views only)
+  guide?: string | null; // marking guide, e.g. "Answer: 3, 5" (teacher and admin views only)
+  withAnswers?: boolean; // true only on screens that already show the answers; printing never sets it
+};
+
+export type QuestionView = {
+  text: string; // the question wording to show (picture emoji removed)
+  picture: Picture | null;
+  answerPicture: Picture | null; // only filled when answers were passed in
+  lower: boolean; // true for Creche, KG and Nursery classes
+};
+
+export const COLOUR_HEX: Record<string, string> = {
+  red: "#e53935",
+  yellow: "#fdd835",
+  blue: "#1e88e5",
+  green: "#43a047",
+  orange: "#fb8c00",
+  purple: "#8e24aa",
+  pink: "#ec407a",
+  brown: "#795548",
+  black: "#212121",
+  white: "#ffffff",
+};
+
+const EMOJI_NAME: Record<string, string> = {
+  "🍎": "apple",
+  "🍌": "banana",
+  "🥭": "mango",
+  "🍊": "orange",
+  "🐶": "dog",
+  "🐱": "cat",
+  "🐔": "hen",
+  "🐄": "cow",
+  "🐦": "bird",
+  "🐟": "fish",
+  "🚗": "car",
+  "🐘": "elephant",
+  "🐜": "ant",
+};
+
+const NOUN_ICON: Record<string, string> = {
+  apples: "🍎",
+  stars: "⭐",
+  hearts: "❤",
+  oranges: "🍊",
+  bananas: "🍌",
+  mangoes: "🥭",
+  fish: "🐟",
+  balls: "⚽",
+};
+
+const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+const LOWER_CLASS = /^(creche|kg\s*\d|nursery\s*\d)/i;
+
+export function isLowerClass(name: string | null | undefined): boolean {
+  return !!name && LOWER_CLASS.test(name.trim());
+}
+
+// ---------- emoji helpers ----------
+
+let segmenter: Intl.Segmenter | null = null;
+export function graphemes(s: string): string[] {
+  segmenter ??= new Intl.Segmenter("en", { granularity: "grapheme" });
+  return Array.from(segmenter.segment(s), (x) => x.segment);
+}
+
+// Built from a string so older compile targets do not reject the Unicode property escape.
+const PICTO = new RegExp("\\p{Extended_Pictographic}", "u");
+export function isEmoji(g: string): boolean {
+  return PICTO.test(g);
+}
+
+export function normEmoji(g: string): string {
+  return g.replace(/\uFE0F/g, "");
+}
+
+function emojiIn(s: string): string[] {
+  return graphemes(s).filter(isEmoji).map(normEmoji);
+}
+
+export function stripEmoji(s: string): string {
+  return graphemes(s)
+    .filter((g) => !isEmoji(g))
+    .join("")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,?!)])/g, "$1")
+    .trim();
+}
+
+export function emojiOnly(s: string): boolean {
+  return s.trim() !== "" && stripEmoji(s) === "" && emojiIn(s).length > 0;
+}
+
+function groupsFrom(s: string): Group[] {
+  const out: Group[] = [];
+  for (const e of emojiIn(s)) {
+    const last = out[out.length - 1];
+    if (last && last.icon === e) last.n += 1;
+    else out.push({ icon: e, n: 1 });
+  }
+  return out;
+}
+
+function singleGroup(s: string): Group | null {
+  if (!emojiOnly(s)) return null;
+  const g = groupsFrom(s);
+  return g.length === 1 ? g[0] : null;
+}
+
+function parseAnswers(guide: string | null | undefined): string[] {
+  if (!guide) return [];
+  return guide
+    .replace(/^\s*Answer:\s*/i, "")
+    .split(/[,;]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+// ---------- rules ----------
+
+type Ctx = {
+  text: string;
+  opts: string[];
+  known: string[]; // the correct answer(s), when the caller supplied them
+};
+type Out = { text?: string; picture?: Picture | null; answerPicture?: Picture | null };
+type Rule = (c: Ctx) => Out | null;
+
+const ruleCount: Rule = (c) => {
+  const m = /^(Count (?:the \w+|and write the number)\.)\s*(.+)$/i.exec(c.text);
+  if (!m || stripEmoji(m[2]) !== "") return null;
+  const groups = groupsFrom(m[2]);
+  if (!groups.length) return null;
+  return {
+    text: m[1],
+    picture: { kind: "count", groups },
+    answerPicture: { kind: "count", groups, numbered: true },
+  };
+};
+
+const ruleCompare: Rule = (c) => {
+  const m = /^(Which group has (MORE|FEWER)\?)\s+A:\s*(.+?)\s+B:\s*(.+)$/i.exec(c.text);
+  if (!m) return null;
+  const a = singleGroup(m[3]);
+  const b = singleGroup(m[4]);
+  if (!a || !b) return null;
+  const more = m[2].toUpperCase() === "MORE";
+  const winner = a.n === b.n ? "same" : a.n > b.n === more ? "A" : "B";
+  return {
+    text: m[1],
+    picture: { kind: "compare", a, b },
+    answerPicture: { kind: "compare", a, b, winner },
+  };
+};
+
+const ruleSum: Rule = (c) => {
+  let op: "+" | "-" = "+";
+  let m = /^(.+?)\s*\+\s*(.+?)\s*=\s*(.*)$/.exec(c.text);
+  if (!m) {
+    op = "-";
+    m = /^(.+?)\s+take away\s+(.+?)\s*=\s*(.*)$/i.exec(c.text);
+  }
+  if (!m) return null;
+  const a = singleGroup(m[1]);
+  const b = singleGroup(m[2]);
+  if (!a || !b || (op === "-" && b.n > a.n)) return null;
+  const result = op === "+" ? a.n + b.n : a.n - b.n;
+  return {
+    text: `${a.n} ${op === "+" ? "+" : "take away"} ${b.n} = ${m[3]}`.trim(),
+    picture: { kind: "sum", op, a, b },
+    answerPicture: { kind: "sum", op, a, b, result },
+  };
+};
+
+const ruleWordSum: Rule = (c) => {
+  const m = /(\d+)\s+([a-z]+)\s*([+−-])\s*(\d+)\s+\2\b/i.exec(c.text);
+  if (!m) return null;
+  const icon = NOUN_ICON[m[2].toLowerCase()];
+  const x = Number(m[1]);
+  const y = Number(m[4]);
+  if (!icon || x > 20 || y > 20) return null;
+  const op: "+" | "-" = m[3] === "+" ? "+" : "-";
+  if (op === "-" && y > x) return null;
+  const a = { icon, n: x };
+  const b = { icon, n: y };
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "sum", op, a, b },
+    answerPicture: { kind: "sum", op, a, b, result: op === "+" ? x + y : x - y },
+  };
+};
+
+const ruleGroups: Rule = (c) => {
+  const m = /^(\d+) groups of (\d+):\s*(.+?)\s*=\s*(.*)$/i.exec(c.text);
+  if (!m) return null;
+  const times = Number(m[1]);
+  const per = Number(m[2]);
+  const groups = groupsFrom(m[3]);
+  if (groups.length !== 1 || groups[0].n !== times * per || times > 6 || per > 10) return null;
+  const icon = groups[0].icon;
+  return {
+    text: `${times} groups of ${per} = ${m[4]}`.trim(),
+    picture: { kind: "groups", icon, per, times },
+    answerPicture: { kind: "groups", icon, per, times, total: true },
+  };
+};
+
+const ruleWriteRange: Rule = (c) => {
+  const m = /^Write the numbers (?:from )?(\d+) to (\d+)\.?$/i.exec(c.text);
+  if (!m) return null;
+  const from = Number(m[1]);
+  const to = Number(m[2]);
+  if (!(to > from) || to - from > 11) return null;
+  const nums = Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+  return {
+    picture: { kind: "sequence", cells: nums.map(() => ({ text: "", blank: true })) },
+    answerPicture: {
+      kind: "sequence",
+      filled: true,
+      cells: nums.map((t) => ({ text: t, blank: true })),
+    },
+  };
+};
+
+const isBlank = (t: string) => /^_+$/.test(t);
+
+const ruleSequence: Rule = (c) => {
+  const m =
+    /^(Missing number:|Next number:|Write the missing (?:numbers|letters)\.|Count in (?:twos|tens|fives|ones)[:.])\s*(.+)$/i.exec(
+      c.text
+    );
+  if (!m) return null;
+  const tokens = m[2]
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tokens.length < 3 || tokens.length > 12) return null;
+  const blanks = tokens.filter(isBlank).length;
+  if (!blanks || tokens.some((t) => !isBlank(t) && t.length > 3)) return null;
+  const cells = tokens.map((t) => ({ text: isBlank(t) ? "" : t, blank: isBlank(t) }));
+  let answerPicture: Picture | null = null;
+  if (c.known.length === blanks) {
+    let k = 0;
+    answerPicture = {
+      kind: "sequence",
+      filled: true,
+      cells: cells.map((cell) => (cell.blank ? { text: c.known[k++], blank: true } : cell)),
+    };
+  }
+  return { text: m[1], picture: { kind: "sequence", cells }, answerPicture };
+};
+
+const ruleBeforeAfter: Rule = (c) => {
+  const m = /comes (after|before)\s+([A-Za-z0-9]{1,2})\b/i.exec(c.text);
+  if (!m) return null;
+  const after = m[1].toLowerCase() === "after";
+  const given = { text: m[2], blank: false };
+  const gap = { text: "", blank: true };
+  const picture: Picture = { kind: "sequence", cells: after ? [given, gap] : [gap, given] };
+  let answerPicture: Picture | null = null;
+  if (c.known.length === 1) {
+    const filled = { text: c.known[0], blank: true };
+    answerPicture = { kind: "sequence", filled: true, cells: after ? [given, filled] : [filled, given] };
+  }
+  return { text: stripEmoji(c.text), picture, answerPicture };
+};
+
+const ruleShapeCount: Rule = (c) => {
+  const m = /^How many (sides|corners) has an? (triangle|square|rectangle)\b/i.exec(c.text);
+  if (!m) return null;
+  const shape = m[2].toLowerCase() as ShapeName;
+  const mark = m[1].toLowerCase() === "sides" ? "sides" : "corners";
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "shape", shape },
+    answerPicture: { kind: "shape", shape, mark },
+  };
+};
+
+const ruleShapeWords: Rule = (c) => {
+  if (!/\bshape\b/i.test(c.text)) return null;
+  const first = c.opts.slice(0, 3).map((o) => o.toLowerCase());
+  if (first.length < 3 || !first.every((o) => (SHAPE_WORDS as string[]).includes(o))) return null;
+  return {
+    text: stripEmoji(c.text),
+    picture: {
+      kind: "shapes",
+      items: first.map((o, i) => ({ shape: o as ShapeName, letter: "ABC"[i] })),
+    },
+  };
+};
+
+// Options that are themselves pictures (colours, shapes, animals): draw them in the options and
+// remove the duplicate emoji from the wording.
+const ruleOptionPictures: Rule = (c) => {
+  if (c.opts.length < 3 || !c.opts.slice(0, 3).every(emojiOnly)) return null;
+  if (stripEmoji(c.text) === c.text) return null;
+  const parts = graphemes(c.text);
+  let end = parts.length;
+  while (end > 0 && (isEmoji(parts[end - 1]) || /\s/.test(parts[end - 1]))) end -= 1;
+  const text = parts.slice(0, end).join("").trim();
+  return text ? { text } : null;
+};
+
+const ruleMix: Rule = (c) => {
+  const m = /^Mix\s+\S+\s+(\w+)\s+and\s+\S+\s+(\w+)\s+to get/i.exec(c.text);
+  if (!m) return null;
+  const a = m[1].toLowerCase();
+  const b = m[2].toLowerCase();
+  if (!COLOUR_HEX[a] || !COLOUR_HEX[b]) return null;
+  const result = c.known[0]?.toLowerCase();
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "mix", a, b },
+    answerPicture: result && COLOUR_HEX[result] ? { kind: "mix", a, b, result } : null,
+  };
+};
+
+const rulePrimary: Rule = (c) => {
+  if (!/^The three primary colours are red, blue and/i.test(c.text)) return null;
+  const third = c.known[0]?.toLowerCase();
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "swatches", items: ["red", "blue"], blankLast: true },
+    answerPicture:
+      third && COLOUR_HEX[third] ? { kind: "swatches", items: ["red", "blue", third] } : null,
+  };
+};
+
+const ruleRainbow: Rule = (c) => {
+  if (!/rainbow/i.test(c.text)) return null;
+  const draws = /^Name (two|three) colours of the rainbow/i.test(c.text);
+  return {
+    text: stripEmoji(c.text),
+    picture: draws ? { kind: "rainbow" } : null,
+    answerPicture: { kind: "rainbow", labelled: true },
+  };
+};
+
+const ruleFlag: Rule = (c) => {
+  if (!/flag/i.test(c.text) || !/(colours|stripes)/i.test(c.text)) return null;
+  return { text: stripEmoji(c.text), picture: null, answerPicture: { kind: "flag", labelled: true } };
+};
+
+const ruleFingers: Rule = (c) => {
+  let m = /fingers\b.*\bon (one|two) hands?/i.exec(c.text);
+  if (m) {
+    return {
+      text: stripEmoji(c.text),
+      picture: { kind: "hand", fingers: 5, hands: m[1].toLowerCase() === "two" ? 2 : 1 },
+    };
+  }
+  m = /^Show me (\w+) fingers?/i.exec(c.text);
+  if (!m) return null;
+  const n = NUMBER_WORDS[m[1].toLowerCase()] ?? Number(m[1]);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return null;
+  return {
+    text: stripEmoji(c.text),
+    picture: null,
+    answerPicture: { kind: "hand", fingers: n, hands: 1 },
+  };
+};
+
+const ruleFace: Rule = (c) => {
+  const count = /^How many (eyes|noses) do we have/i.exec(c.text);
+  if (count) {
+    return {
+      text: stripEmoji(c.text),
+      picture: { kind: "face" },
+      answerPicture: { kind: "face", show: [count[1].toLowerCase() === "eyes" ? "eyes" : "nose"] },
+    };
+  }
+  if (!/^Point to your /i.test(c.text)) return null;
+  const parts = Array.from(
+    new Set(
+      (c.text.match(/\b(eyes?|nose|mouth|ears?)\b/gi) ?? []).map((p) => {
+        const w = p.toLowerCase();
+        return w.startsWith("eye") ? "eyes" : w.startsWith("ear") ? "ears" : w;
+      })
+    )
+  );
+  if (!parts.length) return null;
+  return { text: stripEmoji(c.text), picture: null, answerPicture: { kind: "face", show: parts } };
+};
+
+const ruleOdd: Rule = (c) => {
+  const m = /^(Which one (?:is different|does NOT belong)\?)\s*(.+)$/i.exec(c.text);
+  if (!m || !emojiOnly(m[2])) return null;
+  const icons = emojiIn(m[2]);
+  if (icons.length < 3 || icons.length > 4) return null;
+  if (c.opts.slice(0, 3).some(emojiOnly)) return null; // the options already are the pictures
+  const lower = c.opts.map((o) => o.toLowerCase());
+  const items: { icon: string; letter?: string }[] = [];
+  for (const icon of icons) {
+    const name = EMOJI_NAME[icon];
+    const at = name ? lower.indexOf(name) : -1;
+    if (at < 0) return null;
+    items.push({ icon, letter: "ABCD"[at] });
+  }
+  const answerName = c.known[0]?.toLowerCase();
+  const answerAt = items.findIndex((it) => EMOJI_NAME[it.icon] === answerName);
+  return {
+    text: m[1],
+    picture: { kind: "cards", items },
+    answerPicture: answerAt >= 0 ? { kind: "cards", items, ring: answerAt } : null,
+  };
+};
+
+const ruleLetter: Rule = (c) => {
+  const m = /^Write or trace the letter ([A-Za-z])\./i.exec(c.text);
+  if (!m) return null;
+  const letter = m[1];
+  return {
+    picture: { kind: "letter", letter, dotted: true },
+    answerPicture: { kind: "letter", letter, dotted: false },
+  };
+};
+
+// Anything else that ends with emoji: show them as one clear picture instead of tiny text emoji.
+const ruleScene: Rule = (c) => {
+  const parts = graphemes(c.text);
+  let end = parts.length;
+  while (end > 0 && (isEmoji(parts[end - 1]) || /\s/.test(parts[end - 1]))) end -= 1;
+  if (end === 0 || end === parts.length) return null;
+  const text = parts.slice(0, end).join("").trim();
+  // Emoji in the middle of the sentence belong to its meaning ("Which is bigger? 🐘 or 🐜"): leave it alone.
+  if (emojiIn(text).length > 0) return null;
+  const icons = Array.from(new Set(emojiIn(parts.slice(end).join("")))).filter((e) => e !== "⭕");
+  return { text, picture: icons.length ? { kind: "scene", icons: icons.slice(0, 4) } : null };
+};
+
+// A plain sum with small numbers ("2 + 3 = ___", "8 − 3 = ___"): show it as counters. Two colours
+// for adding so the child can tell the groups apart; taking away crosses out the counters.
+// The pupil still has to count them, so the picture never gives the answer.
+const ruleBareSum: Rule = (c) => {
+  const m = /^(\d{1,2})\s*([+−–-])\s*(\d{1,2})\s*=\s*(?:_+|\.{2,}|\?)?\s*$/.exec(c.text);
+  if (!m) return null;
+  const x = Number(m[1]);
+  const y = Number(m[3]);
+  const op: "+" | "-" = m[2] === "+" ? "+" : "-";
+  if (x < 1 || y < 1 || x > 10 || y > 10) return null;
+  if (op === "+" && x + y > 12) return null;
+  if (op === "-" && y > x) return null;
+  const a = { icon: "🔵", n: x };
+  const b = { icon: op === "+" ? "🔴" : "🔵", n: y };
+  return {
+    picture: { kind: "sum", op, a, b },
+    answerPicture: { kind: "sum", op, a, b, result: op === "+" ? x + y : x - y },
+  };
+};
+
+// "Count from 1 to 10 aloud." shows the numbers in a row for the teacher and pupil to point along.
+const ruleCountAloud: Rule = (c) => {
+  const m = /^Count from (\d+) to (\d+) aloud\.?$/i.exec(c.text);
+  if (!m) return null;
+  const from = Number(m[1]);
+  const to = Number(m[2]);
+  if (!(to > from) || to - from > 11) return null;
+  const cells = Array.from({ length: to - from + 1 }, (_, i) => ({ text: String(from + i), blank: false }));
+  return { picture: { kind: "sequence", cells } };
+};
+
+// "We see with our ___": a plain face for the question; the part is ringed only on the answer picture.
+const SENSE_PART: Record<string, string> = { see: "eyes", hear: "ears", smell: "nose" };
+const ruleSenses: Rule = (c) => {
+  const m =
+    /^We (see|hear|smell) with our\b/i.exec(c.text) ??
+    /^We use our\s*_+\s*to (see|hear|smell)\b/i.exec(c.text) ??
+    /^What do we use to (see|hear|smell)\?/i.exec(c.text);
+  if (!m) return null;
+  const part = SENSE_PART[m[1].toLowerCase()];
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "face" },
+    answerPicture: { kind: "face", show: [part] },
+  };
+};
+
+// "Which one is bigger? 🐘 or 🐜": two large picture cards instead of tiny inline emoji.
+const ruleBigger: Rule = (c) => {
+  const m = /^(Which one is (?:bigger|smaller)\?)\s*(\S+)\s+or\s+(\S+)\s*$/i.exec(c.text);
+  if (!m || !emojiOnly(m[2]) || !emojiOnly(m[3])) return null;
+  const items = [{ icon: emojiIn(m[2])[0] }, { icon: emojiIn(m[3])[0] }];
+  const name = c.known[0]?.toLowerCase();
+  const at = items.findIndex((it) => EMOJI_NAME[it.icon] === name);
+  return {
+    text: m[1],
+    picture: { kind: "cards", items },
+    answerPicture: at >= 0 ? { kind: "cards", items, ring: at } : null,
+  };
+};
+
+const RULES: Rule[] = [
+  ruleCount,
+  ruleCompare,
+  ruleSum,
+  ruleWordSum,
+  ruleBareSum,
+  ruleCountAloud,
+  ruleGroups,
+  ruleWriteRange,
+  ruleSequence,
+  ruleBeforeAfter,
+  ruleShapeCount,
+  ruleShapeWords,
+  ruleOptionPictures,
+  ruleMix,
+  rulePrimary,
+  ruleRainbow,
+  ruleFlag,
+  ruleFingers,
+  ruleFace,
+  ruleSenses,
+  ruleOdd,
+  ruleBigger,
+  ruleLetter,
+  ruleScene,
+];
+
+export function illustrate(q: QuestionInput): QuestionView {
+  const lower = isLowerClass(q.className);
+  const view: QuestionView = { text: q.text, picture: null, answerPicture: null, lower };
+  if (!lower) return view;
+
+  const opts = (q.options ?? []).map((o) => (o ?? "").trim());
+  const letter = q.correct ? "ABCD".indexOf(q.correct.trim().toUpperCase()) : -1;
+  const correctText = letter >= 0 ? opts[letter] ?? "" : "";
+  const known = correctText ? [correctText] : parseAnswers(q.guide);
+  const ctx: Ctx = { text: q.text, opts, known };
+
+  for (const rule of RULES) {
+    const out = rule(ctx);
+    if (!out) continue;
+    return {
+      lower,
+      text: out.text ?? q.text,
+      picture: out.picture ?? null,
+      // Answer pictures only exist when the caller says the answers may be shown.
+      answerPicture: q.withAnswers ? out.answerPicture ?? null : null,
+    };
+  }
+  return view;
+}
