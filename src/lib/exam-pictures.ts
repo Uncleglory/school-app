@@ -73,14 +73,30 @@ const EMOJI_NAME: Record<string, string> = {
 };
 
 const NOUN_ICON: Record<string, string> = {
-  apples: "🍎",
-  stars: "⭐",
-  hearts: "❤",
-  oranges: "🍊",
-  bananas: "🍌",
-  mangoes: "🥭",
+  apple: "🍎", apples: "🍎",
+  star: "⭐", stars: "⭐",
+  heart: "❤", hearts: "❤",
+  orange: "🍊", oranges: "🍊",
+  banana: "🍌", bananas: "🍌",
+  mango: "🥭", mangoes: "🥭",
   fish: "🐟",
-  balls: "⚽",
+  ball: "⚽", balls: "⚽",
+  cup: "🥤", cups: "🥤",
+  finger: "✋", fingers: "✋",
+  stone: "🪨", stones: "🪨",
+  block: "🧱", blocks: "🧱",
+  car: "🚗", cars: "🚗",
+  bus: "🚌", buses: "🚌",
+  book: "📘", books: "📘",
+  shoe: "👞", shoes: "👞",
+  sandal: "🩴", sandals: "🩴",
+  head: "👤", foot: "🦶", feet: "🦶", hand: "✋", ear: "👂", ears: "👂",
+  cow: "🐄", hen: "🐔", dog: "🐶", cat: "🐱",
+  bell: "🔔", blanket: "🛏️",
+  sun: "☀️", baby: "👶",
+  angry: "😠", sleepy: "😴", happy: "😊", hungry: "😋",
+  red: "🔴", blue: "🔵", green: "🟢", yellow: "🟡",
+  circle: "⭕", triangle: "🔺", square: "⬛", rectangle: "▭",
 };
 
 const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
@@ -526,7 +542,105 @@ const ruleBigger: Rule = (c) => {
   };
 };
 
+// Text-first lower-class questions are common in the database. Convert their described
+// objects into clear drawings instead of requiring emoji to be embedded in the question text.
+function singularNoun(word: string): string {
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (NOUN_ICON[w]) return w;
+  if (w.endsWith("ies") && NOUN_ICON[w.slice(0, -3) + "y"]) return w.slice(0, -3) + "y";
+  if (w.endsWith("es") && NOUN_ICON[w.slice(0, -2)]) return w.slice(0, -2);
+  if (w.endsWith("s") && NOUN_ICON[w.slice(0, -1)]) return w.slice(0, -1);
+  return w;
+}
+
+function smallNumber(value: string): number {
+  const n = Number(value);
+  if (Number.isInteger(n)) return n;
+  return NUMBER_WORDS[value.toLowerCase()] ?? NaN;
+}
+
+const ruleTextCount: Rule = (c) => {
+  const m = /^Count the ([a-z]+) in (?:this|the) group\s*:\s*(.+)$/i.exec(c.text.trim());
+  if (!m) return null;
+  const noun = singularNoun(m[1]);
+  const icon = NOUN_ICON[noun];
+  if (!icon) return null;
+  const count = (m[2].match(new RegExp(`\\b${noun}s?\\b`, "gi")) ?? []).length;
+  if (count < 1 || count > 20) return null;
+  const groups = [{ icon, n: count }];
+  return {
+    text: m[0].slice(0, m[0].indexOf(":")).trim(),
+    picture: { kind: "count", groups },
+    answerPicture: { kind: "count", groups, numbered: true },
+  };
+};
+
+const ruleTextCompare: Rule = (c) => {
+  const m = /Group A has (\d+) ([a-z]+)\.\s*Group B has (\d+) ([a-z]+)\.?/i.exec(c.text);
+  if (!m) return null;
+  const nounA = singularNoun(m[2]);
+  const nounB = singularNoun(m[4]);
+  if (nounA !== nounB || !NOUN_ICON[nounA]) return null;
+  const aN = Number(m[1]);
+  const bN = Number(m[3]);
+  if (aN < 1 || bN < 1 || aN > 20 || bN > 20) return null;
+  const a = { icon: NOUN_ICON[nounA], n: aN };
+  const b = { icon: NOUN_ICON[nounA], n: bN };
+  const more = /more|taller|larger|bigger/i.test(c.text);
+  const fewer = /fewer|less|shorter|smaller/i.test(c.text);
+  const winner = more ? (aN === bN ? "same" : aN > bN ? "A" : "B") :
+    fewer ? (aN === bN ? "same" : aN < bN ? "A" : "B") : undefined;
+  return {
+    picture: { kind: "compare", a, b },
+    answerPicture: winner ? { kind: "compare", a, b, winner } : null,
+  };
+};
+
+const ruleStorySum: Rule = (c) => {
+  const m = /There (?:are|is) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)\.\s*(Add|take away|remove) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)\.?/i.exec(c.text);
+  if (!m) return null;
+  const nounA = singularNoun(m[2]);
+  const nounB = singularNoun(m[5]);
+  const icon = NOUN_ICON[nounA];
+  const x = smallNumber(m[1]);
+  const y = smallNumber(m[4]);
+  if (!icon || nounA !== nounB || !Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1 || x > 10 || y > 10) return null;
+  const op: "+" | "-" = /^add$/i.test(m[3]) ? "+" : "-";
+  if ((op === "-" && y > x) || (op === "+" && x + y > 12)) return null;
+  const a = { icon, n: x };
+  const b = { icon, n: y };
+  const result = op === "+" ? x + y : x - y;
+  return {
+    text: stripEmoji(c.text),
+    picture: { kind: "sum", op, a, b },
+    answerPicture: { kind: "sum", op, a, b, result },
+  };
+};
+
+const ruleWordOptionPictures: Rule = (c) => {
+  if (!/\b(which word|which animal|which object|which colour|which color|which vehicle|which body part)\b/i.test(c.text)) return null;
+  const options = c.opts.slice(0, 4);
+  if (options.length < 3) return null;
+  const items = options.map((option, index) => {
+    const word = singularNoun(option);
+    const icon = NOUN_ICON[word];
+    return icon ? { icon, letter: "ABCD"[index] } : null;
+  });
+  if (items.some((item) => !item)) return null;
+  const answerIndex = c.known.length ? options.findIndex((option) => option.toLowerCase() === c.known[0].toLowerCase()) : -1;
+  return {
+    picture: { kind: "cards", items: items as { icon: string; letter: string }[] },
+    answerPicture: answerIndex >= 0
+      ? { kind: "cards", items: items as { icon: string; letter: string }[], ring: answerIndex }
+      : null,
+  };
+};
+
 const RULES: Rule[] = [
+  ruleTextCount,
+  ruleTextCompare,
+  ruleStorySum,
+  ruleWordOptionPictures,
   ruleCount,
   ruleCompare,
   ruleSum,
