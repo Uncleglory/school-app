@@ -663,3 +663,57 @@ model MaintenanceJob {
   nextDueAt  DateTime?
   createdAt  DateTime  @default(now())
 }
+
+// ───────── SCHOOL SETTINGS ─────────
+model SchoolSettings {
+  id           String   @id @default(cuid())
+  name         String   @default("My School")
+  motto        String?
+  address      String?
+  phone        String?
+  email        String?
+  website      String?
+  logoUrl      String?
+  principal    String?
+  // Text the parent automatically whenever a payment is recorded (off until the owner turns it on)
+  smsOnPayment Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+}
+
+// ───────── WORK HUB (tasks, projects, recurring programs) ─────────
+model WorkProject {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  status      String   @default("ACTIVE") // ACTIVE | DONE
+  createdAt   DateTime @default(now())
+
+  tasks WorkTask[]
+}
+
+model WorkTask {
+  id          String       @id @default(cuid())
+  title       String
+  notes       String?
+  status      String       @default("TODO") // TODO | DOING | DONE
+  priority    String       @default("NORMAL") // LOW | NORMAL | HIGH
+  dueDate     DateTime?
+  projectId   String?
+  project     WorkProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignee    String?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+  createdById String?
+
+  @@index([status])
+}
+
+model WorkProgram {
+  id         String    @id @default(cuid())
+  name       String
+  notes      String?
+  frequency  String // DAILY | WEEKLY | MONTHLY | TERMLY
+  lastDoneAt DateTime?
+  nextDueAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
