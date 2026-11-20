@@ -816,6 +816,86 @@ const RULES: Rule[] = [
   ruleScene,
 ];
 
+// Theory papers use the printed page as the source of materials. Convert common practical
+// instructions into self-contained picture prompts; never ask the pupil to wait for props.
+function cleanTheoryText(value: string): string {
+  return value
+    .replace(/^Materials:\s*[^.]*\.\s*/i, "")
+    .replace(/^(?:Practical task|Oral task):\s*/i, "")
+    .replace(/^Instruction:\s*/i, "")
+    .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+const THEORY_ICON: Record<string, string> = {
+  sun: "☀️", flower: "🌸", tree: "🌳", plant: "🌱", house: "🏠",
+  boat: "⛵", ark: "🚢", soap: "🧼", water: "💧", towel: "🧻",
+  sponge: "🧽", spoon: "🥄", plate: "🍽️", cup: "🥤", book: "📘",
+  bag: "🎒", bell: "🔔", pencil: "✏️", crayon: "🖍️", star: "⭐",
+  balloon: "🎈", block: "🧱", blocks: "🧱", toy: "🧸", doll: "🪆",
+  leaf: "🍃", hand: "✋", eye: "👁️", eyes: "👀", nose: "👃",
+  ear: "👂", ears: "👂", mouth: "👄", tooth: "🦷", teeth: "🦷",
+  apple: "🍎", banana: "🍌", orange: "🍊", mango: "🥭", ball: "⚽",
+  cat: "🐱", dog: "🐶", hen: "🐔", cow: "🐄", fish: "🐟",
+  pen: "🖊️", cap: "🧢", mat: "🧘", car: "🚗", bus: "🚌",
+  basket: "🧺", crayon: "🖍️", counter: "🔵", counters: "🔵",
+};
+
+function theoryPicture(text: string): Picture | null {
+  const t = text.toLowerCase();
+  const countMatch = /\b(?:draw|colour|color|make|show)\s+(?:exactly\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|twelve|1\d|20|\d)\s+(circles?|stars?|sticks?|lines?|balls?|apples?|flowers?|balloons?|blocks?|counters?|dots?|leaves?)\b/i.exec(text);
+  if (countMatch) {
+    const n = smallNumber(countMatch[1]);
+    const noun = singularNoun(countMatch[2]);
+    const icon = THEORY_ICON[noun] ?? NOUN_ICON[noun];
+    if (icon && n >= 1 && n <= 20) return { kind: "count", groups: [{ icon, n }] };
+  }
+
+  if (/show\s+6\s+fingers|six fingers|show me six fingers/i.test(t)) return { kind: "hand", fingers: 5, hands: 2 };
+  if (/\b(body parts|sense organs|eyes|nose|ears|mouth|teeth)\b/.test(t)) return { kind: "face" };
+  if (/rainbow/.test(t)) return { kind: "rainbow" };
+  if (/nigerian flag|colours? of the flag/.test(t)) return { kind: "flag" };
+  if (/wash(?:ing)? hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
+  if (/plant needs|parts of a plant|plant to grow/.test(t)) return { kind: "scene", icons: ["🌱", "☀️", "💧", "🌿"] };
+  if (/prayer|pray|amen/.test(t)) return { kind: "scene", icons: ["🙏", "🕊️", "❤️"] };
+  if (/ark|noah/.test(t)) return { kind: "scene", icons: ["🚢", "🐘", "🦒", "🌧️"] };
+  if (/rhym|row, row|hickory|pat-a-cake|hey diddle|bo-peep|ding dong/.test(t)) return { kind: "scene", icons: ["🎵", "👏", "🐭", "🐄"] };
+  if (/house|home/.test(t)) return { kind: "scene", icons: ["🏠", "🚪", "🪟", "🔺"] };
+  if (/flower/.test(t)) return { kind: "scene", icons: ["🌸", "🌼", "🍃"] };
+  if (/sun/.test(t)) return { kind: "scene", icons: ["☀️", "🌤️"] };
+  if (/boat|sail/.test(t)) return { kind: "scene", icons: ["⛵", "🌊", "🔺"] };
+  if (/toothbrush|brush your teeth|teeth clean/.test(t)) return { kind: "scene", icons: ["🪥", "🦷", "🧼"] };
+  if (/wet.*dry|dry.*wet/.test(t)) return { kind: "scene", icons: ["💧", "🧽", "☀️"] };
+  if (/first.*next.*last|arrange.*order|sequence|happens first/.test(t)) return { kind: "scene", icons: ["1️⃣", "2️⃣", "3️⃣"] };
+  if (/share.*equally|equally.*plates|equally.*cups/.test(t)) return { kind: "groups", icon: "🔵", per: 5, times: 2 };
+  if (/circle.*triangle|triangle.*circle/.test(t)) return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  if (/shape pattern|triangle, square|square, square/.test(t)) return { kind: "sequence", cells: [{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"",blank:true},{text:"",blank:true}] };
+  if (/write the numerals|number cards|arrange.*cards|counting order|smallest to biggest/.test(t)) {
+    const nums = [...text.matchAll(/\b(?:0|[1-9]\d?)\b/g)].map(m => m[0]).slice(0, 8);
+    if (nums.length >= 2) return { kind: "sequence", cells: nums.map(n => ({ text: n, blank: false })) };
+    return { kind: "sequence", cells: Array.from({length:5},()=>({text:"",blank:true})) };
+  }
+  if (/arrange the letters|letters?\s+[a-z],\s*[a-z]/.test(t)) {
+    const letters = [...text.matchAll(/\b[a-z]\b/gi)].map(m=>m[0]).slice(0,4);
+    if (letters.length) return { kind: "sequence", cells: letters.map(x=>({text:x,blank:false})) };
+  }
+
+  const fruitOrObject = [...t.matchAll(/\b(apple|banana|orange|mango|ball|book|cup|spoon|bell|cat|dog|hen|cow|fish|bird|car|bus|flower|sun|tree|leaf|house|boat)\b/g)]
+    .map(m => THEORY_ICON[m[1]] ?? NOUN_ICON[m[1]])
+    .filter(Boolean);
+  if (fruitOrObject.length) return { kind: "scene", icons: [...new Set(fruitOrObject)].slice(0, 4) };
+  return null;
+}
+
+/** Theory-specific renderer: strips teacher-material instructions and supplies pupil-facing visuals. */
+export function illustrateTheory(q: QuestionInput): QuestionView {
+  const base = illustrate(q);
+  const cleaned = cleanTheoryText(base.text || q.text);
+  const picture = base.picture ?? theoryPicture(cleaned);
+  return { ...base, text: cleaned, picture };
+}
+
 export function illustrate(q: QuestionInput): QuestionView {
   const lower = isLowerClass(q.className);
   const view: QuestionView = { text: q.text, picture: null, answerPicture: null, lower };
