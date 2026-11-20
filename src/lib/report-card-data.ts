@@ -62,7 +62,8 @@ export async function loadReportCardData(opts: {
   ]);
 
   const classes = classesRaw.sort(
-    (a, b) => classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
+    (a: { id: string; name: string }, b: { id: string; name: string }) =>
+      classRank(a.name) - classRank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
   );
   const termRow = terms.find((t) => t.id === opts.termId) ?? terms.find((t) => t.isActive) ?? terms[0] ?? null;
   const termList = terms.map((t) => ({ id: t.id, name: t.name, sessionName: t.academicYear.name }));
