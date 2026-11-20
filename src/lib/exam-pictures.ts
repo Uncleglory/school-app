@@ -98,6 +98,12 @@ const NOUN_ICON: Record<string, string> = {
   angry: "😠", sleepy: "😴", happy: "😊", hungry: "😋",
   red: "🔴", blue: "🔵", green: "🟢", yellow: "🟡",
   circle: "⭕", triangle: "🔺", square: "⬛", rectangle: "▭",
+  dot: "⚫", button: "🔘", shell: "🐚", spoon: "🥄",
+  bird: "🐦", goat: "🐐", ant: "🐜", fly: "🪰", lizard: "🦎", elephant: "🐘",
+  table: "🪑", chair: "🪑", bag: "🎒", market: "🛒", school: "🏫", yam: "🍠", rain: "🌧️",
+  fan: "🪭", sock: "🧦", cap: "🧢", tap: "🚰", map: "🗺️", pen: "🖊️",
+  sponge: "🧽", pillow: "🛏️", drum: "🥁", mouse: "🐭", sheep: "🐑", duck: "🦆", horse: "🐴",
+  eye: "👁️", sad: "😢", tired: "🥱", run: "🏃", jump: "🦘",
 };
 
 const SHAPE_WORDS: ShapeName[] = ["triangle", "square", "rectangle", "circle"];
@@ -563,7 +569,7 @@ function smallNumber(value: string): number {
 }
 
 const ruleTextCount: Rule = (c) => {
-  const m = /^Count the ([a-z]+) in (?:this|the) group\s*:\s*(.+)$/i.exec(c.text.trim());
+  const m = /^Count (?:the|these) ([a-z]+)(?: in (?:this|the) group)?\\s*:\\s*(.+?)(?:\\s+How many\\b.*)?$/i.exec(c.text.trim());
   if (!m) return null;
   const noun = singularNoun(m[1]);
   const icon = NOUN_ICON[noun];
@@ -579,7 +585,7 @@ const ruleTextCount: Rule = (c) => {
 };
 
 const ruleTextCompare: Rule = (c) => {
-  const m = /Group A has (\d+) ([a-z]+)\.\s*Group B has (\d+) ([a-z]+)\.?/i.exec(c.text);
+  const m = /Group (?:A|1) has (\\d+) ([a-z]+)\\.\\s*Group (?:B|2) has (\\d+) ([a-z]+)\\.?/i.exec(c.text);
   if (!m) return null;
   const nounA = singularNoun(m[2]);
   const nounB = singularNoun(m[4]);
