@@ -51,4 +51,8 @@ jobs:
           src/components/exams/questions-client.tsx
           src/components/exams/bulk-import-client.tsx
           'src/app/(dashboard)/dashboard/exams/questions/page.tsx'
-          'src/app/(dashboard)/dashboard/exams/bulk-import/page.tsx'
+          'src/app/(dashboard)/dashboard/exams/bulk-import/page.tsx' \
+          src/lib/exam-pictures.ts \
+          src/components/exams/question-picture.tsx \
+          tests/exam-pictures.test.ts \
+          tests/lower-theory-visual-coverage.test.ts
