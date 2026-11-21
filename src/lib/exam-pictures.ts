@@ -1159,13 +1159,101 @@ function theoryPicture(text: string): Picture | null {
   return null;
 }
 
+// Question-specific fixes, matched on the original wording. They run first, so a generic rule can never put
+// a wrong picture on a question, and they restore content the child needs on the page (a sentence to copy,
+// a row of words, the items to name) that the generic cleaning used to drop.
+type TheoryFix = { match: RegExp; text?: string; picture?: Picture };
+
+const THEORY_FIXES: TheoryFix[] = [
+  // Content the child must see on the paper
+  { match: /copy this sentence: .{0,3}i can hop/i, text: "Copy this sentence on the lines below: “I can hop.”", picture: { kind: "scene", icons: ["🧒", "🦘"] } },
+  {
+    match: /word row printed: mango, banana, ball, orange/i,
+    text: "Look at these words: mango, banana, ball, orange. Circle the word that does not belong.",
+    picture: { kind: "scene", icons: ["🥭", "🍌", "⚽", "🍊"] },
+  },
+  {
+    match: /printed sentence: .{0,3}the hen is in the pen/i,
+    text: "Read this sentence: “The hen is in the pen.” Underline the word “pen” and circle the word “hen”.",
+    picture: { kind: "scene", icons: ["🐔", "🏠"] },
+  },
+  {
+    match: /real clean plate and a real spoon/i,
+    text: "Look at the pictures. Say the name of each item.",
+    picture: { kind: "scene", icons: ["🍽️", "🥄"] },
+  },
+  {
+    match: /one book and one school bag/i,
+    text: "Look at the pictures. Draw a line from the book to the bag. Then say what went inside the bag.",
+    picture: { kind: "scene", icons: ["📘", "➡️", "🎒"] },
+  },
+  // Wrong or unrelated pictures
+  {
+    match: /small hand bell and picture cards showing a bell, spoon, book and ball/i,
+    text: "Look at the four pictures. Circle the bell and write what sound it makes.",
+    picture: { kind: "scene", icons: ["🔔", "🥄", "📘", "⚽"] },
+  },
+  {
+    match: /soft ball and the teacher.*passing the ball/i,
+    text: "Study the picture. Two children are taking turns with a ball. Circle the child who is waiting and tick the child whose turn it is.",
+    picture: { kind: "scene", icons: ["🧒", "⚽", "🧒"] },
+  },
+  {
+    match: /classroom book placed on the floor/i,
+    text: "Look at the picture. Draw a line from the book on the floor to the shelf to keep the classroom tidy.",
+    picture: { kind: "scene", icons: ["📘", "➡️", "📚"] },
+  },
+  {
+    match: /draw yourself doing one safe helpful job at home/i,
+    text: "Draw yourself doing one safe, helpful job at home, such as putting toys away.",
+    picture: { kind: "scene", icons: ["🧒", "🧸", "➡️", "🧺"] },
+  },
+  {
+    match: /cannot find the adult who brought you to school/i,
+    text: "Look at the picture. A child cannot find the adult who brought them to school. What should the child do?",
+    picture: { kind: "scene", icons: ["🧒", "❓", "🧑‍🏫"] },
+  },
+  {
+    match: /school item on the floor/i,
+    text: "Look at the picture. A child finds a school item on the floor. What should the child do?",
+    picture: { kind: "scene", icons: ["📘", "🧑‍🏫", "🤲"] },
+  },
+  {
+    match: /begins with the \/s\/ sound.*begins with the \/m\/ sound/i,
+    text: "Look at the pictures. Write one word that begins with the /s/ sound and one word that begins with the /m/ sound.",
+    picture: { kind: "scene", icons: ["☀️", "🧦", "🥭", "🐭"] },
+  },
+  {
+    match: /big circle and one small circle|large circle and one small circle/i,
+    picture: { kind: "scene", icons: ["🟡", "🔴"] },
+  },
+  // Each nursery rhyme gets its own picture instead of one shared strip
+  { match: /row, row, row your boat/i, picture: { kind: "scene", icons: ["⛵", "🌊", "🎵"] } },
+  { match: /hickory,? dickory/i, picture: { kind: "scene", icons: ["🐭", "⏰", "🎵"] } },
+  { match: /rain, rain, go away/i, picture: { kind: "scene", icons: ["☔", "🌧️", "☀️"] } },
+  { match: /motor car, motor car|mutoka/i, picture: { kind: "scene", icons: ["🚗", "🏫"] } },
+  { match: /brush our teeth/i, picture: { kind: "scene", icons: ["🪥", "🦷", "🌅"] } },
+  { match: /i see the moon/i, picture: { kind: "scene", icons: ["🌙", "👀", "🙏"] } },
+  { match: /pat-a-cake/i, picture: { kind: "scene", icons: ["👏", "🥣", "🍰"] } },
+  { match: /hey diddle diddle/i, picture: { kind: "scene", icons: ["🐱", "🎻", "🐄", "🌙"] } },
+  { match: /bo-?peep/i, picture: { kind: "scene", icons: ["🐑", "🐑", "🌿"] } },
+  { match: /ding,? dong,? bell/i, picture: { kind: "scene", icons: ["🔔", "🐱"] } },
+  { match: /animals from nursery rhymes/i, picture: { kind: "scene", icons: ["🐑", "🐭", "🐄", "🐱"] } },
+  { match: /(?:one|a) (?:familiar )?nursery rhyme/i, picture: { kind: "scene", icons: ["🎵", "🎤", "👏"] } },
+];
+
+function tidyPrompt(text: string): string {
+  return text.replace(/\.{2,}/g, ".").replace(/\.\s+\./g, ".").replace(/^[”"]\s*/, "").replace(/\s{2,}/g, " ").trim();
+}
+
 /** Theory-specific renderer: strips teacher-material instructions and supplies pupil-facing visuals. */
 export function illustrateTheory(q: QuestionInput): QuestionView {
   const base = illustrate(q);
   if (!base.lower) return base;
-  const cleaned = cleanTheoryText(base.text || q.text);
+  const fix = THEORY_FIXES.find((f) => f.match.test(q.text));
+  const cleaned = tidyPrompt(fix?.text ?? cleanTheoryText(base.text || q.text));
   const specificTheoryPicture = /8 counters and 2 cups|equally into the cups/i.test(q.text) ? theoryPicture(q.text) : null;
-  const picture = specificTheoryPicture ?? base.picture ?? theoryPicture(q.text);
+  const picture = fix?.picture ?? specificTheoryPicture ?? base.picture ?? theoryPicture(q.text);
   return { ...base, text: cleaned, picture };
 }
 
