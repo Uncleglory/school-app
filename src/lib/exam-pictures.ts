@@ -902,6 +902,13 @@ function cleanTheoryText(value: string): string {
     .replace(/Use one as a new classmate\. Show or say one kind way to welcome them/gi, "Study the picture. Write or say one kind way to welcome a new classmate.")
     .replace(/Pretend you and your partner want to build different things\. Show how you can choose a plan together/gi, "Study the picture of two children planning together. What can they do to agree on a plan?")
     .replace(/Pretend to eat a snack with classmates\. Show one good table habit and tell why it is helpful/gi, "Study the table picture. Circle one good table habit and say why it is helpful.")
+    .replace(/Adult instruction: “Play is finished\. Put the toy away\.”/gi, "Look at the picture. Draw a line from the toy to the basket.")
+    .replace(/Adult says, “The doll feels sad\. Show one kind thing you can do\.”/gi, "Look at the picture of a sad doll. Circle or say one kind action you can take.")
+    .replace(/Build the tower together, taking turns/gi, "Say what each child should do to take turns.")
+    .replace(/Act out what you would do with the item/gi, "")
+    .replace(/Act out what you would do and say/gi, "Say what the child should do to get help.")
+    .replace(/Show one good table habit and tell why it is helpful/gi, "Say why the good table habit is helpful.")
+    .replace(/Give the learner the mixed-up cards and ask them to arrange the steps in the order for washing hands/gi, "Study the handwashing pictures. Write 1, 2 and 3 beside the steps in the correct order.")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
