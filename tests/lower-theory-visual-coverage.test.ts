@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { illustrateTheory, type Picture } from "../src/lib/exam-pictures";
 
 const quantitative: [string, string, Picture["kind"]][] = [
@@ -49,4 +50,15 @@ test("common practical theory tasks are illustrated as self-contained paper prom
     assert.ok(view.picture, `${className}: ${text}`);
     assert.ok(!/^Materials:/i.test(view.text), `${className}: Materials prefix remains`);
   }
+});
+
+type BankQuestion = { class: string; subject: string; number: number; text: string };
+const fullBank = JSON.parse(readFileSync("tests/fixtures/lower-theory-questions.json", "utf8")) as BankQuestion[];
+
+test("all 180 published lower-class theory questions have a relevant printed illustration", () => {
+  const uncovered = fullBank.filter((q) => !illustrateTheory({ className: q.class, text: q.text }).picture);
+  assert.deepEqual(
+    uncovered.map((q) => `${q.class} / ${q.subject} #${q.number}: ${q.text}`),
+    []
+  );
 });
