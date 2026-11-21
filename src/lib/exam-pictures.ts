@@ -899,7 +899,7 @@ function theoryPicture(text: string): Picture | null {
   }
   if (/circle.*triangle|triangle.*circle/.test(t)) return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
   if (/shape pattern|triangle, square|square, square/.test(t)) return { kind: "sequence", cells: [{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"",blank:true},{text:"",blank:true}] };
-  if (/write the numerals|number cards|arrange.*cards|counting order|smallest to biggest/.test(t)) {
+  if (/write the numerals|numeral cards|number cards|continues? the pattern|arrange.*cards|counting order|smallest to biggest/.test(t)) {
     const nums = [...text.matchAll(/\b(?:0|[1-9]\d?)\b/g)].map(m => m[0]).slice(0, 8);
     if (nums.length >= 2) return { kind: "sequence", cells: nums.map(n => ({ text: n, blank: false })) };
     return { kind: "sequence", cells: Array.from({length:5},()=>({text:"",blank:true})) };
