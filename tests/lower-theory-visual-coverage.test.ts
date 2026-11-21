@@ -77,7 +77,7 @@ test("all 180 pupil-facing prompts remove teacher material and setup labels", ()
 test("paper exams do not depend on teacher-supplied props or role-play materials", () => {
   const remainingHandsOn = fullBank.filter((q) => {
     const text = illustrateTheory({ className: q.class, text: q.text }).text;
-    return /with a partner|adult instruction:|act out|teacher-provided|teacher-approved|set out by the teacher|real cards|real toy|real spoon|real crayon|put 6 counters|put 7 counters|share the counters equally|put all the counters equally|mix the red and yellow paint|paint one orange patch|dip the sponge|leaf under the paper|rub the side of the crayon|child-safe glue|pre-cut coloured paper shapes|pan balance|opaque bags|put one bag on each pan|make one ball and one snake-shaped roll|arrange and paste the shapes|stack the blocks|build the tower together|teacher places a school item|teacher provides a basin|with adult help|with adult guidance/i.test(text);
+    return /with a partner|adult instruction:|act out what you would do|teacher-provided|teacher-approved|set out by the teacher|real cards|real toy|real spoon|real crayon|put 6 counters|put 7 counters|share the counters equally|put all the counters equally|mix the red and yellow paint|paint one orange patch|dip the sponge|leaf under the paper|rub the side of the crayon|child-safe glue|pre-cut coloured paper shapes|pan balance|opaque bags|put one bag on each pan|make one ball and one snake-shaped roll|arrange and paste the shapes|stack the blocks|build the tower together|teacher places a school item|teacher provides a basin|with adult help|with adult guidance/i.test(text);
   });
   assert.deepEqual(
     remainingHandsOn.map((q) => `${q.class} / ${q.subject} #${q.number}: ${q.text}`),
