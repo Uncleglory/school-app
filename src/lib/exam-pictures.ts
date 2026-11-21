@@ -25,7 +25,10 @@ export type Picture =
   | { kind: "face"; show?: string[] }
   | { kind: "cards"; items: { icon: string; letter?: string }[]; ring?: number }
   | { kind: "letter"; letter: string; dotted: boolean }
-  | { kind: "scene"; icons: string[] };
+  | { kind: "scene"; icons: string[] }
+  | { kind: "textures"; items: { texture: "smooth" | "ridged" }[] }
+  | { kind: "relation"; relation: "spoon-beside-and-inside-cup" }
+  | { kind: "measure"; items: { length: number; label: string }[] };
 
 export type QuestionInput = {
   className: string | null | undefined;
@@ -820,29 +823,105 @@ const RULES: Rule[] = [
 // instructions into self-contained picture prompts; never ask the pupil to wait for props.
 function cleanTheoryText(value: string): string {
   return value
-    .replace(/^Materials:\s*[^.]*\.\s*/i, "")
-    .replace(/^(?:Practical task|Oral task):\s*/i, "")
-    .replace(/^Instruction:\s*/i, "")
+    .replace(/\bMaterials:\s*[^.]*\.\s*/gi, "")
+    .replace(/\b(?:Practical task|Oral task):\s*/gi, "")
+    .replace(/\bInstructions?:\s*/gi, "")
     .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
     .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
     .replace(/the teacher provides?/gi, "shown below")
+    .replace(/An adult places three large blocks on the table: two red and one blue\.\s*/gi, "Look at the three blocks shown. ")
+    .replace(/put the two blocks with the same colour together/gi, "circle the two blocks with the same colour")
+    .replace(/An adult gives you a clean cotton ball and a large plastic spoon\.\s*/gi, "Look at the pictures. ")
+    .replace(/point to the soft object/gi, "circle the soft object")
+    .replace(/An adult provides a basin with clean water, soap and a towel\.\s*/gi, "Study the handwashing pictures. ")
+    .replace(/show how to wash and dry your hands/gi, "number the steps in the correct order")
     .replace(/put the two blocks with the same colour together/gi, "Look at the pictured blocks. Circle the two blocks with the same colour.")
     .replace(/put all the red tops together and all the blue tops together/gi, "Look at the pictured tops. Circle the red tops and underline the blue tops.")
-    .replace(/put the smooth counters together and the ridged counters together/gi, "Look at the pictured counters. Circle the smooth counters and underline the ridged counters.")
+    .replace(/put the smooth counters together and the ridged counters together/gi, "Study the counters shown. Circle each smooth counter and underline each ridged counter.")
+    .replace(/Make one group of red circles and one group of blue circles\. Then write how many red circles there are/gi, "Study the pictured red and blue circles. Count the red circles and write the number.")
+    .replace(/Put the spoon beside the cup, then put it inside the cup/gi, "Study the two pictures. Circle the spoon beside the cup and tick the spoon inside the cup.")
     .replace(/stack the blocks to make a tower/gi, "Count the blocks shown below.")
     .replace(/put one spoon in each cup/gi, "Draw a line from each spoon to one cup.")
     .replace(/share the counters equally between the plates/gi, "Count the counters shown and write how many each plate receives.")
     .replace(/put all the counters equally into the cups/gi, "Count the counters shown in the cups. Write how many are in each cup.")
-    .replace(/arrange the cards in counting order, starting with 1/gi, "Write the numbers in the correct counting order.")
-    .replace(/arrange the cards from smallest to biggest/gi, "Write the numbers from smallest to biggest.")
-    .replace(/arrange the strips from shortest to longest/gi, "Look at the strips shown. Number them from shortest to longest.")
+    .replace(/arrange the cards in counting order, starting with 1/gi, "Study the number cards shown. Write them in counting order, starting with 1.")
+    .replace(/arrange the cards from smallest to biggest/gi, "Study the number cards shown. Write them from smallest to biggest.")
+    .replace(/arrange the strips from shortest to longest/gi, "Study the measuring strips shown. Write 1, 2 and 3 from shortest to longest.")
+    .replace(/arrange the cards in order: first, next, last/gi, "Study the pictures. Write 1, 2 and 3 to show what happens first, next and last.")
+    .replace(/Make one group of bottle tops and one group of blocks/gi, "Study the objects shown. Circle the bottle tops and underline the square blocks.")
+    .replace(/count the counters and place the matching number card beside them/gi, "Count the counters shown and write the matching number.")
+    .replace(/draw 7 short lines on the paper/gi, "Count the seven lines shown and write the number.")
+    .replace(/draw 12 short sticks in one row, then count them/gi, "Count the twelve sticks shown and write the number.")
+    .replace(/draw 12 circles\. Colour exactly 4 of them/gi, "Count the twelve circles shown. Colour exactly four circles.")
+    .replace(/put all the red tops together and all the blue tops together/gi, "Study the tops shown. Circle the red tops and underline the blue tops.")
     .replace(/put the book inside the bag/gi, "Look at the pictures. Draw a line from the book to the bag.")
+    .replace(/point to the one that is not a fruit/gi, "circle the object that is not a fruit")
+    .replace(/Name two animals you can see/gi, "Look at the animal pictures. Name two animals.")
+    .replace(/Adult holds the toy and says, “Ask me for this toy politely\.”/gi, "Look at the picture of a toy. Say a polite word before asking for it.")
+    .replace(/Ask me for this toy politely/gi, "Look at the toy. Say a polite word before asking for it.")
+    .replace(/Ask the teacher politely to borrow the crayon, then return it after using it/gi, "Look at the picture. Say a polite word to borrow the crayon and return it gently after use.")
+    .replace(/Copy this sentence: “I can hop\.”/gi, "Copy the sentence shown below.")
+    .replace(/Draw a safe play item you know and write its name under your drawing/gi, "Look at the play pictures. Draw one safe play item and write its name.")
+    .replace(/Put both items into the basket to help tidy up/gi, "Look at the classroom objects. Draw a line from each object to the basket.")
+    .replace(/Show how you would welcome the new pupil and help them feel included/gi, "Look at the picture. Say one kind thing you can do to welcome the new pupil.")
+    .replace(/Tell the teacher what Tola does first and what Tola does last/gi, "Study the pictures. Say what Tola does first and what Tola does last.")
+    .replace(/Trace both words on the worksheet/gi, "Trace the printed words MAP and BOX.")
+    .replace(/Draw one thing whose name begins with the \/p\/ sound, then tell the teacher its name/gi, "Look at the pictures. Choose one that begins with the /p/ sound and write its name.")
+    .replace(/With the teacher acting as another child, show how you wait for your turn to play/gi, "Study the playground picture. Say what you should do while waiting for your turn.")
+    .replace(/Ask the teacher politely for the toy\. After the teacher gives it to you, say thank you/gi, "Look at the picture. Say “please” when asking for the toy and “thank you” after receiving it.")
+    .replace(/The teacher places a school item on the floor\. Show what you would do if you found it/gi, "Look at the school item. Tell or draw what you should do when you find it.")
+    .replace(/Draw exactly 8 short sticks on your paper/gi, "Count the eight sticks shown and write the number.")
+    .replace(/With adult guidance, colour the flower using any two colours/gi, "Colour the flower shown using any two colours.")
+    .replace(/dip the sponge in paint and make two prints on the paper/gi, "Study the sponge-print pictures. Draw two similar prints.")
+    .replace(/make one ball and one snake-shaped roll/gi, "Study the pictures. Draw one ball and one long snake-shaped roll.")
+    .replace(/Name each item the teacher places in front of you/gi, "Look at the pictures. Name the plate and the spoon.")
+    .replace(/The teacher says “mama” and then “water,” one word at a time\. Repeat each word clearly/gi, "Look at the mother and water pictures. Say each word after your teacher.")
+    .replace(/With the real crayon, draw 3 round circles on the paper \(like three real balls\)\./gi, "Draw three circles in the spaces shown below.")
+    .replace(/Colour the circle red with the real crayon/gi, "Colour the circle red.")
+    .replace(/Colour 4 of the balloons with the crayon/gi, "Colour four of the five balloons shown.")
+    .replace(/Trace the number 2 carefully with the real pencil/gi, "Trace the large number 2 shown below.")
+    .replace(/Place the real cards in front of the learner\./gi, "Study the shapes shown.")
+    .replace(/Match each card to another card with the same shape/gi, "Study the shapes shown. Draw a line between the two circles and between the two squares.")
+    .replace(/Show how you wash your hands before eating/gi, "Study the handwashing pictures. Number the steps in the correct order.")
+    .replace(/arrange and paste the shapes to make a picture/gi, "Study the shapes shown. Draw a picture using the circle, square and triangle.")
+    .replace(/Take turns passing the ball with the teacher\. Show how you wait, then pass the ball when it is your turn/gi, "Study the pictures. Circle the child who is waiting, then tick the child whose turn it is.")
+    .replace(/Show how you would help keep the classroom tidy by moving the book/gi, "Look at the picture. Draw a line from the book to the shelf.")
+    .replace(/Smell each gently from a safe distance, point to the item with a smell, and name the body part you use to smell\. Use a safe alternative if needed/gi, "Look at the pictures. Circle the nose, the body part we use to smell.")
+    .replace(/Mix the red and yellow paint, then paint one orange patch on the paper/gi, "Study the red and yellow colour swatches. What colour do they make when mixed?")
+    .replace(/Place the leaf under the paper and rub the side of the crayon over the paper to make a leaf rubbing/gi, "Study the leaf picture. Draw its outline and two visible veins.")
+    .replace(/Listen as your teacher says “cup” and “fish\.” Write the first letter you hear in each word/gi, "Look at the cup and fish pictures. Write the first letter of each word.")
+    .replace(/Put 7 counters in one bowl and all the counters left over in the second bowl/gi, "Study the ten counters shown. Circle seven. Count how many are left.")
+    .replace(/Colour exactly 6 stars and leave the other 2 uncoloured/gi, "Study the eight stars shown. Colour six and leave two uncoloured.")
+    .replace(/The teacher places both sponges on the tray and asks the child to point to the wet sponge and say whether it is wet or dry/gi, "Study the sponge pictures. Circle the wet sponge and write WET beneath it. Write DRY beneath the other.")
+    .replace(/Listen as the teacher slowly says \/p\/ \/e\/ \/n\/, then \/c\/ \/a\/ \/p\/\. Say each word made by the sounds/gi, "Look at the letter and picture clues. Read the words PEN and CAP.")
+    .replace(/Put 6 counters on the mat/gi, "Study the ten counters shown. Circle six.")
+    .replace(/Sort the counters into groups by colour\. Point to the groups and say whether they have the same number/gi, "Study the red and blue counters shown. Count each colour group and write whether the groups are equal.")
+    .replace(/With a partner and four large blocks, take turns adding blocks to make a tower/gi, "Study the picture of two children building a tower. What should each child do while taking turns?")
+    .replace(/Pretend you feel unwell at school\. Show and tell what you would do/gi, "Look at the picture of a child who feels unwell. What should the child do?")
+    .replace(/Put the cards in order and say the word/gi, "Study the letters P, E and N. Write the word they make.")
+    .replace(/The teacher rings the bell once\./gi, "Look at the bell picture.")
+    .replace(/The teacher rings the bell once\. Point to the picture that made the sound and say what it does/gi, "Look at the pictures. Circle the bell and write what sound it makes.")
+    .replace(/Point to the picture that made the sound and say what it does/gi, "Circle the bell and write what sound it makes.")
+    .replace(/Arrange and glue the rectangle as a boat and the triangle above it as a sail/gi, "Study the boat picture. Draw a boat using a rectangle and a triangle for its sail.")
+    .replace(/Make a collage of a tree by arranging and sticking the paper pieces onto the page/gi, "Study the tree picture. Draw a tree with a trunk, branches and leaves.")
+    .replace(/Put one bag on each pan and point to the heavier bag/gi, "Study the balance picture. Circle the bag that is heavier.")
+    .replace(/Use one as a new classmate\. Show or say one kind way to welcome them/gi, "Study the picture. Write or say one kind way to welcome a new classmate.")
+    .replace(/Pretend you and your partner want to build different things\. Show how you can choose a plan together/gi, "Study the picture of two children planning together. What can they do to agree on a plan?")
+    .replace(/Pretend to eat a snack with classmates\. Show one good table habit and tell why it is helpful/gi, "Study the table picture. Circle one good table habit and say why it is helpful.")
+    .replace(/Adult instruction: “Play is finished\. Put the toy away\.”/gi, "Look at the picture. Draw a line from the toy to the basket.")
+    .replace(/Adult says, “The doll feels sad\. Show one kind thing you can do\.”/gi, "Look at the picture of a sad doll. Circle or say one kind action you can take.")
+    .replace(/Build the tower together, taking turns/gi, "Say what each child should do to take turns.")
+    .replace(/Act out what you would do with the item/gi, "")
+    .replace(/Act out what you would do and say/gi, "Say what the child should do to get help.")
+    .replace(/Show one good table habit and tell why it is helpful/gi, "Say why the good table habit is helpful.")
+    .replace(/Give the learner the mixed-up cards and ask them to arrange the steps in the order for washing hands/gi, "Study the handwashing pictures. Write 1, 2 and 3 beside the steps in the correct order.")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
 
 const THEORY_ICON: Record<string, string> = {
   sun: "☀️", flower: "🌸", tree: "🌳", plant: "🌱", house: "🏠",
+  stick: "🪵", sticks: "🪵", line: "➖", lines: "➖",
   boat: "⛵", ark: "🚢", soap: "🧼", water: "💧", towel: "🧻",
   sponge: "🧽", spoon: "🥄", plate: "🍽️", cup: "🥤", book: "📘",
   bag: "🎒", bell: "🔔", pencil: "✏️", crayon: "🖍️", star: "⭐",
@@ -857,6 +936,141 @@ const THEORY_ICON: Record<string, string> = {
 
 function theoryPicture(text: string): Picture | null {
   const t = text.toLowerCase();
+
+  // Exact, data-led pictures for the current six-class theory bank.
+  if (/smooth counters.*ridged counters|ridged counters.*smooth counters/.test(t)) {
+    return { kind: "textures", items: [{ texture: "smooth" }, { texture: "ridged" }, { texture: "smooth" }, { texture: "ridged" }] };
+  }
+  if (/spoon beside.*cup|spoon.*inside.*cup/.test(t)) {
+    return { kind: "relation", relation: "spoon-beside-and-inside-cup" };
+  }
+  if (/4 red paper circles.*3 blue paper circles/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔴", n: 4 }, { icon: "🔵", n: 3 }] };
+  }
+  if (/4 round bottle tops.*4 square blocks/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 4 }, { icon: "⬛", n: 4 }] };
+  }
+  if (/three paper strips.*3 cm.*5 cm.*8 cm/.test(t)) {
+    return { kind: "measure", items: [{ length: 3, label: "3 cm" }, { length: 5, label: "5 cm" }, { length: 8, label: "8 cm" }] };
+  }
+  if (/5 counters.*number cards showing 0 to 10|number cards showing 0 to 10.*5 counters/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 5 }] };
+  }
+  if (/picture cards showing washing hands, eating a meal, and wiping the mouth/.test(t)) {
+    return { kind: "scene", icons: ["🧼", "🍽️", "🧻"] };
+  }
+  if (/number cards showing 1, 2, 3 and 4|number cards marked 1, 2, 3, 4 and 5/.test(t)) {
+    const nums = [...text.matchAll(/\b[1-5]\b/g)].map((m) => m[0]);
+    return { kind: "sequence", cells: nums.map((n) => ({ text: n, blank: false })) };
+  }
+  if (/10 large.*counters.*2 bowls|put 7 counters in one bowl/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 7 }, { icon: "🟠", n: 3 }] };
+  }
+  if (/dry sponge.*damp|wet sponge/.test(t)) {
+    return { kind: "scene", icons: ["🧽", "💧", "🧽"] };
+  }
+  if (/walking near a road|safe actions.*road|pedestrian crossing/.test(t)) {
+    return { kind: "scene", icons: ["🚶", "🤝", "🚦", "🚸"] };
+  }
+  if (/two things used to clean a home|things used to clean a home/.test(t)) {
+    return { kind: "scene", icons: ["🧹", "🪣", "🧽"] };
+  }
+  if (/child opening a book|opening a book, reading the book and closing/.test(t)) {
+    return { kind: "scene", icons: ["📖", "👀", "📕"] };
+  }
+  if (/clap your hands twice.*tap your knees once|sound pattern/.test(t)) {
+    return { kind: "scene", icons: ["👏", "👏", "🦵"] };
+  }
+  if (/wet hands.*rub with soap.*rinse and dry/.test(t)) {
+    return { kind: "scene", icons: ["💧", "🧼", "🧻"] };
+  }
+  if (/one toy and a basket|put the toy away/.test(t)) {
+    return { kind: "scene", icons: ["🧸", "➡️", "🧺"] };
+  }
+  if (/doll feels sad|new classmate|welcome them/.test(t)) {
+    return { kind: "scene", icons: ["😢", "👋", "🤝", "😊"] };
+  }
+  if (/feel unwell at school|feel sick in class|cannot find the adult/.test(t)) {
+    return { kind: "scene", icons: ["🤒", "🧒", "🧑‍🏫"] };
+  }
+  if (/different things.*choose a plan together|build different things/.test(t)) {
+    return { kind: "scene", icons: ["🧒", "🧒", "🧱", "🤝"] };
+  }
+  if (/good table habit|eat a snack with classmates/.test(t)) {
+    return { kind: "scene", icons: ["🍽️", "🥄", "🧼"] };
+  }
+  if (/school garden|watered the plant/.test(t)) {
+    return { kind: "scene", icons: ["🏫", "🌱", "💧"] };
+  }
+  if (/two things that can fly/.test(t)) {
+    return { kind: "scene", icons: ["🐦", "🦋", "✈️"] };
+  }
+  if (/not a fruit|apple.*banana.*ball.*orange/.test(t)) {
+    return { kind: "scene", icons: ["🍎", "🍌", "⚽", "🍊"] };
+  }
+  if (/night sky/.test(t)) {
+    return { kind: "scene", icons: ["🌙", "⭐"] };
+  }
+  if (/mild-scented item|use to smell/.test(t)) {
+    return { kind: "scene", icons: ["👃", "🌸"] };
+  }
+  if (/make one ball and one snake-shaped roll|play dough/.test(t)) {
+    return { kind: "scene", icons: ["⚪", "〰️"] };
+  }
+  if (/make two prints|paint.*prints/.test(t)) {
+    return { kind: "scene", icons: ["🧽", "🟠", "🟠"] };
+  }
+  if (/straight line and one closed round shape/.test(t)) {
+    return { kind: "scene", icons: ["➖", "⭕"] };
+  }
+  if (/trace.*number 2|dotted number 2/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "2", blank: false }] };
+  }
+  if (/fruit.*write.*name|draw one fruit/.test(t)) {
+    return { kind: "scene", icons: ["🍎", "🍌", "🍊"] };
+  }
+
+  if (/if you.?re happy and you know it/.test(t)) return { kind: "scene", icons: ["😊", "👏", "🦶"] };
+  if (/who made everything/.test(t)) return { kind: "scene", icons: ["🌍", "📖"] };
+  if (/first man/.test(t)) return { kind: "scene", icons: ["👨", "🌳"] };
+  if (/first woman/.test(t)) return { kind: "scene", icons: ["👩", "🌿"] };
+  if (/killed goliath/.test(t)) return { kind: "scene", icons: ["🧑", "🪨", "🛡️"] };
+  if (/where was jesus born/.test(t)) return { kind: "scene", icons: ["👶", "⭐", "🐑", "🏠"] };
+  if (/mother of jesus/.test(t)) return { kind: "scene", icons: ["👩", "👶", "⭐"] };
+  if (/how many disciples/.test(t)) return { kind: "count", groups: [{ icon: "🧑", n: 12 }] };
+  if (/ask me for this toy politely|ask.*toy politely|borrow the crayon|ask the teacher politely/.test(t)) {
+    return { kind: "scene", icons: ["🧸", "🖍️", "🙏", "😊"] };
+  }
+  if (/colour the circle red|color the circle red/.test(t)) return { kind: "scene", icons: ["⭕", "🔴"] };
+  if (/name two animals you can see|animals on the table/.test(t)) return { kind: "scene", icons: ["🐶", "🐱", "🐔", "🐐"] };
+  if (/pre-cut coloured paper shapes|arrange and paste the shapes/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "square", letter: "B" }, { shape: "triangle", letter: "C" }] };
+  }
+  if (/draw one square and one triangle/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "square", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  }
+  if (/copy this sentence.*i can hop/.test(t)) return { kind: "scene", icons: ["🧒", "🦘"] };
+  if (/safe play item/.test(t)) return { kind: "scene", icons: ["⚽", "🪁", "🛝"] };
+  if (/two clean classroom items|help tidy up|put both items into the basket/.test(t)) return { kind: "scene", icons: ["🧱", "🧱", "🧺"] };
+  if (/welcome the new pupil|welcome.*new classmate/.test(t)) return { kind: "scene", icons: ["👋", "😊", "🧒"] };
+  if (/tola puts on shoes|walks to school.*sits in class/.test(t)) return { kind: "scene", icons: ["👟", "🚶", "🏫", "🪑"] };
+  if (/write the first two letters of your name/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "", blank: true }, { text: "", blank: true }] };
+  }
+  if (/trace both words.*map.*box|dotted words map and box/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "MAP", blank: true }, { text: "BOX", blank: true }] };
+  }
+  if (/begins with the \/p\/ sound/.test(t)) return { kind: "scene", icons: ["🐷", "🖊️", "🍐", "🪴"] };
+  if (/wait for your turn to play/.test(t)) return { kind: "scene", icons: ["🧒", "🧸", "🪑", "🪑"] };
+  if (/draw one thing that is red/.test(t)) return { kind: "scene", icons: ["🍎", "🌹", "🔴"] };
+  if (/ask the teacher politely for the toy|say thank you/.test(t)) return { kind: "scene", icons: ["🧸", "🙏", "😊"] };
+  if (/school item on the floor|if you found it/.test(t)) return { kind: "scene", icons: ["📘", "🧑‍🏫", "🤲"] };
+  if (/parts of your body/.test(t)) return { kind: "scene", icons: ["👁️", "👂", "👃", "✋"] };
+  if (/one word that begins with the \/s\/ sound.*one word that begins with the \/m\/ sound/.test(t)) {
+    return { kind: "scene", icons: ["☀️", "🧘"] };
+  }
+  if (/draw one object and colour it blue|draw one object and color it blue/.test(t)) return { kind: "scene", icons: ["🔵", "🎒", "🚗"] };
+
   const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
   if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
   const outlinedStars = /\b(\d+)\s+outlined stars?\b/i.exec(text);
@@ -879,7 +1093,7 @@ function theoryPicture(text: string): Picture | null {
   if (/\b(body parts|sense organs|eyes|nose|ears|mouth|teeth)\b/.test(t)) return { kind: "face" };
   if (/rainbow/.test(t)) return { kind: "rainbow" };
   if (/nigerian flag|colours? of the flag/.test(t)) return { kind: "flag" };
-  if (/wash(?:ing)? (?:your )?hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
+  if (/wash.*hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
   if (/plant needs|parts of a plant|plant to grow/.test(t)) return { kind: "scene", icons: ["🌱", "☀️", "💧", "🌿"] };
   if (/prayer|pray|amen/.test(t)) return { kind: "scene", icons: ["🙏", "🕊️", "❤️"] };
   if (/ark|noah/.test(t)) return { kind: "scene", icons: ["🚢", "🐘", "🦒", "🌧️"] };
@@ -950,7 +1164,8 @@ export function illustrateTheory(q: QuestionInput): QuestionView {
   const base = illustrate(q);
   if (!base.lower) return base;
   const cleaned = cleanTheoryText(base.text || q.text);
-  const picture = base.picture ?? theoryPicture(q.text);
+  const specificTheoryPicture = /8 counters and 2 cups|equally into the cups/i.test(q.text) ? theoryPicture(q.text) : null;
+  const picture = specificTheoryPicture ?? base.picture ?? theoryPicture(q.text);
   return { ...base, text: cleaned, picture };
 }
 

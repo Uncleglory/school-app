@@ -534,7 +534,7 @@ test("lower-class theory papers replace teacher-provided materials with printed 
     className: "Creche",
     text: "Materials: chunky crayon and plain paper. With the real crayon, draw 3 round circles on the paper (like three real balls).",
   });
-  assert.equal(creche.text, "With the real crayon, draw 3 round circles on the paper (like three real balls).");
+  assert.equal(creche.text, "Draw three circles in the spaces shown below.");
   assert.equal(must(creche.picture, "count").groups[0].n, 3);
 
   const balloons = illustrateTheory({
