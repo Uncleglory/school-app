@@ -25,7 +25,10 @@ export type Picture =
   | { kind: "face"; show?: string[] }
   | { kind: "cards"; items: { icon: string; letter?: string }[]; ring?: number }
   | { kind: "letter"; letter: string; dotted: boolean }
-  | { kind: "scene"; icons: string[] };
+  | { kind: "scene"; icons: string[] }
+  | { kind: "textures"; items: { texture: "smooth" | "ridged" }[] }
+  | { kind: "relation"; relation: "spoon-beside-and-inside-cup" }
+  | { kind: "measure"; items: { length: number; label: string }[] };
 
 export type QuestionInput = {
   className: string | null | undefined;
@@ -826,17 +829,33 @@ function cleanTheoryText(value: string): string {
     .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
     .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
     .replace(/the teacher provides?/gi, "shown below")
+    .replace(/An adult places three large blocks on the table: two red and one blue\.\s*/gi, "Look at the three blocks shown. ")
+    .replace(/put the two blocks with the same colour together/gi, "circle the two blocks with the same colour")
+    .replace(/An adult gives you a clean cotton ball and a large plastic spoon\.\s*/gi, "Look at the pictures. ")
+    .replace(/point to the soft object/gi, "circle the soft object")
+    .replace(/An adult provides a basin with clean water, soap and a towel\.\s*/gi, "Study the handwashing pictures. ")
+    .replace(/show how to wash and dry your hands/gi, "number the steps in the correct order")
     .replace(/put the two blocks with the same colour together/gi, "Look at the pictured blocks. Circle the two blocks with the same colour.")
     .replace(/put all the red tops together and all the blue tops together/gi, "Look at the pictured tops. Circle the red tops and underline the blue tops.")
-    .replace(/put the smooth counters together and the ridged counters together/gi, "Look at the pictured counters. Circle the smooth counters and underline the ridged counters.")
+    .replace(/put the smooth counters together and the ridged counters together/gi, "Study the counters shown. Circle each smooth counter and underline each ridged counter.")
+    .replace(/Put the spoon beside the cup, then put it inside the cup/gi, "Study the two pictures. Circle the spoon beside the cup and tick the spoon inside the cup.")
     .replace(/stack the blocks to make a tower/gi, "Count the blocks shown below.")
     .replace(/put one spoon in each cup/gi, "Draw a line from each spoon to one cup.")
     .replace(/share the counters equally between the plates/gi, "Count the counters shown and write how many each plate receives.")
     .replace(/put all the counters equally into the cups/gi, "Count the counters shown in the cups. Write how many are in each cup.")
-    .replace(/arrange the cards in counting order, starting with 1/gi, "Write the numbers in the correct counting order.")
-    .replace(/arrange the cards from smallest to biggest/gi, "Write the numbers from smallest to biggest.")
-    .replace(/arrange the strips from shortest to longest/gi, "Look at the strips shown. Number them from shortest to longest.")
+    .replace(/arrange the cards in counting order, starting with 1/gi, "Study the number cards shown. Write them in counting order, starting with 1.")
+    .replace(/arrange the cards from smallest to biggest/gi, "Study the number cards shown. Write them from smallest to biggest.")
+    .replace(/arrange the strips from shortest to longest/gi, "Study the measuring strips shown. Write 1, 2 and 3 from shortest to longest.")
+    .replace(/arrange the cards in order: first, next, last/gi, "Study the pictures. Write 1, 2 and 3 to show what happens first, next and last.")
+    .replace(/Make one group of bottle tops and one group of blocks/gi, "Study the objects shown. Circle the bottle tops and underline the square blocks.")
+    .replace(/count the counters and place the matching number card beside them/gi, "Count the counters shown and write the matching number.")
+    .replace(/draw 7 short lines on the paper/gi, "Count the seven lines shown and write the number.")
+    .replace(/draw 12 short sticks in one row, then count them/gi, "Count the twelve sticks shown and write the number.")
+    .replace(/draw 12 circles\. Colour exactly 4 of them/gi, "Count the twelve circles shown. Colour exactly four circles.")
+    .replace(/put all the red tops together and all the blue tops together/gi, "Study the tops shown. Circle the red tops and underline the blue tops.")
     .replace(/put the book inside the bag/gi, "Look at the pictures. Draw a line from the book to the bag.")
+    .replace(/point to the one that is not a fruit/gi, "circle the object that is not a fruit")
+    .replace(/Name two animals you can see/gi, "Look at the animal pictures. Name two animals.")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -857,6 +876,100 @@ const THEORY_ICON: Record<string, string> = {
 
 function theoryPicture(text: string): Picture | null {
   const t = text.toLowerCase();
+
+  // Exact, data-led pictures for the current six-class theory bank.
+  if (/smooth counters.*ridged counters|ridged counters.*smooth counters/.test(t)) {
+    return { kind: "textures", items: [{ texture: "smooth" }, { texture: "ridged" }, { texture: "smooth" }, { texture: "ridged" }] };
+  }
+  if (/spoon beside.*cup|spoon.*inside.*cup/.test(t)) {
+    return { kind: "relation", relation: "spoon-beside-and-inside-cup" };
+  }
+  if (/4 red paper circles.*3 blue paper circles/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔴", n: 4 }, { icon: "🔵", n: 3 }] };
+  }
+  if (/4 round bottle tops.*4 square blocks/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 4 }, { icon: "⬛", n: 4 }] };
+  }
+  if (/three paper strips.*3 cm.*5 cm.*8 cm/.test(t)) {
+    return { kind: "measure", items: [{ length: 3, label: "3 cm" }, { length: 5, label: "5 cm" }, { length: 8, label: "8 cm" }] };
+  }
+  if (/5 counters.*number cards showing 0 to 10|number cards showing 0 to 10.*5 counters/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 5 }] };
+  }
+  if (/picture cards showing washing hands, eating a meal, and wiping the mouth/.test(t)) {
+    return { kind: "scene", icons: ["🧼", "🍽️", "🧻"] };
+  }
+  if (/number cards showing 1, 2, 3 and 4|number cards marked 1, 2, 3, 4 and 5/.test(t)) {
+    const nums = [...text.matchAll(/\b[1-5]\b/g)].map((m) => m[0]);
+    return { kind: "sequence", cells: nums.map((n) => ({ text: n, blank: false })) };
+  }
+  if (/10 large.*counters.*2 bowls|put 7 counters in one bowl/.test(t)) {
+    return { kind: "count", groups: [{ icon: "🔵", n: 7 }, { icon: "🟠", n: 3 }] };
+  }
+  if (/dry sponge.*damp|wet sponge/.test(t)) {
+    return { kind: "scene", icons: ["🧽", "💧", "🧽"] };
+  }
+  if (/walking near a road|safe actions.*road|pedestrian crossing/.test(t)) {
+    return { kind: "scene", icons: ["🚶", "🤝", "🚦", "🚸"] };
+  }
+  if (/two things used to clean a home|things used to clean a home/.test(t)) {
+    return { kind: "scene", icons: ["🧹", "🪣", "🧽"] };
+  }
+  if (/child opening a book|opening a book, reading the book and closing/.test(t)) {
+    return { kind: "scene", icons: ["📖", "👀", "📕"] };
+  }
+  if (/clap your hands twice.*tap your knees once|sound pattern/.test(t)) {
+    return { kind: "scene", icons: ["👏", "👏", "🦵"] };
+  }
+  if (/wet hands.*rub with soap.*rinse and dry/.test(t)) {
+    return { kind: "scene", icons: ["💧", "🧼", "🧻"] };
+  }
+  if (/one toy and a basket|put the toy away/.test(t)) {
+    return { kind: "scene", icons: ["🧸", "➡️", "🧺"] };
+  }
+  if (/doll feels sad|new classmate|welcome them/.test(t)) {
+    return { kind: "scene", icons: ["😢", "👋", "🤝", "😊"] };
+  }
+  if (/feel unwell at school|feel sick in class|cannot find the adult/.test(t)) {
+    return { kind: "scene", icons: ["🤒", "🧒", "🧑‍🏫"] };
+  }
+  if (/different things.*choose a plan together|build different things/.test(t)) {
+    return { kind: "scene", icons: ["🧒", "🧒", "🧱", "🤝"] };
+  }
+  if (/good table habit|eat a snack with classmates/.test(t)) {
+    return { kind: "scene", icons: ["🍽️", "🥄", "🧼"] };
+  }
+  if (/school garden|watered the plant/.test(t)) {
+    return { kind: "scene", icons: ["🏫", "🌱", "💧"] };
+  }
+  if (/two things that can fly/.test(t)) {
+    return { kind: "scene", icons: ["🐦", "🦋", "✈️"] };
+  }
+  if (/not a fruit|apple.*banana.*ball.*orange/.test(t)) {
+    return { kind: "scene", icons: ["🍎", "🍌", "⚽", "🍊"] };
+  }
+  if (/night sky/.test(t)) {
+    return { kind: "scene", icons: ["🌙", "⭐"] };
+  }
+  if (/mild-scented item|use to smell/.test(t)) {
+    return { kind: "scene", icons: ["👃", "🌸"] };
+  }
+  if (/make one ball and one snake-shaped roll|play dough/.test(t)) {
+    return { kind: "scene", icons: ["⚪", "〰️"] };
+  }
+  if (/make two prints|paint.*prints/.test(t)) {
+    return { kind: "scene", icons: ["🧽", "🟠", "🟠"] };
+  }
+  if (/straight line and one closed round shape/.test(t)) {
+    return { kind: "scene", icons: ["➖", "⭕"] };
+  }
+  if (/trace.*number 2|dotted number 2/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "2", blank: false }] };
+  }
+  if (/fruit.*write.*name|draw one fruit/.test(t)) {
+    return { kind: "scene", icons: ["🍎", "🍌", "🍊"] };
+  }
+
   const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
   if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
   const outlinedStars = /\b(\d+)\s+outlined stars?\b/i.exec(text);
