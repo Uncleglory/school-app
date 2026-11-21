@@ -1119,7 +1119,8 @@ export function illustrateTheory(q: QuestionInput): QuestionView {
   const base = illustrate(q);
   if (!base.lower) return base;
   const cleaned = cleanTheoryText(base.text || q.text);
-  const picture = base.picture ?? theoryPicture(q.text);
+  const specificTheoryPicture = /8 counters and 2 cups|equally into the cups/i.test(q.text) ? theoryPicture(q.text) : null;
+  const picture = specificTheoryPicture ?? base.picture ?? theoryPicture(q.text);
   return { ...base, text: cleaned, picture };
 }
 
