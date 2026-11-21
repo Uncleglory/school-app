@@ -661,6 +661,61 @@ function ScenePic({ p, scale }: { p: Extract<Picture, { kind: "scene" }>; scale:
   );
 }
 
+function TexturePic({ p, scale }: { p: Extract<Picture, { kind: "textures" }>; scale: number }) {
+  const step = 76;
+  return (
+    <Frame w={p.items.length * step + 12} h={92} scale={scale} label="Smooth and ridged counters">
+      <Card w={p.items.length * step + 12} h={92} />
+      {p.items.map((item, i) => {
+        const cx = 18 + i * step + 28;
+        return (
+          <g key={i}>
+            <circle cx={cx} cy={44} r={25} fill={item.texture === "smooth" ? "#dbeafe" : "#d7ccc8"} stroke="#455a64" strokeWidth="2.5" />
+            {item.texture === "ridged" && Array.from({ length: 8 }, (_, j) => {
+              const angle = (Math.PI * 2 * j) / 8;
+              return <line key={j} x1={cx + Math.cos(angle) * 7} y1={44 + Math.sin(angle) * 7} x2={cx + Math.cos(angle) * 21} y2={44 + Math.sin(angle) * 21} stroke="#795548" strokeWidth="2" />;
+            })}
+          </g>
+        );
+      })}
+    </Frame>
+  );
+}
+
+function RelationPic({ scale }: { p: Extract<Picture, { kind: "relation" }>; scale: number }) {
+  return (
+    <Frame w={430} h={142} scale={scale} label="A spoon beside a cup and a spoon inside a cup">
+      <Card w={205} h={140} />
+      <Card w={205} h={140} x={220} />
+      <text x={102} y={24} fontSize="15" fontWeight="700" textAnchor="middle" fill={INK}>BESIDE</text>
+      <Icon e="🥄" x={24} y={54} size={54} />
+      <Icon e="🥤" x={116} y={54} size={54} />
+      <text x={322} y={24} fontSize="15" fontWeight="700" textAnchor="middle" fill={INK}>INSIDE</text>
+      <Icon e="🥤" x={290} y={54} size={60} />
+      <Icon e="🥄" x={302} y={39} size={36} />
+    </Frame>
+  );
+}
+
+function MeasurePic({ p, scale }: { p: Extract<Picture, { kind: "measure" }>; scale: number }) {
+  const max = Math.max(...p.items.map((item) => item.length));
+  const width = 40 + max * 30 + 70;
+  return (
+    <Frame w={width} h={p.items.length * 42 + 12} scale={scale} label="Measuring strips of different lengths">
+      <Card w={width} h={p.items.length * 42 + 12} />
+      {p.items.map((item, i) => {
+        const y = 10 + i * 42;
+        return (
+          <g key={item.label}>
+            <rect x={12} y={y} width={item.length * 30} height={22} rx="3" fill={["#90caf9", "#a5d6a7", "#ffcc80"][i % 3]} stroke="#455a64" strokeWidth="1.5" />
+            <text x={20 + item.length * 30} y={y + 16} fontSize="14" fontWeight="700" fill={INK}>{item.label}</text>
+          </g>
+        );
+      })}
+    </Frame>
+  );
+}
+
 export function QuestionPicture({ picture, scale = 1 }: { picture: Picture; scale?: number }) {
   switch (picture.kind) {
     case "count":
@@ -695,6 +750,12 @@ export function QuestionPicture({ picture, scale = 1 }: { picture: Picture; scal
       return <LetterPic p={picture} scale={scale} />;
     case "scene":
       return <ScenePic p={picture} scale={scale} />;
+    case "textures":
+      return <TexturePic p={picture} scale={scale} />;
+    case "relation":
+      return <RelationPic p={picture} scale={scale} />;
+    case "measure":
+      return <MeasurePic p={picture} scale={scale} />;
   }
 }
 
