@@ -876,7 +876,7 @@ function cleanTheoryText(value: string): string {
 
 const THEORY_ICON: Record<string, string> = {
   sun: "☀️", flower: "🌸", tree: "🌳", plant: "🌱", house: "🏠",
-  stick: "🪵", line: "➖",
+  stick: "🪵", sticks: "🪵", line: "➖", lines: "➖",
   boat: "⛵", ark: "🚢", soap: "🧼", water: "💧", towel: "🧻",
   sponge: "🧽", spoon: "🥄", plate: "🍽️", cup: "🥤", book: "📘",
   bag: "🎒", bell: "🔔", pencil: "✏️", crayon: "🖍️", star: "⭐",
