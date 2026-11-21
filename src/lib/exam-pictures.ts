@@ -876,6 +876,8 @@ function cleanTheoryText(value: string): string {
     .replace(/make one ball and one snake-shaped roll/gi, "Study the pictures. Draw one ball and one long snake-shaped roll.")
     .replace(/Name each item the teacher places in front of you/gi, "Look at the pictures. Name the plate and the spoon.")
     .replace(/The teacher says “mama” and then “water,” one word at a time\. Repeat each word clearly/gi, "Look at the mother and water pictures. Say each word after your teacher.")
+    .replace(/With the real crayon, draw 3 round circles on the paper \(like three real balls\)\./gi, "Draw three circles in the spaces shown below.")
+    .replace(/Colour the circle red with the real crayon/gi, "Colour the circle red.")
     .replace(/Colour 4 of the balloons with the crayon/gi, "Colour four of the five balloons shown.")
     .replace(/Trace the number 2 carefully with the real pencil/gi, "Trace the large number 2 shown below.")
     .replace(/Place the real cards in front of the learner\./gi, "Study the shapes shown.")
