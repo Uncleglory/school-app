@@ -838,6 +838,7 @@ function cleanTheoryText(value: string): string {
     .replace(/put the two blocks with the same colour together/gi, "Look at the pictured blocks. Circle the two blocks with the same colour.")
     .replace(/put all the red tops together and all the blue tops together/gi, "Look at the pictured tops. Circle the red tops and underline the blue tops.")
     .replace(/put the smooth counters together and the ridged counters together/gi, "Study the counters shown. Circle each smooth counter and underline each ridged counter.")
+    .replace(/Make one group of red circles and one group of blue circles\. Then write how many red circles there are/gi, "Study the pictured red and blue circles. Count the red circles and write the number.")
     .replace(/Put the spoon beside the cup, then put it inside the cup/gi, "Study the two pictures. Circle the spoon beside the cup and tick the spoon inside the cup.")
     .replace(/stack the blocks to make a tower/gi, "Count the blocks shown below.")
     .replace(/put one spoon in each cup/gi, "Draw a line from each spoon to one cup.")
@@ -992,7 +993,7 @@ function theoryPicture(text: string): Picture | null {
   if (/\b(body parts|sense organs|eyes|nose|ears|mouth|teeth)\b/.test(t)) return { kind: "face" };
   if (/rainbow/.test(t)) return { kind: "rainbow" };
   if (/nigerian flag|colours? of the flag/.test(t)) return { kind: "flag" };
-  if (/wash(?:ing)? (?:your )?hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
+  if (/wash.*hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
   if (/plant needs|parts of a plant|plant to grow/.test(t)) return { kind: "scene", icons: ["🌱", "☀️", "💧", "🌿"] };
   if (/prayer|pray|amen/.test(t)) return { kind: "scene", icons: ["🙏", "🕊️", "❤️"] };
   if (/ark|noah/.test(t)) return { kind: "scene", icons: ["🚢", "🐘", "🦒", "🌧️"] };
