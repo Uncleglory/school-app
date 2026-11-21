@@ -8,7 +8,7 @@ import {
   getPrintablePapersBatch,
 } from "@/server/actions/exam-print";
 import { Button } from "@/components/ui/button";
-import { illustrate } from "@/lib/exam-pictures";
+import { illustrate, illustrateTheory } from "@/lib/exam-pictures";
 import { OptionLabel, QuestionPicture } from "@/components/exams/question-picture";
 import { Label } from "@/components/ui/label";
 import {
@@ -234,7 +234,7 @@ function PaperBody({
 
           <div className={large ? "space-y-7" : "space-y-4"}>
             {paper.theory.map((q) => {
-              const v = illustrate({ className: paper.className, text: q.questionText });
+              const v = illustrateTheory({ className: paper.className, text: q.questionText });
               return (
               <div key={`th-${q.number}`} className="gs-q">
                 <p

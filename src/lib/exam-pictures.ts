@@ -816,6 +816,144 @@ const RULES: Rule[] = [
   ruleScene,
 ];
 
+// Theory papers use the printed page as the source of materials. Convert common practical
+// instructions into self-contained picture prompts; never ask the pupil to wait for props.
+function cleanTheoryText(value: string): string {
+  return value
+    .replace(/^Materials:\s*[^.]*\.\s*/i, "")
+    .replace(/^(?:Practical task|Oral task):\s*/i, "")
+    .replace(/^Instruction:\s*/i, "")
+    .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
+    .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
+    .replace(/the teacher provides?/gi, "shown below")
+    .replace(/put the two blocks with the same colour together/gi, "Look at the pictured blocks. Circle the two blocks with the same colour.")
+    .replace(/put all the red tops together and all the blue tops together/gi, "Look at the pictured tops. Circle the red tops and underline the blue tops.")
+    .replace(/put the smooth counters together and the ridged counters together/gi, "Look at the pictured counters. Circle the smooth counters and underline the ridged counters.")
+    .replace(/stack the blocks to make a tower/gi, "Count the blocks shown below.")
+    .replace(/put one spoon in each cup/gi, "Draw a line from each spoon to one cup.")
+    .replace(/share the counters equally between the plates/gi, "Count the counters shown and write how many each plate receives.")
+    .replace(/put all the counters equally into the cups/gi, "Count the counters shown in the cups. Write how many are in each cup.")
+    .replace(/arrange the cards in counting order, starting with 1/gi, "Write the numbers in the correct counting order.")
+    .replace(/arrange the cards from smallest to biggest/gi, "Write the numbers from smallest to biggest.")
+    .replace(/arrange the strips from shortest to longest/gi, "Look at the strips shown. Number them from shortest to longest.")
+    .replace(/put the book inside the bag/gi, "Look at the pictures. Draw a line from the book to the bag.")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+const THEORY_ICON: Record<string, string> = {
+  sun: "☀️", flower: "🌸", tree: "🌳", plant: "🌱", house: "🏠",
+  boat: "⛵", ark: "🚢", soap: "🧼", water: "💧", towel: "🧻",
+  sponge: "🧽", spoon: "🥄", plate: "🍽️", cup: "🥤", book: "📘",
+  bag: "🎒", bell: "🔔", pencil: "✏️", crayon: "🖍️", star: "⭐",
+  balloon: "🎈", block: "🧱", blocks: "🧱", toy: "🧸", doll: "🪆",
+  leaf: "🍃", hand: "✋", eye: "👁️", eyes: "👀", nose: "👃",
+  ear: "👂", ears: "👂", mouth: "👄", tooth: "🦷", teeth: "🦷",
+  apple: "🍎", banana: "🍌", orange: "🍊", mango: "🥭", ball: "⚽",
+  cat: "🐱", dog: "🐶", hen: "🐔", cow: "🐄", fish: "🐟",
+  pen: "🖊️", cap: "🧢", mat: "🧘", car: "🚗", bus: "🚌",
+  basket: "🧺", counter: "🔵", counters: "🔵",
+};
+
+function theoryPicture(text: string): Picture | null {
+  const t = text.toLowerCase();
+  const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
+  if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
+  const outlinedStars = /\b(\d+)\s+outlined stars?\b/i.exec(text);
+  if (outlinedStars) return { kind: "count", groups: [{ icon: "⭐", n: Number(outlinedStars[1]) }] };
+  if (/draw (?:one|a) (?:big|large) circle and (?:one|a) (?:small|little) circle/i.test(text)) {
+    return { kind: "scene", icons: ["🔵", "⚪"] };
+  }
+  if (/draw (?:one|a) circle and (?:one|a) triangle/i.test(text)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  }
+  const countMatch = /\b(?:draw|colour|color|make|show)\s+(?:exactly\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|twelve|1\d|20|\d)\s+(?:(?:round|short|large|small|real|outlined|printed)\s+)?(circles?|stars?|sticks?|lines?|balls?|apples?|flowers?|balloons?|blocks?|counters?|dots?|leaves?)\b/i.exec(text);
+  if (countMatch) {
+    const n = smallNumber(countMatch[1]);
+    const noun = singularNoun(countMatch[2]);
+    const icon = THEORY_ICON[noun] ?? NOUN_ICON[noun];
+    if (icon && n >= 1 && n <= 20) return { kind: "count", groups: [{ icon, n }] };
+  }
+
+  if (/show\s+6\s+fingers|six fingers|show me six fingers/i.test(t)) return { kind: "hand", fingers: 5, hands: 2 };
+  if (/\b(body parts|sense organs|eyes|nose|ears|mouth|teeth)\b/.test(t)) return { kind: "face" };
+  if (/rainbow/.test(t)) return { kind: "rainbow" };
+  if (/nigerian flag|colours? of the flag/.test(t)) return { kind: "flag" };
+  if (/wash(?:ing)? (?:your )?hands|hand washing/.test(t)) return { kind: "scene", icons: ["🚰", "🧼", "👐", "🧻"] };
+  if (/plant needs|parts of a plant|plant to grow/.test(t)) return { kind: "scene", icons: ["🌱", "☀️", "💧", "🌿"] };
+  if (/prayer|pray|amen/.test(t)) return { kind: "scene", icons: ["🙏", "🕊️", "❤️"] };
+  if (/ark|noah/.test(t)) return { kind: "scene", icons: ["🚢", "🐘", "🦒", "🌧️"] };
+  if (/rhym|row, row|hickory|pat-a-cake|hey diddle|bo-peep|ding dong/.test(t)) return { kind: "scene", icons: ["🎵", "👏", "🐭", "🐄"] };
+  if (/house|home/.test(t)) return { kind: "scene", icons: ["🏠", "🚪", "🪟", "🔺"] };
+  if (/flower/.test(t)) return { kind: "scene", icons: ["🌸", "🌼", "🍃"] };
+  if (/draw one fruit|draw a fruit|fruit you know/.test(t)) return { kind: "scene", icons: ["🍎", "🍌", "🍊"] };
+  if (/sun/.test(t)) return { kind: "scene", icons: ["☀️", "🌤️"] };
+  if (/boat|sail/.test(t)) return { kind: "scene", icons: ["⛵", "🌊", "🔺"] };
+  if (/toothbrush|brush your teeth|teeth clean/.test(t)) return { kind: "scene", icons: ["🪥", "🦷", "🧼"] };
+  if (/wet.*dry|dry.*wet/.test(t)) return { kind: "scene", icons: ["💧", "🧽", "☀️"] };
+  if (/first.*next.*last|arrange.*order|sequence|happens first/.test(t)) return { kind: "scene", icons: ["1️⃣", "2️⃣", "3️⃣"] };
+  if (/share.*equally|equally.*plates|equally.*cups/.test(t)) {
+    const total = /\b(\d+)\s+counters?\b/i.exec(text)?.[1];
+    const per = total ? Math.max(1, Math.floor(Number(total) / 2)) : 4;
+    return { kind: "groups", icon: "🔵", per, times: 2 };
+  }
+  if (/circle.*triangle|triangle.*circle/.test(t)) return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  if (/shape pattern|triangle, square|square, square/.test(t)) return { kind: "sequence", cells: [{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"△",blank:false},{text:"□",blank:false},{text:"□",blank:false},{text:"",blank:true},{text:"",blank:true}] };
+  if (/write the numerals|numeral cards|number cards|continues? the pattern|arrange.*cards|counting order|smallest to biggest/.test(t)) {
+    const nums = [...text.matchAll(/\b(?:0|[1-9]\d?)\b/g)].map(m => m[0]).slice(0, 8);
+    if (nums.length >= 2) return { kind: "sequence", cells: nums.map(n => ({ text: n, blank: false })) };
+    return { kind: "sequence", cells: Array.from({length:5},()=>({text:"",blank:true})) };
+  }
+  if (/arrange the letters|letters?\s+[a-z],\s*[a-z]/.test(t)) {
+    const letters = [...text.matchAll(/\b[a-z]\b/gi)].map(m=>m[0]).slice(0,4);
+    if (letters.length) return { kind: "sequence", cells: letters.map(x=>({text:x,blank:false})) };
+  }
+
+
+  if (/same colour|same color|sort.*colour|sort.*color|put.*together/.test(t) && /block|top|counter|circle/.test(t)) {
+    return { kind: "scene", icons: ["🟥", "🟥", "🟦", "🟦"] };
+  }
+  if (/soft object|cotton ball|spoon/.test(t) && /soft|point/.test(t)) return { kind: "scene", icons: ["☁️", "🥄"] };
+  if (/stack.*blocks|building blocks|tower/.test(t)) return { kind: "count", groups: [{ icon: "🧱", n: 3 }] };
+  if (/spoon.*cup|cup.*spoon/.test(t)) return { kind: "scene", icons: ["🥤", "🥤", "🥄", "🥄"] };
+  if (/balloons/.test(t)) return { kind: "count", groups: [{ icon: "🎈", n: 5 }] };
+  if (/trace.*number\s+(\d+)/.test(t)) {
+    const n = /\b(\d+)\b/.exec(t)?.[1] ?? "2";
+    return { kind: "sequence", cells: [{ text: n, blank: false }] };
+  }
+  if (/match.*same shape|cards.*circles?.*squares?|circles?.*squares?/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "circle", letter: "B" }, { shape: "square", letter: "C" }, { shape: "square", letter: "D" }] };
+  }
+  if (/counter.*bowl|counter.*plate|counter.*cup|share.*counter/.test(t)) {
+    return { kind: "groups", icon: "🔵", per: 4, times: 2 };
+  }
+  if (/letter cards|arrange.*letters|word made by.*sounds/.test(t)) {
+    return { kind: "cards", items: [{ icon: "🅿️", letter: "P" }, { icon: "🅴", letter: "E" }, { icon: "🅽", letter: "N" }] };
+  }
+  if (/picture cards|arrange.*cards|first.*next.*last/.test(t)) {
+    return { kind: "scene", icons: ["1️⃣", "2️⃣", "3️⃣"] };
+  }
+  if (/book.*bag|inside.*bag/.test(t)) return { kind: "scene", icons: ["📘", "🎒"] };
+  if (/doorbell|ding-dong|ding dong/.test(t)) return { kind: "scene", icons: ["🔔", "🚪"] };
+  if (/leaf rubbing|leaf/.test(t)) return { kind: "scene", icons: ["🍃", "🖍️", "📄"] };
+  if (/paint|mix.*red.*yellow|orange patch/.test(t)) return { kind: "swatches", items: ["red", "yellow", "orange"] };
+  if (/pan balance|heavier|heaviest/.test(t)) return { kind: "scene", icons: ["⚖️", "🟠", "🔵"] };
+  const fruitOrObject = [...t.matchAll(/\b(apple|banana|orange|mango|ball|book|cup|spoon|bell|cat|dog|hen|cow|fish|bird|car|bus|flower|sun|tree|leaf|house|boat)\b/g)]
+    .map(m => THEORY_ICON[m[1]] ?? NOUN_ICON[m[1]])
+    .filter(Boolean);
+  if (fruitOrObject.length) return { kind: "scene", icons: [...new Set(fruitOrObject)].slice(0, 4) };
+  return null;
+}
+
+/** Theory-specific renderer: strips teacher-material instructions and supplies pupil-facing visuals. */
+export function illustrateTheory(q: QuestionInput): QuestionView {
+  const base = illustrate(q);
+  if (!base.lower) return base;
+  const cleaned = cleanTheoryText(base.text || q.text);
+  const picture = base.picture ?? theoryPicture(q.text);
+  return { ...base, text: cleaned, picture };
+}
+
 export function illustrate(q: QuestionInput): QuestionView {
   const lower = isLowerClass(q.className);
   const view: QuestionView = { text: q.text, picture: null, answerPicture: null, lower };
