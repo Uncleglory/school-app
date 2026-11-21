@@ -823,9 +823,9 @@ const RULES: Rule[] = [
 // instructions into self-contained picture prompts; never ask the pupil to wait for props.
 function cleanTheoryText(value: string): string {
   return value
-    .replace(/^Materials:\s*[^.]*\.\s*/i, "")
-    .replace(/^(?:Practical task|Oral task):\s*/i, "")
-    .replace(/^Instruction:\s*/i, "")
+    .replace(/\bMaterials:\s*[^.]*\.\s*/gi, "")
+    .replace(/\b(?:Practical task|Oral task):\s*/gi, "")
+    .replace(/\bInstructions?:\s*/gi, "")
     .replace(/\b(?:with adult help|with adult guidance|with adult supervision|with the teacher's help|teacher-provided|set out by the teacher|provided by the teacher)\b[:,]?\s*/gi, "")
     .replace(/the teacher places? (?:in front of you|on the table)/gi, "shown below")
     .replace(/the teacher provides?/gi, "shown below")
