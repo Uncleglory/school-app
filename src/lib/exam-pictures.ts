@@ -857,6 +857,19 @@ function cleanTheoryText(value: string): string {
     .replace(/put the book inside the bag/gi, "Look at the pictures. Draw a line from the book to the bag.")
     .replace(/point to the one that is not a fruit/gi, "circle the object that is not a fruit")
     .replace(/Name two animals you can see/gi, "Look at the animal pictures. Name two animals.")
+    .replace(/Ask me for this toy politely/gi, "Look at the toy. Say a polite word before asking for it.")
+    .replace(/Ask the teacher politely to borrow the crayon, then return it after using it/gi, "Look at the picture. Say a polite word to borrow the crayon and return it gently after use.")
+    .replace(/Copy this sentence: “I can hop\.”/gi, "Copy the sentence shown below.")
+    .replace(/Draw a safe play item you know and write its name under your drawing/gi, "Look at the play pictures. Draw one safe play item and write its name.")
+    .replace(/Put both items into the basket to help tidy up/gi, "Look at the classroom objects. Draw a line from each object to the basket.")
+    .replace(/Show how you would welcome the new pupil and help them feel included/gi, "Look at the picture. Say one kind thing you can do to welcome the new pupil.")
+    .replace(/Tell the teacher what Tola does first and what Tola does last/gi, "Study the pictures. Say what Tola does first and what Tola does last.")
+    .replace(/Trace both words on the worksheet/gi, "Trace the printed words MAP and BOX.")
+    .replace(/Draw one thing whose name begins with the \/p\/ sound, then tell the teacher its name/gi, "Look at the pictures. Choose one that begins with the /p/ sound and write its name.")
+    .replace(/With the teacher acting as another child, show how you wait for your turn to play/gi, "Study the playground picture. Say what you should do while waiting for your turn.")
+    .replace(/Ask the teacher politely for the toy\. After the teacher gives it to you, say thank you/gi, "Look at the picture. Say “please” when asking for the toy and “thank you” after receiving it.")
+    .replace(/The teacher places a school item on the floor\. Show what you would do if you found it/gi, "Look at the school item. Tell or draw what you should do when you find it.")
+    .replace(/Draw exactly 8 short sticks on your paper/gi, "Count the eight sticks shown and write the number.")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -971,6 +984,47 @@ function theoryPicture(text: string): Picture | null {
   if (/fruit.*write.*name|draw one fruit/.test(t)) {
     return { kind: "scene", icons: ["🍎", "🍌", "🍊"] };
   }
+
+  if (/if you.?re happy and you know it/.test(t)) return { kind: "scene", icons: ["😊", "👏", "🦶"] };
+  if (/who made everything/.test(t)) return { kind: "scene", icons: ["🌍", "📖"] };
+  if (/first man/.test(t)) return { kind: "scene", icons: ["👨", "🌳"] };
+  if (/first woman/.test(t)) return { kind: "scene", icons: ["👩", "🌿"] };
+  if (/killed goliath/.test(t)) return { kind: "scene", icons: ["🧑", "🪨", "🛡️"] };
+  if (/where was jesus born/.test(t)) return { kind: "scene", icons: ["👶", "⭐", "🐑", "🏠"] };
+  if (/mother of jesus/.test(t)) return { kind: "scene", icons: ["👩", "👶", "⭐"] };
+  if (/how many disciples/.test(t)) return { kind: "count", groups: [{ icon: "🧑", n: 12 }] };
+  if (/ask me for this toy politely|ask.*toy politely|borrow the crayon|ask the teacher politely/.test(t)) {
+    return { kind: "scene", icons: ["🧸", "🖍️", "🙏", "😊"] };
+  }
+  if (/colour the circle red|color the circle red/.test(t)) return { kind: "scene", icons: ["⭕", "🔴"] };
+  if (/name two animals you can see|animals on the table/.test(t)) return { kind: "scene", icons: ["🐶", "🐱", "🐔", "🐐"] };
+  if (/pre-cut coloured paper shapes|arrange and paste the shapes/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "circle", letter: "A" }, { shape: "square", letter: "B" }, { shape: "triangle", letter: "C" }] };
+  }
+  if (/draw one square and one triangle/.test(t)) {
+    return { kind: "shapes", items: [{ shape: "square", letter: "A" }, { shape: "triangle", letter: "B" }] };
+  }
+  if (/copy this sentence.*i can hop/.test(t)) return { kind: "scene", icons: ["🧒", "🦘"] };
+  if (/safe play item/.test(t)) return { kind: "scene", icons: ["⚽", "🪁", "🛝"] };
+  if (/two clean classroom items|help tidy up|put both items into the basket/.test(t)) return { kind: "scene", icons: ["🧱", "🧱", "🧺"] };
+  if (/welcome the new pupil|welcome.*new classmate/.test(t)) return { kind: "scene", icons: ["👋", "😊", "🧒"] };
+  if (/tola puts on shoes|walks to school.*sits in class/.test(t)) return { kind: "scene", icons: ["👟", "🚶", "🏫", "🪑"] };
+  if (/write the first two letters of your name/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "", blank: true }, { text: "", blank: true }] };
+  }
+  if (/trace both words.*map.*box|dotted words map and box/.test(t)) {
+    return { kind: "sequence", cells: [{ text: "MAP", blank: true }, { text: "BOX", blank: true }] };
+  }
+  if (/begins with the \/p\/ sound/.test(t)) return { kind: "scene", icons: ["🐷", "🖊️", "🍐", "🪴"] };
+  if (/wait for your turn to play/.test(t)) return { kind: "scene", icons: ["🧒", "🧸", "🪑", "🪑"] };
+  if (/draw one thing that is red/.test(t)) return { kind: "scene", icons: ["🍎", "🌹", "🔴"] };
+  if (/ask the teacher politely for the toy|say thank you/.test(t)) return { kind: "scene", icons: ["🧸", "🙏", "😊"] };
+  if (/school item on the floor|if you found it/.test(t)) return { kind: "scene", icons: ["📘", "🧑‍🏫", "🤲"] };
+  if (/parts of your body/.test(t)) return { kind: "scene", icons: ["👁️", "👂", "👃", "✋"] };
+  if (/one word that begins with the \/s\/ sound.*one word that begins with the \/m\/ sound/.test(t)) {
+    return { kind: "scene", icons: ["☀️", "🧘"] };
+  }
+  if (/draw one object and colour it blue|draw one object and color it blue/.test(t)) return { kind: "scene", icons: ["🔵", "🎒", "🚗"] };
 
   const balloonCount = /\b(\d+)\s+(?:real\s+)?balloon outlines\b/i.exec(text);
   if (balloonCount) return { kind: "count", groups: [{ icon: "🎈", n: Number(balloonCount[1]) }] };
