@@ -34,7 +34,7 @@ test("all 18 live lower-class quantitative theory questions have a matching pict
 
 const practical: [string, string][] = [
   ["Creche", "An adult provides a basin with clean water, soap and a towel. With adult help, show how to wash and dry your hands."],
-  ["KG 1", "Materials: teacher's voice. Sing one verse of Row, Row, Row Your Boat."],
+  ["KG 1", "Materials: paper, pencil and crayons. Draw a simple house with walls and a roof. Colour the roof red."],
   ["KG 2", "Materials: a clean leaf provided by the teacher, paper and a large crayon. Place the leaf under the paper and rub the side of the crayon over the paper to make a leaf rubbing."],
   ["Nursery 1", "Materials: one dry sponge, one sponge made damp with clean water, and a tray. The teacher places both sponges on the tray and asks the child to point to the wet sponge and say whether it is wet or dry."],
   ["Nursery 2", "Name two safe actions a child should take when walking near a road."],
