@@ -62,3 +62,14 @@ test("all 180 published lower-class theory questions have a relevant printed ill
     []
   );
 });
+
+test("all 180 pupil-facing prompts remove teacher material and setup labels", () => {
+  const unresolved = fullBank.filter((q) => {
+    const text = illustrateTheory({ className: q.class, text: q.text }).text;
+    return /Materials:|Practical task:|Oral task:|\\bInstructions?:|teacher-provided|set out by the teacher|provided by the teacher|with adult help|with adult guidance|with adult supervision/i.test(text);
+  });
+  assert.deepEqual(
+    unresolved.map((q) => `${q.class} / ${q.subject} #${q.number}: ${q.text}`),
+    []
+  );
+});
