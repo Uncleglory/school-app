@@ -1230,6 +1230,10 @@ const THEORY_FIXES: TheoryFix[] = [
   // Each nursery rhyme gets its own picture instead of one shared strip
   { match: /row, row, row your boat/i, picture: { kind: "scene", icons: ["⛵", "🌊", "🎵"] } },
   { match: /hickory,? dickory/i, picture: { kind: "scene", icons: ["🐭", "⏰", "🎵"] } },
+  { match: /rain, rain, go away/i, picture: { kind: "scene", icons: ["☔", "🌧️", "☀️"] } },
+  { match: /mutoka/i, picture: { kind: "scene", icons: ["🚗", "🏫"] } },
+  { match: /brush our teeth/i, picture: { kind: "scene", icons: ["🪥", "🦷", "🌅"] } },
+  { match: /i see the moon/i, picture: { kind: "scene", icons: ["🌙", "👀", "🙏"] } },
   { match: /pat-a-cake/i, picture: { kind: "scene", icons: ["👏", "🥣", "🍰"] } },
   { match: /hey diddle diddle/i, picture: { kind: "scene", icons: ["🐱", "🎻", "🐄", "🌙"] } },
   { match: /bo-?peep/i, picture: { kind: "scene", icons: ["🐑", "🐑", "🌿"] } },

@@ -25,12 +25,25 @@ test("pictures match what the question is about", () => {
   assert.equal(icons(find("Creche", "Letter Work", 1)), "🍽️🥄");
 });
 
-test("each nursery rhyme has its own picture", () => {
+test("the five school rhymes are used, each with its own picture, and no class repeats a rhyme", () => {
   const rhymes = bank.filter((q) => q.subject === "Rhymes");
-  const rowBoat = icons(illustrateTheory({ className: "KG 2", text: rhymes.find((q) => /Row, Row/i.test(q.text))!.text }));
-  const hickory = icons(illustrateTheory({ className: "KG 2", text: rhymes.find((q) => /Hickory/i.test(q.text))!.text }));
-  assert.notEqual(rowBoat, hickory);
-  assert.ok(!/🐭🐄/.test(rowBoat), "Row, Row, Row Your Boat must not show the mouse and cow strip");
+  assert.equal(rhymes.length, 18);
+  const keys: [RegExp, string][] = [
+    [/Row, Row, Row Your Boat/i, "⛵🌊🎵"],
+    [/Mutoka/i, "🚗🏫"],
+    [/Rain, Rain, Go Away/i, "☔🌧️☀️"],
+    [/brush our teeth/i, "🪥🦷🌅"],
+    [/I See the Moon/i, "🌙👀🙏"],
+  ];
+  for (const q of rhymes) {
+    const hit = keys.find(([re]) => re.test(q.text));
+    assert.ok(hit, `${q.class} #${q.number} is not one of the five rhymes: ${q.text}`);
+    assert.equal(icons(illustrateTheory({ className: q.class, text: q.text })), hit[1], `${q.class} #${q.number}`);
+  }
+  for (const cls of new Set(rhymes.map((q) => q.class))) {
+    const used = rhymes.filter((q) => q.class === cls).map((q) => keys.findIndex(([re]) => re.test(q.text)));
+    assert.equal(new Set(used).size, used.length, `${cls} repeats a rhyme`);
+  }
 });
 
 test("no pupil-facing prompt has stray punctuation", () => {
