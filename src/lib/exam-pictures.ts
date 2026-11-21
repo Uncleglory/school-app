@@ -1231,7 +1231,7 @@ const THEORY_FIXES: TheoryFix[] = [
   { match: /row, row, row your boat/i, picture: { kind: "scene", icons: ["⛵", "🌊", "🎵"] } },
   { match: /hickory,? dickory/i, picture: { kind: "scene", icons: ["🐭", "⏰", "🎵"] } },
   { match: /rain, rain, go away/i, picture: { kind: "scene", icons: ["☔", "🌧️", "☀️"] } },
-  { match: /mutoka/i, picture: { kind: "scene", icons: ["🚗", "🏫"] } },
+  { match: /motor car, motor car|mutoka/i, picture: { kind: "scene", icons: ["🚗", "🏫"] } },
   { match: /brush our teeth/i, picture: { kind: "scene", icons: ["🪥", "🦷", "🌅"] } },
   { match: /i see the moon/i, picture: { kind: "scene", icons: ["🌙", "👀", "🙏"] } },
   { match: /pat-a-cake/i, picture: { kind: "scene", icons: ["👏", "🥣", "🍰"] } },

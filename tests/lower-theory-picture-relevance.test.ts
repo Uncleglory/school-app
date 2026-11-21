@@ -30,7 +30,7 @@ test("the five school rhymes are used, each with its own picture, and no class r
   assert.equal(rhymes.length, 18);
   const keys: [RegExp, string][] = [
     [/Row, Row, Row Your Boat/i, "⛵🌊🎵"],
-    [/Mutoka/i, "🚗🏫"],
+    [/Motor Car, Motor Car/i, "🚗🏫"],
     [/Rain, Rain, Go Away/i, "☔🌧️☀️"],
     [/brush our teeth/i, "🪥🦷🌅"],
     [/I See the Moon/i, "🌙👀🙏"],
