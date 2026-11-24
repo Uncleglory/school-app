@@ -175,6 +175,9 @@ export async function saveExamRegistration(input: {
   }
 
   const old = [cur.paid1.toNumber(), cur.paid2.toNumber(), cur.paid3.toNumber()];
+  if (next.some((value, index) => value < old[index])) {
+    return { error: "Recorded instalments cannot be reduced or erased. Contact the administrator for a correction." };
+  }
   const oldAt = [cur.paid1At, cur.paid2At, cur.paid3At];
   const now = new Date();
   const at = next.map((v, i) => (v === old[i] ? oldAt[i] : v > 0 ? now : null));
