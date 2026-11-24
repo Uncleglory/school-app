@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
 import type { ExamRegRow } from "@/lib/exam-payments";
 
-const EXAMS = ["WAEC", "NECO", "BECE", "PRIMARY"];
+const EXAMS = ["WAEC", "NECO", "BECE", "PRIMARY", "NAPPS"];
 
 async function guard() {
   const session = await auth();
