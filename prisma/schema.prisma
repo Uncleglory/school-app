@@ -726,6 +726,7 @@ enum ExamBody {
   NECO
   BECE
   PRIMARY
+  NAPPS
 }
 
 model ExamRegistration {
