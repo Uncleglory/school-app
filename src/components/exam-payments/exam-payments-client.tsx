@@ -1,0 +1,312 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { formatCurrency } from "@/lib/utils";
+import { regStatus, totalPaid, type ExamRegRow } from "@/lib/exam-payments";
+import {
+  addExamClass,
+  addExamRegistration,
+  deleteExamRegistration,
+  saveExamRegistration,
+} from "@/server/actions/exam-payments";
+
+type StudentOpt = { id: string; name: string; admissionNo: string; className: string };
+
+const STATUS_STYLE = {
+  PAID: "bg-emerald-100 text-emerald-700",
+  PART: "bg-amber-100 text-amber-700",
+  UNPAID: "bg-red-100 text-red-700",
+} as const;
+const STATUS_LABEL = { PAID: "Fully paid", PART: "Part paid", UNPAID: "Not paid" } as const;
+
+function Row({ r }: { r: ExamRegRow }) {
+  const [examNumber, setExamNumber] = useState(r.examNumber ?? "");
+  const [due, setDue] = useState(String(r.amountDue || ""));
+  const [p1, setP1] = useState(String(r.paid1 || ""));
+  const [p2, setP2] = useState(String(r.paid2 || ""));
+  const [p3, setP3] = useState(String(r.paid3 || ""));
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+
+  const live: ExamRegRow = {
+    ...r,
+    amountDue: Number(due) || 0,
+    paid1: Number(p1) || 0,
+    paid2: Number(p2) || 0,
+    paid3: Number(p3) || 0,
+  };
+  const paid = totalPaid(live);
+  const balance = Math.max(live.amountDue - paid, 0);
+  const st = regStatus(live);
+
+  const save = () =>
+    start(async () => {
+      const res = await saveExamRegistration({
+        id: r.id,
+        examNumber,
+        amountDue: live.amountDue,
+        paid1: live.paid1,
+        paid2: live.paid2,
+        paid3: live.paid3,
+      });
+      setMsg(res.error ?? "Saved");
+      setTimeout(() => setMsg(""), 2500);
+    });
+
+  const remove = () => {
+    if (!confirm(`Remove ${r.candidateName} from this list?`)) return;
+    start(async () => {
+      const res = await deleteExamRegistration(r.id);
+      if (res.error) {
+        setMsg(res.error);
+        return;
+      }
+      setMsg("Candidate removed");
+    });
+  };
+
+  const num = "h-9 w-24 px-2 text-right";
+  return (
+    <tr className="border-b align-middle">
+      <td className="py-2 pr-3">
+        <div className="font-medium">{r.candidateName}</div>
+        <div className="text-xs text-muted-foreground">{r.className ?? ""}</div>
+      </td>
+      <td className="py-2 pr-2">
+        <Input className="h-9 w-28 px-2" value={examNumber} onChange={(e) => setExamNumber(e.target.value)} placeholder="Exam no." />
+      </td>
+      <td className="py-2 pr-2">
+        <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" />
+      </td>
+      <td className="py-2 pr-2">
+        <Input className={num} inputMode="decimal" value={p1} onChange={(e) => setP1(e.target.value)} placeholder="0" />
+      </td>
+      <td className="py-2 pr-2">
+        <Input className={num} inputMode="decimal" value={p2} onChange={(e) => setP2(e.target.value)} placeholder="0" />
+      </td>
+      <td className="py-2 pr-2">
+        <Input className={num} inputMode="decimal" value={p3} onChange={(e) => setP3(e.target.value)} placeholder="0" />
+      </td>
+      <td className="py-2 pr-3 text-right">{formatCurrency(paid)}</td>
+      <td className="py-2 pr-3 text-right">{formatCurrency(balance)}</td>
+      <td className="py-2 pr-3">
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span>
+      </td>
+      <td className="py-2 print:hidden">
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={pending}>
+            {pending ? "…" : "Save"}
+          </Button>
+          <button type="button" onClick={remove} className="text-xs text-red-600 underline" disabled={pending}>
+            Remove
+          </button>
+          {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+export function ExamPaymentsClient({
+  exam,
+  examLabel,
+  year,
+  rows,
+  students,
+  classes,
+}: {
+  exam: string;
+  examLabel: string;
+  year: string;
+  rows: ExamRegRow[];
+  students: StudentOpt[];
+  classes: { id: string; name: string }[];
+}) {
+  const [query, setQuery] = useState("");
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [manualName, setManualName] = useState("");
+  const [fee, setFee] = useState("");
+  const [classId, setClassId] = useState("");
+  const [classFee, setClassFee] = useState("");
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+
+  const registered = useMemo(() => new Set(rows.map((r) => r.studentId).filter(Boolean)), [rows]);
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return students
+      .filter((s) => !registered.has(s.id) && (s.name.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q)))
+      .slice(0, 8);
+  }, [query, students, registered]);
+  const picked = students.find((s) => s.id === studentId);
+
+  const totals = rows.reduce(
+    (t, r) => ({ due: t.due + r.amountDue, paid: t.paid + totalPaid(r) }),
+    { due: 0, paid: 0 }
+  );
+  const fully = rows.filter((r) => regStatus(r) === "PAID").length;
+
+  const flash = (m: string) => {
+    setMsg(m);
+    setTimeout(() => setMsg(""), 4000);
+  };
+
+  const addOne = () =>
+    start(async () => {
+      const res = await addExamRegistration({
+        exam,
+        year,
+        studentId,
+        candidateName: studentId ? undefined : manualName,
+        amountDue: Number(fee) || 0,
+      });
+      if (res.error) return flash(res.error);
+      setStudentId(null);
+      setQuery("");
+      setManualName("");
+      flash("Candidate added");
+    });
+
+  const addWholeClass = () =>
+    start(async () => {
+      if (!classId) return flash("Pick a class first");
+      const res = await addExamClass({ exam, year, classId, amountDue: Number(classFee) || 0 });
+      flash(res.error ?? `${res.added} candidate(s) added`);
+    });
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ["Candidates", String(rows.length)],
+          ["Fully paid", String(fully)],
+          ["Total paid", formatCurrency(totals.paid)],
+          ["Still owing", formatCurrency(Math.max(totals.due - totals.paid, 0))],
+        ].map(([label, value]) => (
+          <Card key={label}>
+            <CardContent className="p-4">
+              <div className="text-xs text-muted-foreground">{label}</div>
+              <div className="text-lg font-semibold">{value}</div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 print:hidden">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Add a candidate to {examLabel} {year}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {picked ? (
+              <div className="flex items-center justify-between rounded-md border p-2 text-sm">
+                <span>
+                  {picked.name} <span className="text-muted-foreground">({picked.className})</span>
+                </span>
+                <button type="button" className="text-xs underline" onClick={() => setStudentId(null)}>
+                  change
+                </button>
+              </div>
+            ) : (
+              <>
+                <Input placeholder="Search student name or admission no." value={query} onChange={(e) => setQuery(e.target.value)} />
+                {matches.length > 0 && (
+                  <div className="rounded-md border">
+                    {matches.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className="block w-full border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"
+                        onClick={() => {
+                          setStudentId(s.id);
+                          setQuery("");
+                        }}
+                      >
+                        {s.name} <span className="text-muted-foreground">· {s.className}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value)} />
+              </>
+            )}
+            <Input inputMode="decimal" placeholder="Amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            <Button onClick={addOne} disabled={pending || (!studentId && !manualName.trim())}>
+              Add candidate
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Add a whole class at once</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <select
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              value={classId}
+              onChange={(e) => setClassId(e.target.value)}
+            >
+              <option value="">Select class…</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <Input inputMode="decimal" placeholder="Amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            <Button onClick={addWholeClass} disabled={pending}>
+              Add all students in class
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {msg && <p className="text-sm font-medium">{msg}</p>}
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="text-base">
+            {examLabel} {year} — candidates and payments
+          </CardTitle>
+          <Button variant="outline" size="sm" className="print:hidden" onClick={() => window.print()}>
+            Print list
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No candidates yet. Add one above.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="py-2 pr-3 font-medium">Name</th>
+                    <th className="py-2 pr-2 font-medium">Exam no.</th>
+                    <th className="py-2 pr-2 font-medium">Amount due</th>
+                    <th className="py-2 pr-2 font-medium">1st</th>
+                    <th className="py-2 pr-2 font-medium">2nd</th>
+                    <th className="py-2 pr-2 font-medium">3rd</th>
+                    <th className="py-2 pr-3 text-right font-medium">Paid</th>
+                    <th className="py-2 pr-3 text-right font-medium">Balance</th>
+                    <th className="py-2 pr-3 font-medium">Status</th>
+                    <th className="py-2 print:hidden" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <Row key={r.id + r.paid1 + r.paid2 + r.paid3 + r.amountDue} r={r} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
