@@ -59,7 +59,12 @@ function Row({ r }: { r: ExamRegRow }) {
   const remove = () => {
     if (!confirm(`Remove ${r.candidateName} from this list?`)) return;
     start(async () => {
-      await deleteExamRegistration(r.id);
+      const res = await deleteExamRegistration(r.id);
+      if (res.error) {
+        setMsg(res.error);
+        return;
+      }
+      setMsg("Candidate removed");
     });
   };
 
