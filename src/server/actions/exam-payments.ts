@@ -198,7 +198,17 @@ export async function saveExamRegistration(input: {
 
 export async function deleteExamRegistration(id: string): Promise<{ error?: string }> {
   await guard();
-  await db.examRegistration.delete({ where: { id } }).catch(() => null);
+  const current = await db.examRegistration.findUnique({
+    where: { id },
+    select: { paid1: true, paid2: true, paid3: true },
+  });
+  if (!current) return { error: "Registration not found" };
+  const totalPaid =
+    current.paid1.toNumber() + current.paid2.toNumber() + current.paid3.toNumber();
+  if (totalPaid > 0) {
+    return { error: "This candidate has recorded payments. Keep the financial record; do not delete it." };
+  }
+  await db.examRegistration.delete({ where: { id } });
   revalidatePath("/dashboard/exam-payments", "layout");
   return {};
 }
