@@ -264,6 +264,7 @@ model Student {
   attendance   StudentAttendance[]
   invoices     Invoice[]
   examResults  ExamResult[]
+  examRegistrations ExamRegistration[]
 }
 
 model Parent {
@@ -716,4 +717,36 @@ model WorkProgram {
   lastDoneAt DateTime?
   nextDueAt  DateTime?
   createdAt  DateTime  @default(now())
+}
+
+
+// ───────── EXTERNAL EXAM PAYMENTS (WAEC, NECO, JSS3/BECE, Primary Leaving) ─────────
+enum ExamBody {
+  WAEC
+  NECO
+  BECE
+  PRIMARY
+}
+
+model ExamRegistration {
+  id            String    @id @default(cuid())
+  exam          ExamBody
+  examYear      String // "2026"
+  studentId     String?
+  student       Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  candidateName String
+  className     String?
+  examNumber    String?
+  amountDue     Decimal   @default(0) @db.Decimal(12, 2)
+  // Three installments
+  paid1         Decimal   @default(0) @db.Decimal(12, 2)
+  paid1At       DateTime?
+  paid2         Decimal   @default(0) @db.Decimal(12, 2)
+  paid2At       DateTime?
+  paid3         Decimal   @default(0) @db.Decimal(12, 2)
+  paid3At       DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([exam, examYear, studentId])
+  @@index([exam, examYear])
 }
