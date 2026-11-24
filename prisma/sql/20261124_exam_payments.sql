@@ -1,12 +1,7 @@
--- External exam payments (WAEC, NECO, JSS3/BECE, Primary Leaving). Additive only.
-DO $$ BEGIN
-  CREATE TYPE "ExamBody" AS ENUM ('WAEC', 'NECO', 'BECE', 'PRIMARY');
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $;
+-- External exam payments. Additive schema only; no existing rows are updated or deleted.
+CREATE TYPE "ExamBody" AS ENUM ('WAEC', 'NECO', 'BECE', 'PRIMARY', 'NAPPS');
 
-ALTER TYPE "ExamBody" ADD VALUE IF NOT EXISTS 'NAPPS';
-
-CREATE TABLE IF NOT EXISTS "ExamRegistration" (
+CREATE TABLE "ExamRegistration" (
   "id" TEXT NOT NULL,
   "exam" "ExamBody" NOT NULL,
   "examYear" TEXT NOT NULL,
@@ -25,5 +20,6 @@ CREATE TABLE IF NOT EXISTS "ExamRegistration" (
   CONSTRAINT "ExamRegistration_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "ExamRegistration_studentId_fkey" FOREIGN KEY ("studentId") REFERENCES "Student"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-CREATE UNIQUE INDEX IF NOT EXISTS "ExamRegistration_exam_examYear_studentId_key" ON "ExamRegistration"("exam", "examYear", "studentId");
-CREATE INDEX IF NOT EXISTS "ExamRegistration_exam_examYear_idx" ON "ExamRegistration"("exam", "examYear");
+
+CREATE UNIQUE INDEX "ExamRegistration_exam_examYear_studentId_key" ON "ExamRegistration"("exam", "examYear", "studentId");
+CREATE INDEX "ExamRegistration_exam_examYear_idx" ON "ExamRegistration"("exam", "examYear");
