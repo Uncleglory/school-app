@@ -1,4 +1,4 @@
-export type ExamKey = "WAEC" | "NECO" | "BECE" | "PRIMARY";
+export type ExamKey = "WAEC" | "NECO" | "BECE" | "PRIMARY" | "NAPPS";
 export type ExamGroup = "ssce" | "bece" | "primary";
 
 export const EXAM_GROUPS: Record<
@@ -21,7 +21,8 @@ export const EXAM_GROUPS: Record<
   primary: {
     title: "Primary Certificate",
     full: "Primary School Leaving Certificate Examination",
-    exams: [{ key: "PRIMARY", label: "Primary Leaving" }],
+    exams: [{ key: "PRIMARY", label: "Primary Six Leaving Certificate" },
+      { key: "NAPPS", label: "NAPPS Examination" }],
   },
 };
 
