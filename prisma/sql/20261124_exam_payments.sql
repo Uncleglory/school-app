@@ -1,7 +1,9 @@
 -- External exam payments (WAEC, NECO, JSS3/BECE, Primary Leaving). Additive only.
 DO $$ BEGIN
   CREATE TYPE "ExamBody" AS ENUM ('WAEC', 'NECO', 'BECE', 'PRIMARY');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+EXCEPTION WHEN duplicate_object THEN NULL; END $;
+
+ALTER TYPE "ExamBody" ADD VALUE IF NOT EXISTS 'NAPPS';
 
 CREATE TABLE IF NOT EXISTS "ExamRegistration" (
   "id" TEXT NOT NULL,
