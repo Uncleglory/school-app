@@ -29,6 +29,12 @@ function todayInLagos() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 }
 
+function isValidDateString(value: string | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00Z");
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function shiftDay(date: string, by: number) {
   const d = new Date(date + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + by);
@@ -48,7 +54,7 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
   if (!["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(role)) redirect("/dashboard");
 
   const params = await searchParams;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "") ? params.date! : todayInLagos();
+  const date = isValidDateString(params.date) ? params.date : todayInLagos();
   const classFilter = params.classId || "";
   const list = (["absent", "present", "late", "unmarked"] as const).includes(params.list as ListKind)
     ? (params.list as ListKind) : "absent";
@@ -108,9 +114,9 @@ export default async function AttendanceSummaryPage({ searchParams }: PageProps)
       })
     : "";
 
-  const lagosHour = Number(new Date().toLocaleString("en-GB", {
-    timeZone: "Africa/Lagos", hour: "2-digit", hour12: false,
-  }));
+  const lagosHour = Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23",
+  }).format(new Date()));
   const dayOfWeek = new Date(date + "T00:00:00Z").getUTCDay();
   const isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;
   const signInClosed = date < todayInLagos() || (date === todayInLagos() && lagosHour >= 15);
