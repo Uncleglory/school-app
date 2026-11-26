@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Search, Users, UserCheck, GraduationCap, BriefcaseBusiness, Sparkles } from "lucide-react";
 
 type StaffMember = {
   id: string;
@@ -32,6 +32,24 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const activeCount = staff.filter((s) => s.user.isActive).length;
+  const teachingCount = staff.filter((s) => s.isTeaching).length;
+  const supportCount = staff.length - teachingCount;
+  const filteredStaff = staff.filter((s) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [
+      s.staffNo,
+      s.user.firstName,
+      s.user.lastName,
+      s.user.email,
+      s.user.phone ?? "",
+      s.department ?? "",
+      s.position ?? "",
+      s.user.role,
+    ].some((value) => value.toLowerCase().includes(q));
+  });
 
   function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,7 +101,38 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-amber-400/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-20 right-1/4 h-48 w-48 rounded-full bg-blue-400/10 blur-2xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> GLORY SCHOOLS · PEOPLE & STAFF
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">The people behind every success.</h2>
+            <p className="mt-2 text-sm leading-6 text-blue-100/80">A clear view of your teaching and support team, staff records and account status.</p>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
+            <div className="rounded-xl bg-amber-400/15 p-2.5 text-amber-300"><Users className="h-6 w-6" /></div>
+            <div><p className="text-2xl font-bold tabular-nums">{staff.length.toLocaleString()}</p><p className="text-xs text-blue-100/75">Staff records</p></div>
+          </div>
+        </div>
+      </section>
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Card className="overflow-hidden rounded-2xl border-blue-100 bg-gradient-to-br from-blue-50 to-white shadow-sm dark:from-blue-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-blue-800/70 dark:text-blue-300">Total staff</span><span className="rounded-xl bg-blue-100 p-2 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"><Users className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-blue-950 dark:text-blue-100">{staff.length.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">All registered personnel</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-emerald-100 bg-gradient-to-br from-emerald-50 to-white shadow-sm dark:from-emerald-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-800/70 dark:text-emerald-300">Active accounts</span><span className="rounded-xl bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"><UserCheck className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{activeCount.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Enabled staff logins</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-violet-100 bg-gradient-to-br from-violet-50 to-white shadow-sm dark:from-violet-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-violet-800/70 dark:text-violet-300">Teaching team</span><span className="rounded-xl bg-violet-100 p-2 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"><GraduationCap className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-violet-800 dark:text-violet-300">{teachingCount.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Teaching personnel</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-amber-100 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:from-amber-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-amber-800/70 dark:text-amber-300">Support team</span><span className="rounded-xl bg-amber-100 p-2 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><BriefcaseBusiness className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-amber-800 dark:text-amber-300">{supportCount.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Administrative and support</p></CardContent>
+        </Card>
+      </section>
       {message && (
         <div className="rounded-md border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-navy">
           {message}
@@ -93,8 +142,17 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
         </div>
       )}
 
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => { setShowForm(!showForm); setEditing(null); }}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-lg flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search staff name, staff number, role, department or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-11 rounded-xl pl-9"
+          />
+        </div>
+        <Button size="sm" className="h-11 rounded-xl px-5" onClick={() => { setShowForm(!showForm); setEditing(null); }}>
           <Plus className="h-4 w-4 mr-1.5" /> Add Staff
         </Button>
       </div>
@@ -200,8 +258,12 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
         </Card>
       )}
 
-      <Card className="gold-card">
-        <CardContent className="pt-4 overflow-x-auto">
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
+        <div className="flex flex-col gap-2 border-b bg-slate-50/80 px-4 py-4 dark:bg-slate-900/40 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div><h3 className="font-bold tracking-tight">Staff register</h3><p className="text-xs text-muted-foreground">Staff identity, role, department and account status.</p></div>
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{filteredStaff.length} of {staff.length} staff</span>
+        </div>
+        <CardContent className="p-3 sm:p-4 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -215,7 +277,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
               </tr>
             </thead>
             <tbody>
-              {staff.map((s) => (
+              {filteredStaff.map((s) => (
                 <tr key={s.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 font-mono text-xs">{s.staffNo}</td>
                   <td className="py-3 font-medium">{s.user.lastName} {s.user.firstName}</td>
@@ -243,6 +305,11 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
               ))}
             </tbody>
           </table>
+          {filteredStaff.length === 0 && (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {search ? "No staff match your search. Try another name or keyword." : "No staff records are available yet."}
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
