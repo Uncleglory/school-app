@@ -83,6 +83,6 @@ export default async function ExamPaymentsHub() {
      </CardContent>
     </Card></Link>)}
   </div>
-  <div className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">For WAEC and NECO, each candidate's ₦80,000 standard is reported as ₦60,000 examination fee and ₦20,000 logistics. Historical instalments are allocated to the examination fee first, then logistics; total balances and fully-paid status still use the full amount due.</div>
+  <div className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">For WAEC and NECO, each candidate&apos;s ₦80,000 standard is reported as ₦60,000 examination fee and ₦20,000 logistics. Historical instalments are allocated to the examination fee first, then logistics; total balances and fully-paid status still use the full amount due.</div>
  </div>;
 }
