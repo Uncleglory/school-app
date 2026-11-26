@@ -63,7 +63,7 @@ function buildScholarRows(invoices: SummaryInvoice[]): ScholarRow[] {
       notes: [],
     };
     row.value += Number(inv.amount);
-    const match = /\\(Scholarship:\\s*(.+)\\)\\s*$/.exec(inv.description || "");
+    const match = /\(Scholarship:\s*(.+)\)\s*$/.exec(inv.description || "");
     if (match && !row.notes.includes(match[1])) row.notes.push(match[1]);
     map.set(s.admissionNo, row);
   }
