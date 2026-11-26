@@ -16,11 +16,19 @@ export default async function ExamPaymentsHub() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Exam Payments</h1>
-        <p className="text-muted-foreground">
-          Candidates registered for external exams and what they have paid, in three installments.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Exam Payments</h1>
+          <p className="text-muted-foreground">
+            Candidates registered for external exams and what they have paid, in three installments.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/exam-payments/summary"
+          className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+        >
+          Payment summaries
+        </Link>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         {(Object.keys(EXAM_GROUPS) as ExamGroup[]).map((g) => {
