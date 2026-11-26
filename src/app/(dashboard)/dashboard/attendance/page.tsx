@@ -14,9 +14,11 @@ export default async function AttendancePage({ searchParams }: PageProps) {
   const params = await searchParams;
   const isAdmin = ["ADMIN", "MANAGER", "REGISTRAR"].includes(session.user.role);
   const tab = params.tab === "staff" && isAdmin ? "staff" : "students";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "")
-    ? params.date!
-    : new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  const requestedDate = params.date || "";
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? new Date(requestedDate + "T00:00:00Z") : null;
+  const isValidDate = !!parsedDate && !Number.isNaN(parsedDate.getTime()) &&
+    parsedDate.toISOString().slice(0, 10) === requestedDate;
+  const date = isValidDate ? requestedDate : new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const classId = params.classId || undefined;
 
   const [classes, students, staff] = await Promise.all([
