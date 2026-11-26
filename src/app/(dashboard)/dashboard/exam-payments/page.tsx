@@ -34,7 +34,13 @@ export default async function ExamPaymentsHub() {
   part:a.part+e.data.partPaid,
   un:a.un+e.data.unpaid
  }),{c:0,d:0,p:0,examFeeDue:0,examFeePaid:0,logisticsDue:0,logisticsPaid:0,fp:0,part:0,un:0});
- const pct=total.examFeeDue?Math.min(100,Math.round(total.examFeePaid/total.examFeeDue*100)):0;
+ const waecNecoTotal=current.filter(e=>e.key==="WAEC" || e.key==="NECO").reduce((a,e)=>({
+  examFeeDue:a.examFeeDue+e.data.examFeeDue,
+  examFeePaid:a.examFeePaid+e.data.examFeePaid,
+  logisticsDue:a.logisticsDue+e.data.logisticsDue,
+  logisticsPaid:a.logisticsPaid+e.data.logisticsPaid
+ }),{examFeeDue:0,examFeePaid:0,logisticsDue:0,logisticsPaid:0});
+ const pct=waecNecoTotal.examFeeDue?Math.min(100,Math.round(waecNecoTotal.examFeePaid/waecNecoTotal.examFeeDue*100)):0;
  return <div className="space-y-6">
   <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white md:p-8">
    <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"/>
@@ -42,7 +48,7 @@ export default async function ExamPaymentsHub() {
     <div><div className="mb-2 text-xs font-semibold uppercase tracking-[.22em] text-amber-300">Glory Schools 360 · Finance</div>
      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">External Exam Payments</h1>
      <p className="mt-2 max-w-xl text-sm text-blue-100/80">A clear picture of candidates, payments and outstanding balances for {year}.</p></div>
-    <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur"><div className="text-xs text-blue-100/70">School exam-fee collection</div><div className="mt-1 text-2xl font-bold">{pct}%</div><div className="mt-2 h-2 w-36 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-amber-300" style={{width:`${pct}%`}}/></div><div className="mt-1 text-[10px] text-blue-100/70">Logistics excluded</div></div>
+    <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur"><div className="text-xs text-blue-100/70">WAEC / NECO exam-fee collection</div><div className="mt-1 text-2xl font-bold">{pct}%</div><div className="mt-2 h-2 w-36 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-amber-300" style={{width:`${pct}%`}}/></div><div className="mt-1 text-[10px] text-blue-100/70">Logistics excluded</div></div>
    </div>
   </div>
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -51,12 +57,12 @@ export default async function ExamPaymentsHub() {
   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><h2 className="font-semibold text-blue-950">WAEC / NECO fee structure</h2><p className="mt-1 text-sm text-blue-900/80">₦60,000 school examination fee + ₦20,000 logistics = ₦80,000 per candidate.</p></div>
-    <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-900">Percentages use exam fee only</span>
+    <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-900">WAEC / NECO percentage base: ₦60,000 each</span>
    </div>
    <div className="mt-3 grid gap-3 sm:grid-cols-3">
-    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">School exam fee due</p><p className="mt-1 text-lg font-bold">{formatCurrency(total.examFeeDue)}</p><p className="text-xs text-muted-foreground">Collected: {formatCurrency(total.examFeePaid)}</p></div>
-    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">Logistics due</p><p className="mt-1 text-lg font-bold">{formatCurrency(total.logisticsDue)}</p><p className="text-xs text-muted-foreground">Collected: {formatCurrency(total.logisticsPaid)}</p></div>
-    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">Overall exam-fee progress</p><p className="mt-1 text-lg font-bold">{pct}%</p><p className="text-xs text-muted-foreground">Logistics excluded from this rate</p></div>
+    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">School exam fee due</p><p className="mt-1 text-lg font-bold">{formatCurrency(waecNecoTotal.examFeeDue)}</p><p className="text-xs text-muted-foreground">Collected: {formatCurrency(waecNecoTotal.examFeePaid)}</p></div>
+    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">Logistics due</p><p className="mt-1 text-lg font-bold">{formatCurrency(waecNecoTotal.logisticsDue)}</p><p className="text-xs text-muted-foreground">Collected: {formatCurrency(waecNecoTotal.logisticsPaid)}</p></div>
+    <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">WAEC / NECO exam-fee progress</p><p className="mt-1 text-lg font-bold">{pct}%</p><p className="text-xs text-muted-foreground">Calculated only against ₦60,000 per WAEC / NECO candidate</p></div>
    </div>
   </div>
   <ExamPaymentActivity rows={paymentActivity} />
