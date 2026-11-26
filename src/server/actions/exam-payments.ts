@@ -4,7 +4,11 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
-import type { ExamRegRow } from "@/lib/exam-payments";
+import {
+  examPaymentBreakdown,
+  WAEC_NECO_TOTAL_FEE,
+  type ExamRegRow,
+} from "@/lib/exam-payments";
 
 const EXAMS = ["WAEC", "NECO", "BECE", "PRIMARY", "NAPPS"];
 
@@ -59,16 +63,46 @@ export async function getExamOverview() {
   const rows = await db.examRegistration.findMany({
     select: { exam: true, examYear: true, amountDue: true, paid1: true, paid2: true, paid3: true },
   });
-  const out: Record<string, { candidates: number; due: number; paid: number; fullyPaid: number; partPaid: number; unpaid: number }> = {};
+  const out: Record<string, {
+    candidates: number;
+    due: number;
+    paid: number;
+    examFeeDue: number;
+    examFeePaid: number;
+    logisticsDue: number;
+    logisticsPaid: number;
+    fullyPaid: number;
+    partPaid: number;
+    unpaid: number;
+  }> = {};
+
   for (const r of rows) {
     const k = `${r.exam}|${r.examYear}`;
-    const e = (out[k] ??= { candidates: 0, due: 0, paid: 0, fullyPaid: 0, partPaid: 0, unpaid: 0 });
+    const e = (out[k] ??= {
+      candidates: 0,
+      due: 0,
+      paid: 0,
+      examFeeDue: 0,
+      examFeePaid: 0,
+      logisticsDue: 0,
+      logisticsPaid: 0,
+      fullyPaid: 0,
+      partPaid: 0,
+      unpaid: 0,
+    });
     e.candidates += 1;
-    e.due += r.amountDue.toNumber();
+    const amountDue = r.amountDue.toNumber();
     const paid = r.paid1.toNumber() + r.paid2.toNumber() + r.paid3.toNumber();
+    const breakdown = examPaymentBreakdown(r.exam, amountDue, paid);
+    e.due += amountDue;
     e.paid += paid;
+    e.examFeeDue += breakdown.examFeeDue;
+    e.examFeePaid += breakdown.examFeePaid;
+    e.logisticsDue += breakdown.logisticsDue;
+    e.logisticsPaid += breakdown.logisticsPaid;
+
     if (paid <= 0) e.unpaid += 1;
-    else if (r.amountDue.toNumber() > 0 && paid >= r.amountDue.toNumber()) e.fullyPaid += 1;
+    else if (amountDue > 0 && paid >= amountDue) e.fullyPaid += 1;
     else e.partPaid += 1;
   }
   return out;
