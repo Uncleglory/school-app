@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { Camera, Plus, Search, Trash2 } from "lucide-react";
+import { Camera, Plus, Search, Trash2, Sparkles, GraduationCap, Users, UserCheck, School, ArrowUpRight } from "lucide-react";
 
 type Student = {
   id: string;
@@ -81,6 +81,9 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
       : classFilter === "NONE"
       ? "No class yet"
       : sortedClasses.find((c) => c.id === classFilter)?.name ?? "";
+  const activeCount = initial.filter((s) => s.status === "ACTIVE").length;
+  const classAssignedCount = initial.filter((s) => s.class).length;
+  const classCoverage = initial.length ? Math.round((classAssignedCount / initial.length) * 100) : 0;
 
   function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -294,7 +297,38 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-amber-400/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-20 right-1/4 h-48 w-48 rounded-full bg-blue-400/10 blur-2xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> GLORY SCHOOLS · STUDENT MANAGEMENT
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Every student, clearly organised.</h2>
+            <p className="mt-2 text-sm leading-6 text-blue-100/80">Manage admissions, class placement, student profiles and learner status from one simple register.</p>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
+            <div className="rounded-xl bg-amber-400/15 p-2.5 text-amber-300"><GraduationCap className="h-6 w-6" /></div>
+            <div><p className="text-2xl font-bold tabular-nums">{initial.length.toLocaleString()}</p><p className="text-xs text-blue-100/75">Student records</p></div>
+          </div>
+        </div>
+      </section>
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Card className="overflow-hidden rounded-2xl border-blue-100 bg-gradient-to-br from-blue-50 to-white shadow-sm dark:from-blue-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-blue-800/70 dark:text-blue-300">All students</span><span className="rounded-xl bg-blue-100 p-2 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"><Users className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-blue-950 dark:text-blue-100">{initial.length.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Records in the register</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-emerald-100 bg-gradient-to-br from-emerald-50 to-white shadow-sm dark:from-emerald-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-800/70 dark:text-emerald-300">Active</span><span className="rounded-xl bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"><UserCheck className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{activeCount.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Currently enrolled</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-violet-100 bg-gradient-to-br from-violet-50 to-white shadow-sm dark:from-violet-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-violet-800/70 dark:text-violet-300">Classes</span><span className="rounded-xl bg-violet-100 p-2 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"><School className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-violet-800 dark:text-violet-300">{sortedClasses.length.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Available class groups</p></CardContent>
+        </Card>
+        <Card className="overflow-hidden rounded-2xl border-amber-100 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:from-amber-950/30 dark:to-card">
+          <CardContent className="p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-amber-800/70 dark:text-amber-300">Class placement</span><span className="rounded-xl bg-amber-100 p-2 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><ArrowUpRight className="h-4 w-4" /></span></div><p className="mt-3 text-3xl font-bold tabular-nums text-amber-800 dark:text-amber-300">{classCoverage}%</p><p className="mt-1 text-xs text-muted-foreground">{classAssignedCount} assigned · {initial.length - classAssignedCount} unassigned</p></CardContent>
+        </Card>
+      </section>
       {message && (
         <div className="rounded-md bg-emerald-50 border border-emerald-200 px-4 py-2 text-sm text-emerald-800">
           {message}
@@ -333,7 +367,13 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <Card className="rounded-2xl shadow-sm">
+        <CardContent className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 className="font-semibold tracking-tight">Browse by class</h3><p className="text-xs text-muted-foreground">Choose a class to narrow the student register.</p></div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{filtered.length} shown</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
         {sortedClasses.map((c) => (
           <button
             key={c.id}
@@ -375,7 +415,9 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         >
           All ({initial.length})
         </button>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
       <p className="text-sm text-muted-foreground">
         {search
           ? `Search results across all classes: ${filtered.length}`
@@ -517,8 +559,12 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         </Card>
       )}
 
-      <Card>
-        <CardContent className="pt-4">
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
+        <div className="flex flex-col gap-2 border-b bg-slate-50/80 px-4 py-4 dark:bg-slate-900/40 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div><h3 className="font-bold tracking-tight">Student register</h3><p className="text-xs text-muted-foreground">Student identity, class placement and enrolment status.</p></div>
+          <span className="text-xs font-medium text-muted-foreground">{filtered.length} student{filtered.length === 1 ? "" : "s"} in this view</span>
+        </div>
+        <CardContent className="p-3 sm:p-4">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
