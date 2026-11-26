@@ -2,7 +2,8 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
-import { getExamOverview } from "@/server/actions/exam-payments";
+import { getExamOverview, getExamPaymentActivity } from "@/server/actions/exam-payments";
+import { ExamPaymentActivity } from "@/components/exam-payments/exam-payment-activity";
 import { EXAM_GROUPS, type ExamGroup } from "@/lib/exam-payments";
 import { formatCurrency } from "@/lib/utils";
 import { ArrowUpRight, Wallet, Users, CircleCheck, Clock3, FileText } from "lucide-react";
@@ -17,7 +18,7 @@ const paths: Record<string,ExamGroup>={WAEC:"ssce",NECO:"ssce",BECE:"bece",PRIMA
 export default async function ExamPaymentsHub() {
  const session=await auth(); if(!session?.user) redirect("/login");
  if(!["ADMIN","ACCOUNTANT"].includes(session.user.role)) redirect("/dashboard");
- const overview=await getExamOverview(); const year=String(new Date().getFullYear());
+ const [overview, paymentActivity]=await Promise.all([getExamOverview(), getExamPaymentActivity()]); const year=String(new Date().getFullYear());
  const items=Object.values(EXAM_GROUPS).flatMap(g=>g.exams);
  const empty={candidates:0,due:0,paid:0,examFeeDue:0,examFeePaid:0,logisticsDue:0,logisticsPaid:0,fullyPaid:0,partPaid:0,unpaid:0};
  const current=items.map(e=>({ ...e, group:paths[e.key], data:overview[`${e.key}|${year}`]??empty }));
@@ -58,6 +59,7 @@ export default async function ExamPaymentsHub() {
     <div className="rounded-lg bg-white p-3"><p className="text-xs text-muted-foreground">Overall exam-fee progress</p><p className="mt-1 text-lg font-bold">{pct}%</p><p className="text-xs text-muted-foreground">Logistics excluded from this rate</p></div>
    </div>
   </div>
+  <ExamPaymentActivity rows={paymentActivity} />
   <div className="flex items-end justify-between gap-3"><div><h2 className="text-xl font-bold">Examination registers</h2><p className="text-sm text-muted-foreground">Select an examination to view the candidate-by-candidate payment ledger.</p></div><div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex"><FileText className="h-4 w-4"/>Payment records</div></div>
   <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
    {current.map(e=><Link key={e.key} href={`/dashboard/exam-payments/${e.group}?exam=${e.key}&year=${year}`} className="group block">
