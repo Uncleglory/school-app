@@ -367,7 +367,13 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <Card className="rounded-2xl shadow-sm">
+        <CardContent className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 className="font-semibold tracking-tight">Browse by class</h3><p className="text-xs text-muted-foreground">Choose a class to narrow the student register.</p></div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{filtered.length} shown</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
         {sortedClasses.map((c) => (
           <button
             key={c.id}
@@ -409,7 +415,9 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         >
           All ({initial.length})
         </button>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
       <p className="text-sm text-muted-foreground">
         {search
           ? `Search results across all classes: ${filtered.length}`
@@ -551,8 +559,12 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         </Card>
       )}
 
-      <Card>
-        <CardContent className="pt-4">
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
+        <div className="flex flex-col gap-2 border-b bg-slate-50/80 px-4 py-4 dark:bg-slate-900/40 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div><h3 className="font-bold tracking-tight">Student register</h3><p className="text-xs text-muted-foreground">Student identity, class placement and enrolment status.</p></div>
+          <span className="text-xs font-medium text-muted-foreground">{filtered.length} student{filtered.length === 1 ? "" : "s"} in this view</span>
+        </div>
+        <CardContent className="p-3 sm:p-4">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
