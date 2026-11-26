@@ -253,3 +253,64 @@ export async function deleteExamRegistration(id: string): Promise<{ error?: stri
   revalidatePath("/dashboard/exam-payments", "layout");
   return {};
 }
+
+
+export type ExamPaymentActivityRow = {
+  id: string;
+  candidateName: string;
+  className: string | null;
+  exam: string;
+  examYear: string;
+  installment: string;
+  amount: number;
+  paidAt: string | null;
+};
+
+export async function getExamPaymentActivity(): Promise<ExamPaymentActivityRow[]> {
+  await guard();
+  const rows = await db.examRegistration.findMany({
+    where: {
+      OR: [
+        { paid1: { gt: 0 } },
+        { paid2: { gt: 0 } },
+        { paid3: { gt: 0 } },
+      ],
+    },
+    select: {
+      id: true,
+      candidateName: true,
+      className: true,
+      exam: true,
+      examYear: true,
+      paid1: true,
+      paid2: true,
+      paid3: true,
+      paid1At: true,
+      paid2At: true,
+      paid3At: true,
+    },
+  });
+
+  return rows.flatMap((r) =>
+    [
+      { installment: "1st instalment", amount: r.paid1.toNumber(), paidAt: r.paid1At },
+      { installment: "2nd instalment", amount: r.paid2.toNumber(), paidAt: r.paid2At },
+      { installment: "3rd instalment", amount: r.paid3.toNumber(), paidAt: r.paid3At },
+    ]
+      .filter((p) => p.amount > 0)
+      .map((p) => ({
+        id: `${r.id}-${p.installment}`,
+        candidateName: r.candidateName,
+        className: r.className,
+        exam: r.exam,
+        examYear: r.examYear,
+        installment: p.installment,
+        amount: p.amount,
+        paidAt: p.paidAt?.toISOString() ?? null,
+      }))
+  ).sort((a, b) => {
+    if (!a.paidAt) return 1;
+    if (!b.paidAt) return -1;
+    return new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime();
+  });
+}
