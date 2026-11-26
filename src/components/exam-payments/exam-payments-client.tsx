@@ -5,7 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/utils";
-import { regStatus, totalPaid, type ExamRegRow } from "@/lib/exam-payments";
+import {
+  examPaymentBreakdown,
+  regStatus,
+  totalPaid,
+  WAEC_NECO_TOTAL_FEE,
+  type ExamRegRow,
+} from "@/lib/exam-payments";
 import {
   addExamClass,
   addExamRegistration,
@@ -22,7 +28,7 @@ const STATUS_STYLE = {
 } as const;
 const STATUS_LABEL = { PAID: "Fully paid", PART: "Part paid", UNPAID: "Not paid" } as const;
 
-function Row({ r }: { r: ExamRegRow }) {
+function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
   const [examNumber, setExamNumber] = useState(r.examNumber ?? "");
   const [due, setDue] = useState(String(r.amountDue || ""));
   const [p1, setP1] = useState(String(r.paid1 || ""));
@@ -41,6 +47,7 @@ function Row({ r }: { r: ExamRegRow }) {
   const paid = totalPaid(live);
   const balance = Math.max(live.amountDue - paid, 0);
   const st = regStatus(live);
+  const breakdown = examPaymentBreakdown(exam, live.amountDue, paid);
 
   const save = () =>
     start(async () => {
@@ -80,6 +87,11 @@ function Row({ r }: { r: ExamRegRow }) {
       </td>
       <td className="py-2 pr-2">
         <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" />
+        {(exam === "WAEC" || exam === "NECO") && (
+          <div className="mt-1 min-w-36 text-[10px] leading-4 text-muted-foreground">
+            Exam: {formatCurrency(breakdown.examFeeDue)} · Logistics: {formatCurrency(breakdown.logisticsDue)}
+          </div>
+        )}
       </td>
       <td className="py-2 pr-2">
         <Input className={num} inputMode="decimal" value={p1} onChange={(e) => setP1(e.target.value)} placeholder="0" />
@@ -125,12 +137,13 @@ export function ExamPaymentsClient({
   students: StudentOpt[];
   classes: { id: string; name: string }[];
 }) {
+  const isWaecNeco = exam === "WAEC" || exam === "NECO";
   const [query, setQuery] = useState("");
   const [studentId, setStudentId] = useState<string | null>(null);
   const [manualName, setManualName] = useState("");
-  const [fee, setFee] = useState("");
+  const [fee, setFee] = useState(isWaecNeco ? String(WAEC_NECO_TOTAL_FEE) : "");
   const [classId, setClassId] = useState("");
-  const [classFee, setClassFee] = useState("");
+  const [classFee, setClassFee] = useState(isWaecNeco ? String(WAEC_NECO_TOTAL_FEE) : "");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
 
@@ -145,10 +158,24 @@ export function ExamPaymentsClient({
   const picked = students.find((s) => s.id === studentId);
 
   const totals = rows.reduce(
-    (t, r) => ({ due: t.due + r.amountDue, paid: t.paid + totalPaid(r) }),
-    { due: 0, paid: 0 }
+    (t, r) => {
+      const paid = totalPaid(r);
+      const breakdown = examPaymentBreakdown(exam, r.amountDue, paid);
+      return {
+        due: t.due + r.amountDue,
+        paid: t.paid + paid,
+        examFeeDue: t.examFeeDue + breakdown.examFeeDue,
+        examFeePaid: t.examFeePaid + breakdown.examFeePaid,
+        logisticsDue: t.logisticsDue + breakdown.logisticsDue,
+        logisticsPaid: t.logisticsPaid + breakdown.logisticsPaid,
+      };
+    },
+    { due: 0, paid: 0, examFeeDue: 0, examFeePaid: 0, logisticsDue: 0, logisticsPaid: 0 }
   );
   const fully = rows.filter((r) => regStatus(r) === "PAID").length;
+  const examFeePct = totals.examFeeDue > 0
+    ? Math.min(100, (totals.examFeePaid / totals.examFeeDue) * 100)
+    : 0;
 
   const flash = (m: string) => {
     setMsg(m);
@@ -196,6 +223,42 @@ export function ExamPaymentsClient({
         ))}
       </div>
 
+      {isWaecNeco && (
+        <Card className="overflow-hidden border-blue-200">
+          <CardHeader className="bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-900 text-white">
+            <CardTitle className="text-base">Fee composition and collection analysis</CardTitle>
+            <p className="text-sm text-blue-100">
+              The collection percentage below is calculated against the examination fee only. Logistics is tracked separately.
+            </p>
+          </CardHeader>
+          <CardContent className="grid gap-5 p-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">School examination fee</p>
+                  <p className="mt-1 text-xl font-bold">{formatCurrency(totals.examFeeDue)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground">Collected</p>
+                  <p className="font-bold text-emerald-700">{formatCurrency(totals.examFeePaid)}</p>
+                </div>
+              </div>
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${examFeePct}%` }} />
+              </div>
+              <p className="mt-2 text-sm font-semibold">{examFeePct.toFixed(1)}% of school examination fees collected</p>
+              <p className="text-xs text-muted-foreground">Outstanding exam fee: {formatCurrency(Math.max(totals.examFeeDue - totals.examFeePaid, 0))}</p>
+            </div>
+            <div className="rounded-xl bg-amber-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Logistics — tracked separately</p>
+              <p className="mt-1 text-xl font-bold text-amber-950">{formatCurrency(totals.logisticsDue)}</p>
+              <p className="mt-1 text-sm text-amber-900">Collected: {formatCurrency(totals.logisticsPaid)}</p>
+              <p className="text-xs text-amber-800">Outstanding logistics: {formatCurrency(Math.max(totals.logisticsDue - totals.logisticsPaid, 0))}</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 print:hidden">
         <Card>
           <CardHeader>
@@ -234,7 +297,8 @@ export function ExamPaymentsClient({
                 <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value)} />
               </>
             )}
-            <Input inputMode="decimal" placeholder="Amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            {isWaecNeco && <p className="text-xs text-muted-foreground">Standard total: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
             <Button onClick={addOne} disabled={pending || (!studentId && !manualName.trim())}>
               Add candidate
             </Button>
@@ -258,7 +322,8 @@ export function ExamPaymentsClient({
                 </option>
               ))}
             </select>
-            <Input inputMode="decimal" placeholder="Amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            {isWaecNeco && <p className="text-xs text-muted-foreground">Default total per candidate: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
             <Button onClick={addWholeClass} disabled={pending}>
               Add all students in class
             </Button>
@@ -287,7 +352,7 @@ export function ExamPaymentsClient({
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">Name</th>
                     <th className="py-2 pr-2 font-medium">Exam no.</th>
-                    <th className="py-2 pr-2 font-medium">Amount due</th>
+                    <th className="py-2 pr-2 font-medium">Total due</th>
                     <th className="py-2 pr-2 font-medium">1st</th>
                     <th className="py-2 pr-2 font-medium">2nd</th>
                     <th className="py-2 pr-2 font-medium">3rd</th>
@@ -299,7 +364,7 @@ export function ExamPaymentsClient({
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <Row key={r.id + r.paid1 + r.paid2 + r.paid3 + r.amountDue} r={r} />
+                    <Row key={r.id + r.paid1 + r.paid2 + r.paid3 + r.amountDue} r={r} exam={exam} />
                   ))}
                 </tbody>
               </table>
