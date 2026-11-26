@@ -14,7 +14,9 @@ export default async function AttendancePage({ searchParams }: PageProps) {
   const params = await searchParams;
   const isAdmin = ["ADMIN", "MANAGER", "REGISTRAR"].includes(session.user.role);
   const tab = params.tab === "staff" && isAdmin ? "staff" : "students";
-  const date = params.date || new Date().toISOString().split("T")[0];
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "")
+    ? params.date!
+    : new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const classId = params.classId || undefined;
 
   const [classes, students, staff] = await Promise.all([
@@ -24,23 +26,14 @@ export default async function AttendancePage({ searchParams }: PageProps) {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Attendance</h1>
-        <p className="text-muted-foreground">
-          Mark daily attendance. Absences automatically alert Admin and Parents.
-        </p>
-      </div>
-
-      <AttendanceClient
-        tab={tab}
-        date={date}
-        classId={classId}
-        classes={classes}
-        students={students}
-        staff={staff}
-        userRole={session.user.role}
-      />
-    </div>
+    <AttendanceClient
+      tab={tab}
+      date={date}
+      classId={classId}
+      classes={classes}
+      students={students}
+      staff={staff}
+      userRole={session.user.role}
+    />
   );
 }
