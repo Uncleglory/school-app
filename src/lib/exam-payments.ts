@@ -68,11 +68,11 @@ export function examPaymentBreakdown(
     };
   }
 
-  const examFeeDue = Math.min(amountDue, WAEC_NECO_EXAM_FEE);
-  const logisticsDue = Math.min(
-    Math.max(amountDue - examFeeDue, 0),
-    WAEC_NECO_LOGISTICS_FEE,
-  );
+  // The WAEC/NECO assessment base is fixed per candidate:
+  // ₦60,000 examination fee + ₦20,000 logistics = ₦80,000 total.
+  // Percentage calculations must always use the ₦60,000 exam-fee component.
+  const examFeeDue = WAEC_NECO_EXAM_FEE;
+  const logisticsDue = WAEC_NECO_LOGISTICS_FEE;
   const examFeePaid = Math.min(paid, examFeeDue);
   const logisticsPaid = Math.min(
     Math.max(paid - examFeeDue, 0),
