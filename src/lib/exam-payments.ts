@@ -1,6 +1,10 @@
 export type ExamKey = "WAEC" | "NECO" | "BECE" | "PRIMARY" | "NAPPS";
 export type ExamGroup = "ssce" | "bece" | "primary";
 
+export const WAEC_NECO_EXAM_FEE = 60_000;
+export const WAEC_NECO_LOGISTICS_FEE = 20_000;
+export const WAEC_NECO_TOTAL_FEE = WAEC_NECO_EXAM_FEE + WAEC_NECO_LOGISTICS_FEE;
+
 export const EXAM_GROUPS: Record<
   ExamGroup,
   { title: string; full: string; exams: { key: ExamKey; label: string }[] }
@@ -43,6 +47,39 @@ export type ExamRegRow = {
 
 export function totalPaid(r: Pick<ExamRegRow, "paid1" | "paid2" | "paid3">) {
   return r.paid1 + r.paid2 + r.paid3;
+}
+
+/**
+ * WAEC/NECO receipts are allocated to the examination fee first, then logistics.
+ * This keeps the historical instalment ledger intact while reporting the two
+ * components separately. Other examination types remain a single fee.
+ */
+export function examPaymentBreakdown(
+  exam: string,
+  amountDue: number,
+  paid: number,
+) {
+  if (exam !== "WAEC" && exam !== "NECO") {
+    return {
+      examFeeDue: amountDue,
+      examFeePaid: Math.min(paid, amountDue),
+      logisticsDue: 0,
+      logisticsPaid: 0,
+    };
+  }
+
+  // The WAEC/NECO assessment base is fixed per candidate:
+  // ₦60,000 examination fee + ₦20,000 logistics = ₦80,000 total.
+  // Percentage calculations must always use the ₦60,000 exam-fee component.
+  const examFeeDue = WAEC_NECO_EXAM_FEE;
+  const logisticsDue = WAEC_NECO_LOGISTICS_FEE;
+  const examFeePaid = Math.min(paid, examFeeDue);
+  const logisticsPaid = Math.min(
+    Math.max(paid - examFeeDue, 0),
+    logisticsDue,
+  );
+
+  return { examFeeDue, examFeePaid, logisticsDue, logisticsPaid };
 }
 
 export function regStatus(r: ExamRegRow): "PAID" | "PART" | "UNPAID" {

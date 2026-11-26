@@ -4,7 +4,10 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
-import type { ExamRegRow } from "@/lib/exam-payments";
+import {
+  examPaymentBreakdown,
+  type ExamRegRow,
+} from "@/lib/exam-payments";
 
 const EXAMS = ["WAEC", "NECO", "BECE", "PRIMARY", "NAPPS"];
 
@@ -59,16 +62,46 @@ export async function getExamOverview() {
   const rows = await db.examRegistration.findMany({
     select: { exam: true, examYear: true, amountDue: true, paid1: true, paid2: true, paid3: true },
   });
-  const out: Record<string, { candidates: number; due: number; paid: number; fullyPaid: number; partPaid: number; unpaid: number }> = {};
+  const out: Record<string, {
+    candidates: number;
+    due: number;
+    paid: number;
+    examFeeDue: number;
+    examFeePaid: number;
+    logisticsDue: number;
+    logisticsPaid: number;
+    fullyPaid: number;
+    partPaid: number;
+    unpaid: number;
+  }> = {};
+
   for (const r of rows) {
     const k = `${r.exam}|${r.examYear}`;
-    const e = (out[k] ??= { candidates: 0, due: 0, paid: 0, fullyPaid: 0, partPaid: 0, unpaid: 0 });
+    const e = (out[k] ??= {
+      candidates: 0,
+      due: 0,
+      paid: 0,
+      examFeeDue: 0,
+      examFeePaid: 0,
+      logisticsDue: 0,
+      logisticsPaid: 0,
+      fullyPaid: 0,
+      partPaid: 0,
+      unpaid: 0,
+    });
     e.candidates += 1;
-    e.due += r.amountDue.toNumber();
+    const amountDue = r.amountDue.toNumber();
     const paid = r.paid1.toNumber() + r.paid2.toNumber() + r.paid3.toNumber();
+    const breakdown = examPaymentBreakdown(r.exam, amountDue, paid);
+    e.due += amountDue;
     e.paid += paid;
+    e.examFeeDue += breakdown.examFeeDue;
+    e.examFeePaid += breakdown.examFeePaid;
+    e.logisticsDue += breakdown.logisticsDue;
+    e.logisticsPaid += breakdown.logisticsPaid;
+
     if (paid <= 0) e.unpaid += 1;
-    else if (r.amountDue.toNumber() > 0 && paid >= r.amountDue.toNumber()) e.fullyPaid += 1;
+    else if (amountDue > 0 && paid >= amountDue) e.fullyPaid += 1;
     else e.partPaid += 1;
   }
   return out;
@@ -218,4 +251,65 @@ export async function deleteExamRegistration(id: string): Promise<{ error?: stri
   await db.examRegistration.delete({ where: { id } });
   revalidatePath("/dashboard/exam-payments", "layout");
   return {};
+}
+
+
+export type ExamPaymentActivityRow = {
+  id: string;
+  candidateName: string;
+  className: string | null;
+  exam: string;
+  examYear: string;
+  installment: string;
+  amount: number;
+  paidAt: string | null;
+};
+
+export async function getExamPaymentActivity(): Promise<ExamPaymentActivityRow[]> {
+  await guard();
+  const rows = await db.examRegistration.findMany({
+    where: {
+      OR: [
+        { paid1: { gt: 0 } },
+        { paid2: { gt: 0 } },
+        { paid3: { gt: 0 } },
+      ],
+    },
+    select: {
+      id: true,
+      candidateName: true,
+      className: true,
+      exam: true,
+      examYear: true,
+      paid1: true,
+      paid2: true,
+      paid3: true,
+      paid1At: true,
+      paid2At: true,
+      paid3At: true,
+    },
+  });
+
+  return rows.flatMap((r) =>
+    [
+      { installment: "1st instalment", amount: r.paid1.toNumber(), paidAt: r.paid1At },
+      { installment: "2nd instalment", amount: r.paid2.toNumber(), paidAt: r.paid2At },
+      { installment: "3rd instalment", amount: r.paid3.toNumber(), paidAt: r.paid3At },
+    ]
+      .filter((p) => p.amount > 0)
+      .map((p) => ({
+        id: `${r.id}-${p.installment}`,
+        candidateName: r.candidateName,
+        className: r.className,
+        exam: r.exam,
+        examYear: r.examYear,
+        installment: p.installment,
+        amount: p.amount,
+        paidAt: p.paidAt?.toISOString() ?? null,
+      }))
+  ).sort((a, b) => {
+    if (!a.paidAt) return 1;
+    if (!b.paidAt) return -1;
+    return new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime();
+  });
 }
