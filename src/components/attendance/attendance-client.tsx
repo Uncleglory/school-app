@@ -272,7 +272,7 @@ export function AttendanceClient({
             <div className="h-full rounded-full bg-gradient-to-r from-blue-700 via-blue-600 to-emerald-500 transition-all" style={{ width: progress + "%" }} />
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{studentCounts.excused} excused {tab === "students" ? "students" : "staff"}</span>
+            <span>{(tab === "students" ? studentCounts.excused : staff.filter((s) => s.currentStatus === "EXCUSED").length)} excused {tab === "students" ? "students" : "staff"}</span>
             <span>{marked} marked</span>
             <span>{stats.unmarked} still to mark</span>
           </div>
