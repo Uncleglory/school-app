@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
 import {
   examPaymentBreakdown,
-  WAEC_NECO_TOTAL_FEE,
   type ExamRegRow,
 } from "@/lib/exam-payments";
 
