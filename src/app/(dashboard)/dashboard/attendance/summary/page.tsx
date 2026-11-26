@@ -5,8 +5,8 @@ import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Users, UserCheck, UserX,
-  ClipboardList, Clock3, CalendarDays, GraduationCap, BriefcaseBusiness,
-  CheckCircle2, AlertCircle, Sparkles, Phone, UserRound, BarChart3
+  ClipboardList, CalendarDays, GraduationCap, BriefcaseBusiness,
+  CheckCircle2, AlertCircle, Sparkles, Phone, BarChart3
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
