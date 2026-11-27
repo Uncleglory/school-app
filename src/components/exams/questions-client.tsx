@@ -84,6 +84,7 @@ export function QuestionsClient({
   const [theoryMarks, setTheoryMarks] = useState("15");
   const [replace, setReplace] = useState(false);
   const [message, setMessage] = useState("");
+  const [countStatus, setCountStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [isPending, startTransition] = useTransition();
 
   const parsed = useMemo(() => parseQuestions(pasted), [pasted]);
@@ -94,9 +95,22 @@ export function QuestionsClient({
     setMessage(err instanceof Error && err.message ? err.message : fallback);
   }
 
-  function refreshCounts(nextExam: string, nextClass: string) {
-    if (!nextExam || !nextClass) return;
-    getQuestionCounts(nextExam, nextClass).then(setCounts).catch(() => setCounts({}));
+  async function refreshCounts(nextExam: string, nextClass: string) {
+    if (!nextExam || !nextClass) {
+      setCounts({});
+      setCountStatus("idle");
+      return;
+    }
+    setCountStatus("loading");
+    try {
+      const result = await getQuestionCounts(nextExam, nextClass);
+      setCounts(result);
+      setCountStatus("ready");
+    } catch (err) {
+      setCounts({});
+      setCountStatus("error");
+      fail(err, "Question totals could not be loaded. Your saved questions have not been changed.");
+    }
   }
 
   function chooseClass(nextClass: string) {
@@ -105,6 +119,8 @@ export function QuestionsClient({
     setQuestions(null);
     setSubjects([]);
     setMessage("");
+    setCounts({});
+    setCountStatus("idle");
     if (!nextClass) return;
     startTransition(async () => {
       try {
@@ -120,6 +136,7 @@ export function QuestionsClient({
     setExamId(nextExam);
     setQuestions(null);
     setMessage("");
+    setCounts({});
     refreshCounts(nextExam, classId);
   }
 
@@ -306,10 +323,17 @@ export function QuestionsClient({
       </Card>
 
       {exams.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          There is no exam yet. Create one on the Exams page first.
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          No examination sessions were supplied to this page. Please check the Exams page or your account access.
         </p>
       )}
+      {classes.length === 0 && (
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          No classes are available for this account. If you are a teacher, confirm that classes have been assigned to your account.
+        </p>
+      )}
+      {countStatus === "loading" && <p role="status" className="text-xs text-muted-foreground">Checking saved question totals…</p>}
+      {countStatus === "error" && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">Question totals could not be retrieved. You can still select a subject and try loading its saved questions.</p>}
 
       {message && <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
 
@@ -384,7 +408,7 @@ export function QuestionsClient({
                 Saved questions
                 {questions ? ` (${objective.length} objective, ${theory.length} theory)` : ""}
               </h2>
-              {questions === null && <p className="text-sm text-muted-foreground">Loading…</p>}
+              {questions === null && <p className="text-sm text-muted-foreground">Select a subject to load its saved questions.</p>}
               {questions && questions.length === 0 && (
                 <p className="text-sm text-muted-foreground">
                   No questions saved for this exam, class and subject yet.
