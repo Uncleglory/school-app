@@ -14,7 +14,6 @@ import {
   KeyRound,
   Pencil,
   Phone,
-  Plus,
   Search,
   ShieldCheck,
   Trash2,
