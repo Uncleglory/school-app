@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Clock3,
   KeyRound,
-  Mail,
   Pencil,
   Phone,
   Plus,
