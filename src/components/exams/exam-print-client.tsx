@@ -85,13 +85,16 @@ function PaperBody({
           />
         )}
         <h1
-          className={large ? "text-2xl font-bold" : "text-xl font-bold"}
+          className={large ? "text-2xl font-black tracking-wide" : "text-xl font-black tracking-wide"}
           style={large ? { color: "#1e3a8a" } : undefined}
         >
-          Glory Schools, Okuku
+          GLORY SCHOOLS
         </h1>
+        <p className={`gs-school-address mt-1 ${large ? "text-xs" : "text-[10px]"}`}>
+          Oba Olaosebikan Street, Okuku, Osun State, Nigeria
+        </p>
 
-        <p className={`gs-exam-meta mt-1 ${large ? "text-sm" : "text-xs"}`}>
+        <p className={`gs-exam-meta mt-2 font-bold uppercase tracking-wide ${large ? "text-sm" : "text-xs"}`}>
           {paper.exam.name}
           {paper.exam.term ? ` · ${paper.exam.term}` : ""} · {paper.exam.year}
         </p>
@@ -783,8 +786,28 @@ export function ExamPrintClient({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="gold-card rounded-xl border border-gold/25 bg-white p-6 shadow-sm">
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#071b3a] via-[#102f59] to-[#17456b] p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full border-[24px] border-white/5" />
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Glory Schools · Assessment Centre</p>
+            <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Examination Papers & Printing</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Select a class, review ready subject papers, and print one paper or a complete class batch. Lower-class papers retain their larger print layout.</p>
+          </div>
+          <div className="grid min-w-[220px] grid-cols-2 gap-2">
+            <div className="rounded-xl border border-white/15 bg-white/10 p-3">
+              <p className="text-xs text-blue-100">Ready papers</p>
+              <p className="mt-1 text-2xl font-black tabular-nums">{totalCount}</p>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-white/10 p-3">
+              <p className="text-xs text-blue-100">Selected</p>
+              <p className="mt-1 text-2xl font-black tabular-nums">{selectedCount}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className="gold-card rounded-xl border border-gold/25 bg-white p-5 shadow-sm sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
           <div className="space-y-2">
             <Label className="text-base font-bold text-navy">
@@ -806,7 +829,7 @@ export function ExamPrintClient({
             </select>
           </div>
 
-          <p className="text-base font-medium text-muted-foreground">
+          <p className="text-sm leading-6 text-muted-foreground">
             Tick the papers you want, or use{" "}
             <strong>Print all</strong> at the bottom to print every
             ready paper for this class in one batch.
@@ -830,7 +853,7 @@ export function ExamPrintClient({
       {summary && summary.exams.length > 0 && !paper && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-2xl font-bold text-navy">
+            <h2 className="font-display text-xl font-bold text-navy sm:text-2xl">
               Ready papers for {summary.className}
             </h2>
 
@@ -860,9 +883,9 @@ export function ExamPrintClient({
           {summary.exams.map((exam) => (
             <div
               key={exam.examId}
-              className="gold-card overflow-hidden rounded-xl border border-gold/20 bg-white shadow-sm"
+              className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
             >
-              <div className="border-b border-gold/20 bg-navy px-5 py-4 text-ivory">
+              <div className="border-b border-white/10 bg-gradient-to-r from-[#0b2142] to-[#17456b] px-5 py-4 text-white">
                 <h3 className="text-lg font-bold">
                   {exam.examName}
                 </h3>
@@ -921,14 +944,14 @@ export function ExamPrintClient({
             </div>
           ))}
 
-          <div className="sticky bottom-3 z-10 rounded-xl border-2 border-gold bg-navy p-5 text-ivory shadow-lg">
+          <div className="sticky bottom-3 z-10 rounded-xl border border-amber-300 bg-[#0b2142] p-4 text-white shadow-xl sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-display text-xl font-bold text-gold">
+                <p className="font-display text-lg font-bold text-amber-300">
                   Batch print
                 </p>
 
-                <p className="mt-1 text-base font-medium text-ivory/85">
+                <p className="mt-1 text-sm font-medium text-white/80">
                   {selectedCount} of {totalCount} paper
                   {totalCount === 1 ? "" : "s"} selected
                 </p>
