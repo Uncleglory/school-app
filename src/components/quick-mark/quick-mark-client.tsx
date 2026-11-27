@@ -124,9 +124,17 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-4">
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
+        <div className="relative max-w-2xl space-y-2">
+          <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-blue-100">Examination workspace</span>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Quick Mark</h2>
+          <p className="text-sm leading-relaxed text-blue-100/85">Select an examination, class and subject, enter pupils’ answer strings and theory marks, then review the scores before saving them to Results.</p>
+        </div>
+      </section>
+      <Card className="border-border/70 shadow-sm">
+        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
           <div className="space-y-1.5">
             <Label>Exam</Label>
             <select
@@ -135,7 +143,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
                 setExamId(e.target.value);
                 loadSubjects(e.target.value, classId);
               }}
-              className="flex h-9 w-full rounded-md border px-3 text-sm"
+              className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-ring"
             >
               <option value="">Choose an exam</option>
               {exams.map((ex) => (
@@ -174,7 +182,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
                 setSheet(null);
               }}
               disabled={!subjects || subjects.length === 0}
-              className="flex h-9 w-full rounded-md border px-3 text-sm disabled:opacity-50"
+              className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-ring disabled:opacity-50"
             >
               <option value="">{subjects ? "Choose a subject" : "Choose exam and class first"}</option>
               {(subjects ?? []).map((s) => (
@@ -203,14 +211,14 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
           <Card>
             <CardContent className="space-y-4 pt-6">
               <div>
-                <h2 className="text-lg font-semibold">
+                <h2 className="text-xl font-bold tracking-tight">
                   {sheet.className} · {sheet.subjectName}
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {sheet.examName} · {sheet.objectiveCount} objective questions ({sheet.objectiveTotal} marks) · {sheet.theoryCount} theory questions on the paper
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <Label>Theory questions each pupil answers</Label>
                   <Input type="number" min={0} max={sheet.theoryCount} value={theoryToAnswer} onChange={(e) => setTheoryToAnswer(e.target.value)} />
@@ -219,7 +227,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
                   <Label>Marks for each theory question</Label>
                   <Input type="number" min={0} max={100} step="0.5" value={marksEach} onChange={(e) => setMarksEach(e.target.value)} />
                 </div>
-                <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                <div className="flex min-h-11 flex-col justify-center rounded-xl border bg-muted/40 px-4 py-3 text-sm">
                   {settingsOk ? (
                     <>
                       Paper total: <strong>{possible}</strong> marks ({sheet.objectiveTotal} objective + {theoryMax} theory).
@@ -239,8 +247,8 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
 
           <Card>
             <CardContent className="pt-6">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full min-w-[900px] text-sm">
                   <thead>
                     <tr className="border-b text-left">
                       <th className="py-2 pr-3">Pupil</th>
@@ -265,7 +273,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
                           : null;
                       const check = r && r.ok ? r : null;
                       return (
-                        <tr key={s.id} className="border-b align-top">
+                        <tr key={s.id} className="border-b align-top transition-colors hover:bg-muted/30">
                           <td className="py-2 pr-3">
                             <div className="font-medium">{s.name}</div>
                             <div className="text-xs text-muted-foreground">{s.admissionNo}</div>
@@ -322,7 +330,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
                 </table>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
                 <Button onClick={handleSave} disabled={isPending || !settingsOk || typedCount === 0 || errorCount > 0}>
                   {isPending ? "Saving..." : `Save ${typedCount} pupil${typedCount === 1 ? "" : "s"}`}
                 </Button>
