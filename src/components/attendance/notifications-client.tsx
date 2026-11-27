@@ -46,7 +46,7 @@ function notificationIcon(type: string) {
 }
 
 function typeLabel(type: string) {
-  return type.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+  return type.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function NotificationsClient({ notifications }: { notifications: Notification[] }) {
