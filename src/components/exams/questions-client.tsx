@@ -223,9 +223,29 @@ export function QuestionsClient({
   const className = classes.find((c) => c.id === classId)?.name ?? "";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#071b3a] via-[#102f59] to-[#17456b] p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full border-[24px] border-white/5" />
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Glory Schools · Assessment Centre</p>
+            <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Question Management</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">Build and review examination papers by exam, class and subject. Existing question records and answer keys remain under your control.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:min-w-[260px]">
+            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur">
+              <p className="text-xs text-blue-100">Objective questions</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{questions ? objective.length : "—"}</p>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur">
+              <p className="text-xs text-blue-100">Theory questions</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{questions ? theory.length : "—"}</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <Card className="gold-card border-gold/25 shadow-sm">
-        <CardContent className="grid gap-5 pt-6 sm:grid-cols-3">
+        <CardContent className="grid gap-4 pt-5 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label className="text-base font-bold text-navy">Exam</Label>
             <select value={examId} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
@@ -297,9 +317,9 @@ export function QuestionsClient({
         <>
           {canEdit ? (
           <Card>
-            <CardContent className="space-y-3 pt-6">
+            <CardContent className="space-y-4 pt-6">
               <div>
-                <h2 className="text-lg font-semibold">Paste questions</h2>
+                <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-lg font-black text-amber-900">01</span><div><h2 className="text-lg font-bold text-navy">Add questions to this paper</h2><p className="text-xs text-muted-foreground">Paste a prepared set and review the detected question types before saving.</p></div></div>
                 <p className="text-xs text-muted-foreground">
                   Leave a blank line between questions. A question with options A, B, C and D (and
                   a line like &quot;Answer: B&quot;) is objective; anything else is theory.
@@ -360,7 +380,7 @@ export function QuestionsClient({
 
           <Card className={canEdit ? "" : "print:hidden select-none"}>
             <CardContent className="space-y-4 pt-6">
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-lg font-bold text-navy">
                 Saved questions
                 {questions ? ` (${objective.length} objective, ${theory.length} theory)` : ""}
               </h2>
