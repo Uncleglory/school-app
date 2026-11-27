@@ -136,7 +136,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
       <Card className="border-border/70 shadow-sm">
         <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
           <div className="space-y-1.5">
-            <Label>Exam</Label>
+            <Label>Examination</Label>
             <select
               value={examId}
               onChange={(e) => {
@@ -156,14 +156,14 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label>Class</Label>
+            <Label>Target class</Label>
             <select
               value={classId}
               onChange={(e) => {
                 setClassId(e.target.value);
                 loadSubjects(examId, e.target.value);
               }}
-              className="flex h-9 w-full rounded-md border px-3 text-sm"
+              className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-ring"
             >
               <option value="">Choose a class</option>
               {classes.map((c) => (
@@ -174,7 +174,7 @@ export function QuickMarkClient({ exams, classes }: { exams: ExamOption[]; class
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label>Subject</Label>
+            <Label>Subject paper</Label>
             <select
               value={subjectId}
               onChange={(e) => {
