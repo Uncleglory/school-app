@@ -10,6 +10,14 @@ import {
   Wallet,
   School,
   Bell,
+  ArrowUpRight,
+  BookOpen,
+  ClipboardList,
+  FileText,
+  CreditCard,
+  CalendarDays,
+  Sparkles,
+  Activity,
 } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -79,7 +87,7 @@ export default async function DashboardPage() {
       note: studentCount === 0 ? "None yet — add students" : "Active students",
       href: "/dashboard/students",
       icon: GraduationCap,
-      color: "text-blue-600",
+      tone: "from-blue-500/15 to-cyan-500/5 text-blue-700 dark:text-blue-300",
       roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"],
     },
     {
@@ -88,16 +96,16 @@ export default async function DashboardPage() {
       note: staffCount === 0 ? "None yet — add staff" : "Teachers and staff",
       href: "/dashboard/staff",
       icon: Users,
-      color: "text-emerald-600",
+      tone: "from-emerald-500/15 to-teal-500/5 text-emerald-700 dark:text-emerald-300",
       roles: ["ADMIN", "MANAGER"],
     },
     {
       title: "Classes",
       value: classCount,
-      note: classCount === 0 ? "Add Creche → SSS 3" : "Class groups",
+      note: classCount === 0 ? "Add Creche → SSS 3" : "Active class groups",
       href: "/dashboard/classes",
       icon: School,
-      color: "text-violet-600",
+      tone: "from-violet-500/15 to-fuchsia-500/5 text-violet-700 dark:text-violet-300",
       roles: ["ADMIN", "MANAGER", "REGISTRAR"],
     },
     {
@@ -106,7 +114,7 @@ export default async function DashboardPage() {
       note: presentToday === 0 ? "No attendance marked today" : "Students marked present",
       href: "/dashboard/attendance/summary",
       icon: CalendarCheck,
-      color: "text-amber-600",
+      tone: "from-amber-500/15 to-yellow-500/5 text-amber-700 dark:text-amber-300",
       roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "PARENT"],
     },
     {
@@ -115,16 +123,16 @@ export default async function DashboardPage() {
       note: pendingInvoices === 0 ? "No unpaid invoices" : "Unpaid / overdue invoices",
       href: "/dashboard/fees",
       icon: Wallet,
-      color: "text-rose-600",
+      tone: "from-rose-500/15 to-pink-500/5 text-rose-700 dark:text-rose-300",
       roles: ["ADMIN", "ACCOUNTANT", "PARENT"],
     },
     {
       title: "Alerts",
       value: unreadAlerts,
-      note: unreadAlerts === 0 ? "No new notifications" : "Unread notifications",
+      note: unreadAlerts === 0 ? "You're all caught up" : "Unread notifications",
       href: "/dashboard/notifications",
       icon: Bell,
-      color: "text-orange-600",
+      tone: "from-orange-500/15 to-red-500/5 text-orange-700 dark:text-orange-300",
       roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF"],
     },
   ];
@@ -132,63 +140,137 @@ export default async function DashboardPage() {
   const stats = allStats.filter((s) => role && s.roles.includes(role));
   const canSeeStudents = role === "ADMIN" || role === "MANAGER" || role === "REGISTRAR" || role === "TEACHER";
   const canSeeStaff = role === "ADMIN" || role === "MANAGER";
+  const canManageSchool = role === "ADMIN" || role === "MANAGER";
+  const quickLinks = [
+    { label: "Students", description: "Admissions and student records", href: "/dashboard/students", icon: GraduationCap, roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"] },
+    { label: "Attendance", description: "Daily register and summary", href: "/dashboard/attendance", icon: CalendarDays, roles: ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"] },
+    { label: "School fees", description: "Collections and outstanding fees", href: "/dashboard/fees", icon: CreditCard, roles: ["ADMIN", "ACCOUNTANT"] },
+    { label: "Examinations", description: "Question bank and exam papers", href: "/dashboard/exams", icon: ClipboardList, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+    { label: "Results", description: "Results and report cards", href: "/dashboard/results", icon: FileText, roles: ["ADMIN", "MANAGER", "TEACHER"] },
+    { label: "Learning library", description: "Books and learning resources", href: "/dashboard/library", icon: BookOpen, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN"] },
+  ].filter((item) => role && item.roles.includes(role));
+
+  const todayLabel = new Intl.DateTimeFormat("en-NG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Welcome back, {session?.user?.name?.split(" ")[0]}
-        </h1>
-        <p className="text-muted-foreground">
-          Live numbers from your school records.
-        </p>
-      </div>
+    <main className="space-y-6 pb-8">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 px-5 py-7 text-white shadow-xl sm:px-8 sm:py-9">
+        <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
+        <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
+        <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-300/25 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-amber-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              GLORY SCHOOLS · ADMINISTRATION
+            </div>
+            <p className="mb-2 text-sm font-medium text-blue-100/80">{todayLabel}</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Welcome back, {session?.user?.name?.split(" ")[0] || "there"}.
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100/80 sm:text-base">
+              Your school at a glance. Monitor daily activity, keep important work moving, and stay connected to what matters.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+            <div className="rounded-xl bg-amber-400/15 p-2.5 text-amber-200">
+              <Activity className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs text-blue-100/70">Your workspace</p>
+              <p className="text-sm font-semibold">School overview</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {myStaff && (
         <SignInCard alreadySigned={alreadySigned} checkInLabel={checkInLabel} />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((stat) => (
-          <Link key={stat.title} href={stat.href}>
-            <Card className="hover:shadow-md transition-shadow h-full">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <p className="text-xs text-muted-foreground mt-1">{stat.note}</p>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">School at a glance</h2>
+            <p className="text-sm text-muted-foreground">Live figures from your school records</p>
+          </div>
+          <span className="text-xs font-medium text-muted-foreground">Updated when this page loads</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {stats.map((stat) => (
+            <Link key={stat.title} href={stat.href} className="group block">
+              <Card className="h-full overflow-hidden rounded-2xl border-border/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
+                <CardContent className="flex items-center justify-between gap-4 p-5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>
+                    <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{stat.value.toLocaleString("en-NG")}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{stat.note}</p>
+                  </div>
+                  <div className={`rounded-2xl bg-gradient-to-br p-3.5 ${stat.tone}`}>
+                    <stat.icon className="h-6 w-6" />
+                  </div>
+                </CardContent>
+                <div className="flex items-center justify-between border-t bg-muted/20 px-5 py-2.5 text-xs font-medium text-muted-foreground">
+                  <span>Open {stat.title.toLowerCase()}</span>
+                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </div>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-bold tracking-tight">Quick access</h2>
+          <p className="text-sm text-muted-foreground">Go straight to the areas you use most</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {quickLinks.map((item) => (
+            <Link key={item.label} href={item.href} className="group flex items-center gap-3 rounded-2xl border bg-card p-4 transition-all hover:border-primary/30 hover:bg-muted/30 hover:shadow-sm">
+              <div className="rounded-xl bg-primary/10 p-3 text-primary">
+                <item.icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{item.label}</p>
+                <p className="text-xs text-muted-foreground">{item.description}</p>
+              </div>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-2">
         {canSeeStudents && (
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Recent students</CardTitle>
-              <Link href="/dashboard/students" className="text-sm text-primary">
-                View all
+          <Card className="rounded-2xl">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="text-base">Recently admitted students</CardTitle>
+                <p className="mt-1 text-xs text-muted-foreground">Latest active student records</p>
+              </div>
+              <Link href="/dashboard/students" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                View all <ArrowUpRight className="h-4 w-4" />
               </Link>
             </CardHeader>
             <CardContent>
               {recentStudents.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No students yet. Open Students and add a pupil.
-                </p>
+                <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  No active student records yet.
+                </div>
               ) : (
-                <ul className="space-y-2 text-sm">
+                <ul className="divide-y">
                   {recentStudents.map((s) => (
-                    <li key={s.id} className="flex justify-between border-b last:border-0 pb-2">
-                      <span className="font-medium">
-                        {s.lastName} {s.firstName}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {s.class?.name || "No class"} · {s.admissionNo}
-                      </span>
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{s.lastName} {s.firstName}</p>
+                        <p className="text-xs text-muted-foreground">{s.admissionNo}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium">{s.class?.name || "No class"}</span>
                     </li>
                   ))}
                 </ul>
@@ -198,28 +280,30 @@ export default async function DashboardPage() {
         )}
 
         {canSeeStaff && (
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Recent staff</CardTitle>
-              <Link href="/dashboard/staff" className="text-sm text-primary">
-                View all
+          <Card className="rounded-2xl">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="text-base">Staff directory snapshot</CardTitle>
+                <p className="mt-1 text-xs text-muted-foreground">Most recently added staff records</p>
+              </div>
+              <Link href="/dashboard/staff" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                View all <ArrowUpRight className="h-4 w-4" />
               </Link>
             </CardHeader>
             <CardContent>
               {recentStaff.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No staff yet. Open Staff and add a teacher.
-                </p>
+                <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  No staff records yet.
+                </div>
               ) : (
-                <ul className="space-y-2 text-sm">
+                <ul className="divide-y">
                   {recentStaff.map((s) => (
-                    <li key={s.id} className="flex justify-between border-b last:border-0 pb-2">
-                      <span className="font-medium">
-                        {s.user.lastName} {s.user.firstName}
-                      </span>
-                      <span className="text-muted-foreground capitalize">
-                        {s.user.role.toLowerCase()} · {s.user.email}
-                      </span>
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{s.user.lastName} {s.user.firstName}</p>
+                        <p className="truncate text-xs text-muted-foreground">{s.user.email}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium capitalize">{s.user.role.toLowerCase()}</span>
                     </li>
                   ))}
                 </ul>
@@ -227,7 +311,24 @@ export default async function DashboardPage() {
             </CardContent>
           </Card>
         )}
-      </div>
-    </div>
+      </section>
+
+      {canManageSchool && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-amber-500/10 p-2.5 text-amber-700 dark:text-amber-300">
+              <School className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Keep your school records current</p>
+              <p className="text-xs text-muted-foreground">Review classes, term setup and school settings as the term progresses.</p>
+            </div>
+          </div>
+          <Link href="/dashboard/settings" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-primary hover:underline">
+            School settings <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
+    </main>
   );
 }
