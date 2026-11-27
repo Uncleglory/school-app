@@ -17,7 +17,7 @@ import {
   ChevronRight,
   ArrowLeft,
   Search,
-  Link2,
+  Link2, BookOpen, Files, GraduationCap, FolderOpen,
 } from "lucide-react";
 
 type Material = {
@@ -395,8 +395,36 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
   const nothingHere =
     !searching && folderTiles.length === 0 && itemsHere.length === 0;
 
+  const totalVisible = materials.filter((m) => m.visibleToStudents).length;
+  const fileCount = materials.filter((m) => isUploadedFile(m.fileUrl)).length;
+  const folderCount = uniqueNames(items.flatMap((m) => m.path.slice(0, 1))).length;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border border-white/10" />
+        <div className="relative">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-white/10 px-3 py-1 text-xs font-medium text-amber-200">
+            <GraduationCap className="h-3.5 w-3.5" /> GLORY SCHOOLS · MATERIALS HUB
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Teaching & Learning Materials</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/80">Organise notes, assignments, past papers, slides, videos and shared resources by level and subject.</p>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: "All materials", value: materials.length, icon: Files },
+              { label: "Student visible", value: totalVisible, icon: BookOpen },
+              { label: "Uploaded files", value: fileCount, icon: UploadCloud },
+              { label: "Level folders", value: folderCount, icon: FolderOpen },
+            ].map((metric) => {
+              const Icon = metric.icon;
+              return <div key={metric.label} className="rounded-xl border border-white/10 bg-white/[0.08] p-3 backdrop-blur-sm sm:p-4">
+                <div className="flex items-center justify-between gap-2 text-xs text-blue-100/75"><span>{metric.label}</span><Icon className="h-4 w-4 text-amber-300" /></div>
+                <p className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">{metric.value.toLocaleString()}</p>
+              </div>;
+            })}
+          </div>
+        </div>
+      </section>
       {message && (
         <div className="rounded-md bg-emerald-50 border border-emerald-200 px-4 py-2 text-sm text-emerald-800">
           {message}
