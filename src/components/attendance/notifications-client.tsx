@@ -197,7 +197,7 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
               <Bell className="h-7 w-7 text-muted-foreground" />
             </div>
-            <h3 className="font-semibold">You're all caught up</h3>
+            <h3 className="font-semibold">You&apos;re all caught up</h3>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               New school alerts about attendance, fees, learning resources and other activities will appear here.
             </p>
