@@ -83,6 +83,19 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
 
   return (
     <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-sky-400/10 blur-2xl" />
+        <div className="relative max-w-3xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">Glory Schools · Administration</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Work Hub</h2>
+          <p className="mt-2 text-sm leading-6 text-blue-100/85">A central workspace for school priorities, ongoing projects and recurring responsibilities. Keep the team focused and see what needs attention.</p>
+        </div>
+        <div className="relative mt-5 flex flex-wrap gap-2 text-xs text-blue-100">
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">Tasks & priorities</span>
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">Project progress</span>
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">Recurring routines</span>
+        </div>
+      </section>
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
           {error}
@@ -91,12 +104,12 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Open tasks</div><div className="text-2xl font-bold">{openCount}</div></div>
-        <div className={`rounded-lg border p-3 ${overdue ? "border-red-300 bg-red-50" : ""}`}><div className="text-xs text-muted-foreground">Overdue</div><div className="text-2xl font-bold">{overdue}</div></div>
-        <div className={`rounded-lg border p-3 ${programsDue ? "border-amber-300 bg-amber-50" : ""}`}><div className="text-xs text-muted-foreground">Routines due</div><div className="text-2xl font-bold">{programsDue}</div></div>
+        <div className="rounded-2xl border bg-card p-4 shadow-sm"><div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Open tasks</div><div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{openCount}</div><p className="mt-1 text-xs text-muted-foreground">Items awaiting completion</p></div>
+        <div className={`rounded-2xl border p-4 shadow-sm ${overdue ? "border-red-300 bg-red-50" : "bg-card"}`}><div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Overdue</div><div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{overdue}</div><p className="mt-1 text-xs text-muted-foreground">Open tasks past their due date</p></div>
+        <div className={`rounded-2xl border p-4 shadow-sm ${programsDue ? "border-amber-300 bg-amber-50" : "bg-card"}`}><div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Routines due</div><div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{programsDue}</div><p className="mt-1 text-xs text-muted-foreground">Recurring responsibilities to complete</p></div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm">
         <span className="flex-1">Every Friday afternoon a summary of tasks, fees owed and absentees is emailed to the admin.</span>
         <Button
           type="button"
@@ -116,7 +129,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
         {digestNote && <span className="basis-full text-xs">{digestNote}</span>}
       </div>
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Tasks</CardTitle>
           <CardDescription>Things to do once. Tick them off as you go.</CardDescription>
@@ -181,7 +194,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
           </div>
 
           <form
-            className="grid gap-2 rounded-md border border-dashed p-3 sm:grid-cols-6"
+            className="grid gap-2 rounded-xl border border-dashed bg-muted/20 p-4 sm:grid-cols-6"
             onSubmit={(e) => {
               e.preventDefault();
               run(
@@ -217,13 +230,13 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Projects</CardTitle>
           <CardDescription>Bigger pieces of work that group several tasks.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {projects.map((p) => {
               const total = p.open + p.done;
               const pct = total ? Math.round((p.done / total) * 100) : 0;
@@ -256,7 +269,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Programs (routines that repeat)</CardTitle>
           <CardDescription>Press Done when you have finished one; the next due date moves forward by itself.</CardDescription>
@@ -265,7 +278,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
           {programs.map((g) => {
             const due = g.nextDueAt && g.nextDueAt <= today();
             return (
-              <div key={g.id} className={`flex flex-wrap items-start gap-3 rounded-md border p-3 ${due ? "border-amber-300 bg-amber-50" : ""}`}>
+              <div key={g.id} className={`flex flex-wrap items-start gap-3 rounded-xl border p-4 ${due ? "border-amber-300 bg-amber-50" : ""}`}>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{g.name} <span className="text-xs font-normal text-muted-foreground">· {FREQ[g.frequency]}</span></p>
                   {g.notes && <p className="text-xs text-muted-foreground">{g.notes}</p>}
@@ -289,7 +302,7 @@ export function WorkHubClient({ tasks, projects, programs }: { tasks: HubTask[];
             );
           })}
           <form
-            className="grid gap-2 rounded-md border border-dashed p-3 sm:grid-cols-6"
+            className="grid gap-2 rounded-xl border border-dashed bg-muted/20 p-4 sm:grid-cols-6"
             onSubmit={(e) => {
               e.preventDefault();
               run(() => addProgram({ name: progName, frequency: progFreq, notes: progNotes, nextDueAt: progNext }), () => { setProgName(""); setProgNotes(""); setProgNext(""); });
