@@ -289,7 +289,11 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
       const note = (new FormData(e.currentTarget).get("note") as string) || undefined;
       startTransition(async () => {
         try {
-          await grantScholarship({ invoiceId: payInvoiceId, note });
+          const result = await grantScholarship({ invoiceId: payInvoiceId, note });
+          if (result && result.ok === false) {
+            setMessage(result.error);
+            return;
+          }
           closePayment();
           setMessage("Scholarship recorded. It is not counted as money paid.");
           window.location.reload();

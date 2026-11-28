@@ -21,11 +21,21 @@ export default async function AttendancePage({ searchParams }: PageProps) {
   const date = isValidDate ? requestedDate : new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const classId = params.classId || undefined;
 
-  const [classes, students, staff] = await Promise.all([
-    getClassesForAttendanceUser(),
-    tab === "students" ? getStudentsForAttendance(classId, date) : Promise.resolve([]),
-    tab === "staff" ? getStaffForAttendance(date) : Promise.resolve([]),
-  ]);
+  let loaded;
+  try {
+    loaded = await Promise.all([
+      getClassesForAttendanceUser(),
+      tab === "students" ? getStudentsForAttendance(classId, date) : Promise.resolve([]),
+      tab === "staff" ? getStaffForAttendance(date) : Promise.resolve([]),
+    ]);
+  } catch (err) {
+    // A teacher opened a class that is not theirs (old link or bookmark): show their own classes instead of a crash.
+    if (err instanceof Error && err.message === "You can only view your own class") {
+      redirect("/dashboard/attendance");
+    }
+    throw err;
+  }
+  const [classes, students, staff] = loaded;
 
   return (
     <AttendanceClient

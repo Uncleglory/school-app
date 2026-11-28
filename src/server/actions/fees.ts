@@ -405,9 +405,11 @@ export async function grantScholarship(data: { invoiceId: string; note?: string 
 
   const invoice = await db.invoice.findUnique({ where: { id: data.invoiceId } });
   if (!invoice) throw new Error("Invoice not found");
-  if (invoice.status === "WAIVED") throw new Error("This fee is already marked as scholarship.");
+  // These two are expected refusals, so they are returned (not thrown). In production a
+  // thrown server-action error is replaced by a generic message and logged as a crash.
+  if (invoice.status === "WAIVED") return { ok: false as const, error: "This fee is already marked as scholarship." };
   if (new Decimal(invoice.amountPaid).greaterThan(0)) {
-    throw new Error("Some payment was already recorded on this fee, so it cannot be changed to scholarship.");
+    return { ok: false as const, error: "Some payment was already recorded on this fee, so it cannot be changed to scholarship." };
   }
 
   const note = data.note?.trim();
@@ -421,7 +423,7 @@ export async function grantScholarship(data: { invoiceId: string; note?: string 
 
   revalidatePath("/dashboard/fees");
   revalidatePath("/dashboard");
-  return { ok: true };
+  return { ok: true as const };
 }
 
 export async function revokeScholarship(invoiceId: string) {
