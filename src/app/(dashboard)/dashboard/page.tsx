@@ -49,6 +49,7 @@ export default async function DashboardPage() {
     studentCount,
     staffCount,
     classCount,
+    activeTerm,
     presentToday,
     pendingInvoices,
     unreadAlerts,
@@ -58,6 +59,11 @@ export default async function DashboardPage() {
     db.student.count({ where: { status: "ACTIVE" } }),
     db.staff.count(),
     db.class.count(),
+    db.term.findFirst({
+      where: { isActive: true, academicYear: { isActive: true } },
+      orderBy: { startDate: "desc" },
+      include: { academicYear: true },
+    }),
     db.studentAttendance.count({
       where: { date: today, status: "PRESENT" },
     }),
@@ -185,8 +191,9 @@ export default async function DashboardPage() {
               <Activity className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs text-blue-100/70">Your workspace</p>
-              <p className="text-sm font-semibold">School overview</p>
+              <p className="text-xs text-blue-100/70">Current academic period</p>
+              <p className="text-sm font-semibold">{activeTerm ? activeTerm.academicYear.name : "No active session"}</p>
+              <p className="text-xs text-blue-100/70">{activeTerm?.name || "Set an active term in school settings"}</p>
             </div>
           </div>
         </div>
