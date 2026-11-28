@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet, Book, BookOpen,
+  LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet,
   Settings, Bell, ClipboardList, BarChart3, School, KeyRound, BookMarked, Library, Trophy,
   MessageSquare, Globe, ListChecks, Award, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
 } from "lucide-react";
@@ -39,9 +39,7 @@ export const navItems: NavItem[] = [
   { title: "Report Cards", href: "/dashboard/report-cards", icon: FileText, roles: ["ADMIN", "MANAGER"] },
   { title: "Message Parents", href: "/dashboard/messages", icon: MessageSquare, roles: ["ADMIN", "MANAGER"] },
   { title: "Reports", href: "/dashboard/reports", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
-  { title: "Library", href: "/dashboard/library", icon: Book, roles: ["ADMIN", "MANAGER", "LIBRARIAN", "TEACHER"] },
-  { title: "Learning Library", href: "/dashboard/learning-library", icon: Library, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "REGISTRAR"] },
-  { title: "Materials", href: "/dashboard/materials", icon: BookOpen, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT"] },
+  { title: "Learning Hub", href: "/dashboard/learning-hub", icon: Library, roles: ["ADMIN", "MANAGER", "LIBRARIAN", "TEACHER", "STUDENT", "PARENT", "REGISTRAR"] },
   { title: "Notifications", href: "/dashboard/notifications", icon: Bell, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "School Website", href: SCHOOL_WEBSITE_URL, icon: Globe, external: true, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
   { title: "Two-Step Login", href: "/dashboard/two-step", icon: ShieldCheck, roles: ["ADMIN", "MANAGER"] },

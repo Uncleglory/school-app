@@ -49,7 +49,9 @@ export async function getParentDirectory() {
   }
 
   const families = Array.from(grouped.values());
-  const phones = families.map((family) => normalizeNgPhone(family.phone)).filter(Boolean);
+  const phones = families
+    .map((family) => normalizeNgPhone(family.phone))
+    .filter((phone): phone is string => Boolean(phone));
   const users = phones.length ? await db.user.findMany({
     where: { role: "PARENT", email: { in: phones.map(parentEmailFor) } },
     select: { email: true, isActive: true },
