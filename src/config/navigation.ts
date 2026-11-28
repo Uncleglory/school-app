@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet, Book, BookOpen,
-  Settings, Bell, ClipboardList, BarChart3, Printer, School, KeyRound, BookMarked, Library, Trophy,
-  MessageSquare, Globe, ListChecks, BadgeCheck, Award, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
+  Settings, Bell, ClipboardList, BarChart3, School, KeyRound, BookMarked, Library, Trophy,
+  MessageSquare, Globe, ListChecks, Award, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 
