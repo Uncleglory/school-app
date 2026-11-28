@@ -29,7 +29,7 @@ export const navItems: NavItem[] = [
   { title: "Students", href: "/dashboard/students", icon: GraduationCap, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
   { title: "Staff", href: "/dashboard/staff", icon: UserSquare2, roles: ["ADMIN", "MANAGER"] },
   { title: "Attendance", href: "/dashboard/attendance", icon: CalendarCheck, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
-  { title: "Fees", href: "/dashboard/fees", icon: Wallet, roles: ["ADMIN", "ACCOUNTANT"] },
+  { title: "Fees & Summary", href: "/dashboard/fees", icon: Wallet, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Start of Term", href: "/dashboard/term-setup", icon: CalendarRange, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Fee Clearance", href: "/dashboard/fees/clearance", icon: BadgeCheck, roles: ["ADMIN", "ACCOUNTANT"] },
   { title: "Exam Payments", href: "/dashboard/exam-payments", icon: Award, roles: ["ADMIN", "ACCOUNTANT"] },
