@@ -39,6 +39,7 @@ export function ClassResultsClient({
   const [grid, setGrid] = useState<Grid | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [studentQuery, setStudentQuery] = useState("");
   const [isPending, startTransition] = useTransition();
 
   function handleLoad() {
@@ -106,6 +107,15 @@ export function ClassResultsClient({
 
   const enteredCount = useMemo(() => Object.values(values).filter((v) => v.trim() !== "").length, [values]);
   const possibleCount = grid ? grid.students.length * grid.subjects.length : 0;
+  const visibleStudents = useMemo(() => {
+    if (!grid) return [];
+    const query = studentQuery.trim().toLowerCase();
+    if (!query) return grid.students;
+    return grid.students.filter((student) =>
+      student.name.toLowerCase().includes(query) ||
+      student.admissionNo.toLowerCase().includes(query)
+    );
+  }, [grid, studentQuery]);
   const completion = possibleCount ? Math.round((enteredCount / possibleCount) * 100) : 0;
   const topStudent = grid ? [...grid.students].sort((a, b) => (summary[b.id]?.total ?? 0) - (summary[a.id]?.total ?? 0))[0] : null;
 
@@ -195,11 +205,19 @@ export function ClassResultsClient({
               <span className="text-xs font-medium text-slate-500">{grid.students.length} student{grid.students.length === 1 ? "" : "s"} · {grid.subjects.length} subject{grid.subjects.length === 1 ? "" : "s"}</span>
             </div>
             {grid.students.length === 0 ? <p className="p-6 text-sm text-muted-foreground">There are no active students in this class.</p> : (
+              <>
+              <div className="border-b bg-white p-3">
+                <label className="relative block max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input value={studentQuery} onChange={(e) => setStudentQuery(e.target.value)} placeholder="Find a student by name or admission number" aria-label="Find a student by name or admission number" className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                </label>
+                <p className="mt-1.5 text-xs text-muted-foreground">Showing {visibleStudents.length} of {grid.students.length} students. Search only filters the register; it does not change saved scores.</p>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-max text-sm">
                   <thead><tr className="border-b bg-slate-100/80 text-left text-xs uppercase tracking-wide text-slate-600"><th className="sticky left-0 z-10 bg-slate-100 px-3 py-3">#</th><th className="sticky left-9 z-10 min-w-56 bg-slate-100 px-3 py-3">Student</th>{grid.subjects.map((sub) => <th key={sub.id} className="min-w-24 px-2 py-3 text-center">{sub.name}</th>)}<th className="min-w-20 px-2 py-3 text-center">Total</th><th className="min-w-20 px-2 py-3 text-center">Average</th><th className="min-w-16 px-2 py-3 text-center">Position</th><th className="px-3 py-3 print:hidden"></th></tr></thead>
                   <tbody>
-                    {grid.students.map((s, i) => {
+                    {visibleStudents.map((s, i) => {
                       const sum = summary[s.id];
                       return <tr key={s.id} className="border-b border-slate-100 transition-colors hover:bg-indigo-50/30 last:border-0">
                         <td className="sticky left-0 bg-white px-3 py-2.5 text-xs text-slate-500">{i + 1}</td>
@@ -217,6 +235,8 @@ export function ClassResultsClient({
                   </tbody>
                 </table>
               </div>
+              {visibleStudents.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No student matches that search.</p>}
+              </>
             )}
             <div className="flex flex-col gap-2 border-t bg-slate-50/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <span>Changes are not saved until you select “Save scores”.</span>
