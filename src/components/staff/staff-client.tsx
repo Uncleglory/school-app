@@ -40,11 +40,11 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
   const supportCount = staff.length - teachingCount;
   const filteredStaff = staff.filter((s) => {
     const q = search.trim().toLowerCase();
-    if (!q) return true;
     if (accountFilter === "ACTIVE" && !s.user.isActive) return false;
     if (accountFilter === "INACTIVE" && s.user.isActive) return false;
     if (staffTypeFilter === "TEACHING" && !s.isTeaching) return false;
     if (staffTypeFilter === "SUPPORT" && s.isTeaching) return false;
+    if (!q) return true;
     return [
       s.staffNo,
       s.user.firstName,
@@ -56,6 +56,12 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
       s.user.role,
     ].some((value) => value.toLowerCase().includes(q));
   });
+  const hasActiveFilters = Boolean(search.trim()) || accountFilter !== "ALL" || staffTypeFilter !== "ALL";
+  function clearFilters() {
+    setSearch("");
+    setAccountFilter("ALL");
+    setStaffTypeFilter("ALL");
+  }
 
   function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -148,7 +154,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-col gap-2 sm:flex-row"><select aria-label="Filter account status" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All account statuses</option><option value="ACTIVE">Active accounts</option><option value="INACTIVE">Inactive accounts</option></select><select aria-label="Filter staff category" value={staffTypeFilter} onChange={(e) => setStaffTypeFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All staff</option><option value="TEACHING">Teaching team</option><option value="SUPPORT">Support team</option></select></div></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-col gap-2 sm:flex-row"><select aria-label="Filter account status" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All account statuses</option><option value="ACTIVE">Active accounts</option><option value="INACTIVE">Inactive accounts</option></select><select aria-label="Filter staff category" value={staffTypeFilter} onChange={(e) => setStaffTypeFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All staff</option><option value="TEACHING">Teaching team</option><option value="SUPPORT">Support team</option></select></div>{hasActiveFilters && <Button type="button" size="sm" variant="ghost" className="self-start sm:self-auto" onClick={clearFilters}>Clear filters</Button>}</div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-lg flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -313,7 +319,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
           </table></div>
           {filteredStaff.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              {search ? "No staff match your search. Try another name or keyword." : "No staff records are available yet."}
+              {staff.length === 0 ? "No staff records are available yet." : hasActiveFilters ? "No staff match these filters. Adjust your search or clear the filters." : "No staff records are available yet."}
             </p>
           )}
         </CardContent>
