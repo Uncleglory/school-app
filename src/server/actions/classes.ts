@@ -14,7 +14,7 @@ export async function getClassesFull() {
     : null;
   if (teacherAssignments && teacherAssignments.classIds.length === 0) return [];
 
-  return db.class.findMany({
+  const classes = await db.class.findMany({
     where: teacherAssignments ? { id: { in: teacherAssignments.classIds } } : undefined,
     orderBy: { name: "asc" },
     include: {
@@ -24,6 +24,30 @@ export async function getClassesFull() {
       _count: { select: { students: true } },
     },
   });
+
+  if (classes.length === 0) return [];
+
+  const genderGroups = await db.student.groupBy({
+    by: ["classId", "gender"],
+    where: { classId: { in: classes.map((item) => item.id) } },
+    _count: { _all: true },
+  });
+
+  const genderByClass = new Map<string, { male: number; female: number; other: number }>();
+  for (const item of classes) genderByClass.set(item.id, { male: 0, female: 0, other: 0 });
+  for (const group of genderGroups) {
+    if (!group.classId) continue;
+    const counts = genderByClass.get(group.classId);
+    if (!counts) continue;
+    if (group.gender === "MALE") counts.male = group._count._all;
+    else if (group.gender === "FEMALE") counts.female = group._count._all;
+    else counts.other = group._count._all;
+  }
+
+  return classes.map((item) => ({
+    ...item,
+    genderCounts: genderByClass.get(item.id) ?? { male: 0, female: 0, other: 0 },
+  }));
 }
 
 export async function createClass(data: {
