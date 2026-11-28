@@ -18,7 +18,7 @@ export default async function UsersPage() {
           Create logins for teachers, parents, staff, accountants and librarians.
         </p>
       </div>
-      <UsersClient users={JSON.parse(JSON.stringify(users))} />
+      <UsersClient users={JSON.parse(JSON.stringify(users))} currentUserId={session.user.id} />
     </div>
   );
 }
