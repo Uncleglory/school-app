@@ -230,14 +230,11 @@ export async function getPrintablePapersBatch(
     return true;
   });
 
+  // Do not silently omit a selected paper. A batch must either contain every
+  // selected paper or fail visibly so staff can correct the selection.
   const results = [];
   for (const p of unique) {
-    try {
-      results.push(await getPrintablePaper(p.examId, classId, p.subjectId));
-    } catch {
-      // skip empty / missing papers
-    }
+    results.push(await getPrintablePaper(p.examId, classId, p.subjectId));
   }
-  if (results.length === 0) throw new Error("None of the selected papers have questions loaded");
   return results;
 }
