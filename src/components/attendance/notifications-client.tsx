@@ -16,6 +16,7 @@ import {
   Inbox,
   Users,
   Wallet,
+  Volume2,
 } from "lucide-react";
 import {
   markNotificationRead,
@@ -66,6 +67,15 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
     });
   }
 
+  function playNotificationVoice(item: Notification) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(`${item.title}. ${item.message}`);
+    utterance.lang = "en-NG";
+    utterance.rate = 0.92;
+    window.speechSynthesis.speak(utterance);
+  }
+
   function renderNotification(item: Notification) {
     const Icon = notificationIcon(item.type);
     return (
@@ -109,6 +119,16 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
                   <Link href={item.link}>
                     View details <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
                   </Link>
+                </Button>
+              )}
+              {item.type === "ABSENCE_ALERT" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => playNotificationVoice(item)}
+                >
+                  <Volume2 className="mr-1.5 h-4 w-4" /> Play voice
                 </Button>
               )}
               {!item.isRead && (
