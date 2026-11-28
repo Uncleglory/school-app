@@ -9,7 +9,9 @@ export default async function ClassesPage() {
 
   const [classes, staff] = await Promise.all([
     getClassesFull(),
-    getStaffForFormTeacher(),
+    ["ADMIN", "MANAGER"].includes(session.user.role)
+      ? getStaffForFormTeacher()
+      : Promise.resolve([]),
   ]);
 
   return (

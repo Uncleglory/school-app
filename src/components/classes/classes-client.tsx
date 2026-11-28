@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { ClassTransferPanel } from "@/components/classes/class-transfer-panel";
 import { createClass, updateClass, deleteClass } from "@/server/actions/classes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +21,7 @@ type ClassItem = {
   formTeacherId: string | null;
   formTeacher: { user: { firstName: string; lastName: string } } | null;
   _count: { students: number };
+  genderCounts: { male: number; female: number; other: number };
 };
 
 type StaffItem = {
@@ -74,8 +77,18 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
     const students = initial.reduce((sum, item) => sum + item._count.students, 0);
     const capacity = initial.reduce((sum, item) => sum + item.capacity, 0);
     const assigned = initial.filter((item) => item.formTeacherId).length;
-    return { classes: initial.length, students, capacity, assigned, available: Math.max(capacity - students, 0) };
+    const unassigned = initial.length - assigned;
+    return { classes: initial.length, students, capacity, assigned, unassigned, available: Math.max(capacity - students, 0) };
   }, [initial]);
+
+  const levelSummaries = LEVEL_GROUPS.filter((group) => group.value !== "all").map((group) => {
+    const matching = initial.filter((item) => groupForLevel(item.level) === group.value);
+    return {
+      ...group,
+      classes: matching.length,
+      students: matching.reduce((sum, item) => sum + item._count.students, 0),
+    };
+  });
 
   const availableSuggestions = SUGGESTED_CLASSES.filter(
     (name) => !initial.some((item) => item.name.toLowerCase() === name.toLowerCase())
@@ -215,12 +228,14 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
           </div>
           {canManage && <Button onClick={() => { setShowForm(!showForm); setEditing(null); }} className="w-full bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 sm:w-auto"><Plus className="mr-2 h-4 w-4" /> Add a class</Button>}
         </div>
-        <div className="relative mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="relative mt-7 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           {[
             { label: "Total classes", value: totals.classes, icon: Layers3 },
             { label: "Enrolled students", value: totals.students, icon: Users },
             { label: "Total capacity", value: totals.capacity, icon: Building2 },
             { label: "Form teachers assigned", value: totals.assigned, icon: UserRound },
+            { label: "Classes needing a teacher", value: totals.unassigned, icon: AlertCircle },
+            { label: "Available spaces", value: totals.available, icon: Building2 },
           ].map((metric) => (
             <div key={metric.label} className="rounded-xl border border-white/10 bg-white/[0.08] p-3.5 backdrop-blur-sm sm:p-4">
               <div className="flex items-center justify-between gap-2"><span className="text-xs text-indigo-100/80">{metric.label}</span><metric.icon className="h-4 w-4 text-amber-300" /></div>
@@ -228,6 +243,19 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {levelSummaries.map((group) => (
+          <div key={group.value} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{group.label}</p>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <p className="text-2xl font-bold tabular-nums text-slate-900">{group.classes}</p>
+              <span className="text-xs text-slate-500">{group.students.toLocaleString()} students</span>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500">Classes in this school stage</p>
+          </div>
+        ))}
       </section>
 
       {message && (
@@ -306,6 +334,11 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all ${full ? "bg-amber-500" : "bg-indigo-600"}`} style={{ width: `${percentage}%` }} /></div>
                       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500"><span>{full ? "At capacity" : `${Math.max(capacity - count, 0)} spaces remaining`}</span><span>{full ? "Review capacity" : "Available"}</span></div>
                     </div>
+                    <div className="grid grid-cols-3 gap-2 px-4 pb-4 sm:px-5">
+                      <div className="rounded-lg bg-sky-50 px-2 py-2 text-center"><p className="text-[10px] font-medium text-sky-700">Male</p><p className="text-base font-bold tabular-nums text-sky-900">{item.genderCounts.male}</p></div>
+                      <div className="rounded-lg bg-rose-50 px-2 py-2 text-center"><p className="text-[10px] font-medium text-rose-700">Female</p><p className="text-base font-bold tabular-nums text-rose-900">{item.genderCounts.female}</p></div>
+                      <div className="rounded-lg bg-slate-100 px-2 py-2 text-center"><p className="text-[10px] font-medium text-slate-600">Other</p><p className="text-base font-bold tabular-nums text-slate-800">{item.genderCounts.other}</p></div>
+                    </div>
                     <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
                       <div className="flex min-w-0 items-center gap-2">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-slate-600 ring-1 ring-slate-200"><UserRound className="h-4 w-4" /></div>
@@ -313,6 +346,13 @@ export function ClassesClient({ classes: initial, staff, userRole }: Props) {
                       </div>
                       {canManage && <div className="flex shrink-0 items-center gap-1"><Button size="sm" variant="ghost" className="h-8 px-2 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700" onClick={() => { setEditing(item); setShowForm(false); }} disabled={isPending}><Pencil className="mr-1 h-3.5 w-3.5" /><span className="text-xs">Edit</span></Button><Button size="sm" variant="ghost" className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => handleDelete(item.id, item.name)} disabled={isPending}><Trash2 className="h-3.5 w-3.5" /><span className="sr-only">Delete {item.name}</span></Button></div>}
                     </div>
+                    <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-4 py-3 sm:grid-cols-4 sm:px-5">
+                      <Link href={`/dashboard/students?classId=${encodeURIComponent(item.id)}`} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700">Student register</Link>
+                      <Link href={`/dashboard/attendance?classId=${encodeURIComponent(item.id)}`} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700">Attendance</Link>
+                      {userRole === "ADMIN" && <Link href="/dashboard/fees" className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700">Fees</Link>}
+                      <Link href="/dashboard/results" className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700">Results</Link>
+                    </div>
+                    {canManage && <ClassTransferPanel sourceClassId={item.id} sourceClassName={item.name} sourceCount={count} classes={initial.filter((candidate) => candidate.id !== item.id).map((candidate) => ({ id: candidate.id, name: candidate.name, capacity: candidate.capacity }))} />}
                   </CardContent>
                 </Card>
               );

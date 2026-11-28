@@ -31,9 +31,10 @@ interface Props {
   students: Student[];
   classes: { id: string; name: string }[];
   userRole: string;
+  initialClassId?: string;
 }
 
-export function StudentsClient({ students: initial, classes, userRole }: Props) {
+export function StudentsClient({ students: initial, classes, userRole, initialClassId }: Props) {
   const [isPending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -50,7 +51,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
     a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
   );
 
-  const [classFilter, setClassFilter] = useState<string>(sortedClasses[0]?.id ?? "");
+  const [classFilter, setClassFilter] = useState<string>(initialClassId ?? sortedClasses[0]?.id ?? "");
 
   const countFor = (id: string) =>
     initial.filter((s) => (id === "NONE" ? !s.class : s.class?.id === id)).length;

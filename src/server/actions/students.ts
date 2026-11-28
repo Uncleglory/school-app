@@ -380,3 +380,91 @@ export async function deleteStudent(id: string) {
   await db.student.delete({ where: { id } });
   revalidatePath("/dashboard/students");
 }
+
+
+/** Read only active students in one class for the guarded class-transfer workflow. */
+export async function getStudentsForClassTransfer(classId: string) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Only admins or managers can prepare class transfers");
+  }
+
+  return db.student.findMany({
+    where: { classId, status: "ACTIVE" },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      admissionNo: true,
+      gender: true,
+    },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+  });
+}
+
+/**
+ * Move a selected group of active students to another class.
+ * Existing student records and attendance remain attached to the students.
+ */
+export async function moveStudentsToClass(
+  studentIds: string[],
+  sourceClassId: string,
+  destinationClassId: string
+) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Only admins or managers can move students between classes");
+  }
+
+  const ids = Array.from(new Set(studentIds.filter(Boolean)));
+  if (ids.length === 0 || ids.length > 100) {
+    throw new Error("Select between 1 and 100 students for one transfer");
+  }
+  if (!sourceClassId || !destinationClassId || sourceClassId === destinationClassId) {
+    throw new Error("Choose a different destination class");
+  }
+
+  const transfer = await db.$transaction(async (tx) => {
+    const [source, destination, selectedStudents] = await Promise.all([
+      tx.class.findUnique({ where: { id: sourceClassId }, select: { id: true, name: true } }),
+      tx.class.findUnique({ where: { id: destinationClassId }, select: { id: true, name: true, capacity: true } }),
+      tx.student.findMany({
+        where: { id: { in: ids }, classId: sourceClassId, status: "ACTIVE" },
+        select: { id: true },
+      }),
+    ]);
+
+    if (!source || !destination) throw new Error("The source or destination class no longer exists");
+    if (selectedStudents.length !== ids.length) {
+      throw new Error("The selected list has changed. Refresh the class register and try again.");
+    }
+
+    const destinationCount = await tx.student.count({ where: { classId: destinationClassId } });
+    if (destinationCount + ids.length > destination.capacity) {
+      throw new Error(
+        `${destination.name} has only ${Math.max(destination.capacity - destinationCount, 0)} available space(s). Reduce the selection or increase capacity first.`
+      );
+    }
+
+    const moved = await tx.student.updateMany({
+      where: { id: { in: ids }, classId: sourceClassId, status: "ACTIVE" },
+      data: { classId: destinationClassId },
+    });
+    if (moved.count !== ids.length) {
+      throw new Error("Not all selected students could be moved. Refresh and try again.");
+    }
+
+    return { moved: moved.count, from: source.name, to: destination.name };
+  }, { isolationLevel: "Serializable" });
+
+  // Preserve the same automatic fee-generation behaviour as individual class changes.
+  for (const id of ids) await autoInvoiceStudent(id);
+
+  revalidatePath("/dashboard/classes");
+  revalidatePath("/dashboard/students");
+  revalidatePath("/dashboard/attendance");
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard/results");
+  revalidatePath("/dashboard");
+  return { success: true, ...transfer };
+}

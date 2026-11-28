@@ -4,11 +4,19 @@ import { getStudents } from "@/server/actions/students";
 import { getClasses } from "@/server/actions/attendance";
 import { StudentsClient } from "@/components/students/students-client";
 
-export default async function StudentsPage() {
+interface PageProps {
+  searchParams: Promise<{ classId?: string }>;
+}
+
+export default async function StudentsPage({ searchParams }: PageProps) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
+  const params = await searchParams;
   const [students, classes] = await Promise.all([getStudents(), getClasses()]);
+  const initialClassId = params.classId && classes.some((item) => item.id === params.classId)
+    ? params.classId
+    : undefined;
 
   return (
     <div className="space-y-6">
@@ -20,6 +28,7 @@ export default async function StudentsPage() {
         students={JSON.parse(JSON.stringify(students))}
         classes={classes}
         userRole={session.user.role}
+        initialClassId={initialClassId}
       />
     </div>
   );
