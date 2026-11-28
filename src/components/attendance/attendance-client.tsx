@@ -68,6 +68,7 @@ export function AttendanceClient({
   const [isPending, startTransition] = useTransition();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   function updateParams(updates: Record<string, string | undefined>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -129,12 +130,20 @@ export function AttendanceClient({
     unmarked: staff.filter((s) => !s.currentStatus).length,
   }), [staff]);
 
+  const matchesStatus = (status: AttendanceStatus | null) =>
+    statusFilter === "ALL" ||
+    (statusFilter === "UNMARKED" ? !status : status === statusFilter);
+
   const filteredStudents = students.filter((s) =>
+    matchesStatus(s.currentStatus) &&
     [s.name, s.admissionNo, s.className].join(" ").toLowerCase().includes(query.toLowerCase())
   );
   const filteredStaff = staff.filter((s) =>
+    matchesStatus(s.currentStatus) &&
     [s.name, s.staffNo, s.position, s.department || ""].join(" ").toLowerCase().includes(query.toLowerCase())
   );
+  const hasActiveFilters = Boolean(query.trim()) || statusFilter !== "ALL";
+  const clearFilters = () => { setQuery(""); setStatusFilter("ALL"); };
 
   const stats = tab === "students" ? studentCounts : staffCounts;
   const marked = stats.total - stats.unmarked;
@@ -288,9 +297,21 @@ export function AttendanceClient({
                 {tab === "students" ? "Select a status beside each learner to save today's attendance." : "Update the daily attendance status for each staff member."}
               </p>
             </div>
-            <div className="relative w-full sm:max-w-xs">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "students" ? "Search name, admission no..." : "Search staff name or number..."} className="h-10 rounded-xl bg-background pl-9" />
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "students" ? "Search name, admission no..." : "Search staff name or number..."} className="h-10 rounded-xl bg-background pl-9" />
+              </div>
+              <select aria-label="Filter attendance status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-xl border border-input bg-background px-3 text-sm sm:w-44">
+                <option value="ALL">All statuses</option>
+                <option value="UNMARKED">Not marked</option>
+                <option value="PRESENT">Present</option>
+                <option value="ABSENT">Absent</option>
+                <option value="LATE">Late</option>
+                <option value="EXCUSED">Excused</option>
+                <option value="HALF_DAY">Half day</option>
+              </select>
+              {hasActiveFilters && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>Clear</Button>}
             </div>
           </div>
         </div>
