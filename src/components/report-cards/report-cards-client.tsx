@@ -218,6 +218,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [printSet, setPrintSet] = useState<CardData[] | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [studentQuery, setStudentQuery] = useState("");
 
   // Remember the weights for this term on this device
   useEffect(() => {
@@ -288,6 +289,14 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
   }, [printSet]);
 
   const chosen = cards.filter((c) => selected.has(c.student.id));
+  const visibleCards = useMemo(() => {
+    const query = studentQuery.trim().toLowerCase();
+    if (!query) return cards;
+    return cards.filter((card) =>
+      card.student.name.toLowerCase().includes(query) ||
+      card.student.admissionNo.toLowerCase().includes(query)
+    );
+  }, [cards, studentQuery]);
   const withScores = cards.filter((c) => c.hasScores).length;
   const preview = cards.find((c) => c.student.id === previewId) ?? null;
 
@@ -472,7 +481,11 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
 
         {cards.length > 0 && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <label className="relative block w-full max-w-md">
+                <span className="sr-only">Find a student by name or admission number</span>
+                <input value={studentQuery} onChange={(e) => setStudentQuery(e.target.value)} placeholder="Find a student by name or admission number" className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
               <p className="text-sm">
                 <b>{data.className}</b>: {cards.length} students, {withScores} with scores. {data.schoolDays} school days counted.
               </p>
@@ -482,7 +495,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
               >
                 Print {chosen.length} report card{chosen.length === 1 ? "" : "s"}
               </Button>
-              <Button variant="outline" onClick={() => setSelected(new Set(cards.map((c) => c.student.id)))}>Select all</Button>
+              <Button variant="outline" onClick={() => setSelected((prev) => new Set([...prev, ...visibleCards.map((c) => c.student.id)]))}>Select visible</Button>
               <Button variant="outline" onClick={() => setSelected(new Set())}>Clear</Button>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -502,7 +515,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {cards.map((c) => (
+                  {visibleCards.map((c) => (
                     <tr key={c.student.id} className="border-t">
                       <td className="p-2">
                         <input type="checkbox" checked={selected.has(c.student.id)} onChange={() => toggle(c.student.id)} />
@@ -521,6 +534,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
                   ))}
                 </tbody>
               </table>
+              {visibleCards.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No student matches that search.</p>}
             </div>
           </div>
         )}
