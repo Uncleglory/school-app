@@ -138,6 +138,10 @@ export default async function DashboardPage() {
   ];
 
   const stats = allStats.filter((s) => role && s.roles.includes(role));
+  const attendanceCoverage = studentCount > 0
+    ? Math.min(100, Math.round((presentToday / studentCount) * 100))
+    : 0;
+  const canViewAttendance = stats.some((stat) => stat.title === "Present today");
   const canSeeStudents = role === "ADMIN" || role === "MANAGER" || role === "REGISTRAR" || role === "TEACHER";
   const canSeeStaff = role === "ADMIN" || role === "MANAGER";
   const canManageSchool = role === "ADMIN" || role === "MANAGER";
@@ -223,6 +227,37 @@ export default async function DashboardPage() {
           ))}
         </div>
       </section>
+
+      {canViewAttendance && (
+        <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="attendance-snapshot-title">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Daily operations</p>
+              <h2 id="attendance-snapshot-title" className="mt-1 text-lg font-bold tracking-tight">Attendance snapshot</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Students marked present today compared with active enrolment.</p>
+            </div>
+            <Link href="/dashboard/attendance/summary" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+              Open attendance <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
+            <div className="rounded-xl bg-emerald-500/10 px-5 py-3 text-center">
+              <p className="text-3xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{attendanceCoverage}%</p>
+              <p className="text-xs font-medium text-muted-foreground">of active enrolment</p>
+            </div>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                <span className="font-semibold">{presentToday.toLocaleString("en-NG")} marked present</span>
+                <span className="text-muted-foreground">{studentCount.toLocaleString("en-NG")} active students</span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Attendance records compared with active student enrolment" aria-valuemin={0} aria-valuemax={100} aria-valuenow={attendanceCoverage}>
+                <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: attendanceCoverage + "%" }} />
+              </div>
+              {studentCount === 0 && <p className="mt-2 text-xs text-muted-foreground">No active student enrolment has been recorded yet.</p>}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3">
         <div>
