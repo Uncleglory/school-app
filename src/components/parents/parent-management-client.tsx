@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Users, Phone, Mail, GraduationCap, KeyRound, MessageSquare } from "lucide-react";
+import { Search, Phone, Mail, GraduationCap, KeyRound, MessageSquare } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
