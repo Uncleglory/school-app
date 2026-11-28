@@ -21,6 +21,7 @@ export const navItems: NavItem[] = [
   { title: "Users", href: "/dashboard/users", icon: Users, roles: ["ADMIN"] },
   { title: "My Children", href: "/dashboard/my-children", icon: HeartHandshake, roles: ["PARENT"] },
   { title: "My Report Card", href: "/dashboard/my-results", icon: FileText, roles: ["STUDENT"] },
+  { title: "Parent Management", href: "/dashboard/parents", icon: HeartHandshake, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Parent Logins", href: "/dashboard/parent-logins", icon: KeyRound, roles: ["ADMIN", "MANAGER"] },
   { title: "Student Login & ID", href: "/dashboard/student-logins", icon: IdCard, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Classes", href: "/dashboard/classes", icon: School, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
