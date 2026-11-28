@@ -93,7 +93,7 @@ export async function markStudentAttendance(data: {
   });
 
   // ─── ALERTS (in-app + email + SMS) ───────────
-  if (data.status === "ABSENT" || data.status === "LATE") {
+  if (statusChanged && (data.status === "ABSENT" || data.status === "LATE")) {
     const studentName = `${record.student.firstName} ${record.student.lastName}`;
     const statusLabel = data.status === "ABSENT" ? "absent" : "late";
 
