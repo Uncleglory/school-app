@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import {
   clearUnpaidInvoices,
   createFeeStructure,
@@ -21,7 +22,7 @@ import { FeesClasses } from "@/components/fees/fees-classes";
 import type { CollectionSummary } from "@/lib/fee-collections";
 import { Label } from "@/components/ui/label";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { Wallet, FileText, CreditCard, ListChecks, Plus, Zap, Pencil, EyeOff, Banknote, Trash2, School } from "lucide-react";
+import { Wallet, FileText, CreditCard, ListChecks, Plus, Zap, Pencil, EyeOff, Banknote, Trash2, School, ShieldCheck } from "lucide-react";
 
 type Structure = {
   id: string;
@@ -344,6 +345,24 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
           <button className="ml-3 underline" onClick={() => setMessage("")}>dismiss</button>
         </div>
       )}
+
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="Fees workspace">
+        <button type="button" onClick={() => setTab("register")} className={cn("group rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", tab === "register" || tab === "structures" || tab === "invoices" || tab === "classes" ? "border-[#0b8f88] bg-gradient-to-br from-[#e7fbf7] to-white ring-1 ring-[#0b8f88]/20" : "border-slate-200 bg-white")}>
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#0b8f88] text-white"><Wallet className="h-5 w-5" /></span>
+          <span className="block text-base font-bold text-slate-900">Fees</span>
+          <span className="mt-1 block text-xs leading-5 text-slate-600">Record payments, manage fee structures, invoices and class payments.</span>
+        </button>
+        <button type="button" onClick={() => setTab("overview")} className={cn("group rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", tab === "overview" ? "border-[#c08a22] bg-gradient-to-br from-[#fff7df] to-white ring-1 ring-[#c08a22]/20" : "border-slate-200 bg-white")}>
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#c08a22] text-white"><FileText className="h-5 w-5" /></span>
+          <span className="block text-base font-bold text-slate-900">Fee Summary</span>
+          <span className="mt-1 block text-xs leading-5 text-slate-600">Review total invoiced, collected, unpaid balances and class summaries.</span>
+        </button>
+        <Link href="/dashboard/fees/clearance" className="group rounded-2xl border border-slate-200 bg-gradient-to-br from-[#f2eaff] to-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#8051b5] hover:shadow-md">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#8051b5] text-white"><ShieldCheck className="h-5 w-5" /></span>
+          <span className="block text-base font-bold text-slate-900">Fees Clearance</span>
+          <span className="mt-1 block text-xs leading-5 text-slate-600">Open the clearance register and print clearance passes for fully paid students.</span>
+        </Link>
+      </section>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">

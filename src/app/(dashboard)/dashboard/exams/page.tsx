@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, ClipboardList, Printer, Upload, ArrowUpRight, GraduationCap, ShieldCheck } from "lucide-react";
+import { ClipboardList, Printer, Upload, ArrowUpRight, GraduationCap, ShieldCheck } from "lucide-react";
 
 export default async function ExamsPage() {
   const session = await auth();
