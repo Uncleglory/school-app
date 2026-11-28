@@ -37,9 +37,9 @@ export default async function FeesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fees & Summary</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Fees</h1>
           <p className="text-muted-foreground">
-            Manage fee structures, generate invoices, record payments and receipts.
+            Manage school fees, review the fee summary and issue student clearance.
           </p>
         </div>
         {["ADMIN", "ACCOUNTANT"].includes(session.user.role) && (
@@ -48,7 +48,7 @@ export default async function FeesPage() {
               href="/dashboard/fees/clearance"
               className="inline-flex h-10 items-center rounded-md border px-4 text-sm font-medium"
             >
-              Fee clearance
+              Fees Clearance
             </Link>
             <Link
               href="/dashboard/fees/receipts"
