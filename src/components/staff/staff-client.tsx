@@ -33,12 +33,18 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
+  const [accountFilter, setAccountFilter] = useState("ALL");
+  const [staffTypeFilter, setStaffTypeFilter] = useState("ALL");
   const activeCount = staff.filter((s) => s.user.isActive).length;
   const teachingCount = staff.filter((s) => s.isTeaching).length;
   const supportCount = staff.length - teachingCount;
   const filteredStaff = staff.filter((s) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
+    if (accountFilter === "ACTIVE" && !s.user.isActive) return false;
+    if (accountFilter === "INACTIVE" && s.user.isActive) return false;
+    if (staffTypeFilter === "TEACHING" && !s.isTeaching) return false;
+    if (staffTypeFilter === "SUPPORT" && s.isTeaching) return false;
     return [
       s.staffNo,
       s.user.firstName,
@@ -142,6 +148,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
         </div>
       )}
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-col gap-2 sm:flex-row"><select aria-label="Filter account status" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All account statuses</option><option value="ACTIVE">Active accounts</option><option value="INACTIVE">Inactive accounts</option></select><select aria-label="Filter staff category" value={staffTypeFilter} onChange={(e) => setStaffTypeFilter(e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm"><option value="ALL">All staff</option><option value="TEACHING">Teaching team</option><option value="SUPPORT">Support team</option></select></div></div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-lg flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -263,8 +270,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
           <div><h3 className="font-bold tracking-tight">Staff register</h3><p className="text-xs text-muted-foreground">Staff identity, role, department and account status.</p></div>
           <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{filteredStaff.length} of {staff.length} staff</span>
         </div>
-        <CardContent className="p-3 sm:p-4 overflow-x-auto">
-          <table className="w-full text-sm">
+        <CardContent className="p-3 sm:p-4"><div className="grid gap-3 md:hidden">{filteredStaff.map((s) => (<div key={s.id} className="rounded-2xl border bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{s.user.lastName} {s.user.firstName}</p><p className="mt-1 font-mono text-xs text-muted-foreground">{s.staffNo}</p></div><span className={cn("rounded-full px-2 py-1 text-xs font-medium",s.user.isActive ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800")}>{s.user.isActive ? "Active" : "Inactive"}</span></div><div className="mt-3 space-y-1 text-sm"><p className="text-muted-foreground break-all">{s.user.email}</p>{s.user.phone && <p>{s.user.phone}</p>}<p>{s.position || "Position not set"} · {s.department || "Department not set"}</p><p className="capitalize">{s.user.role.toLowerCase()} · {s.isTeaching ? "Teaching" : "Support"}</p></div><Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => { setEditing(s); setShowForm(false); }}><Pencil className="h-3.5 w-3.5 mr-1" /> Edit staff</Button></div>))}</div><div className="hidden overflow-x-auto md:block"><table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="pb-2 font-medium">Staff No</th>
@@ -304,7 +310,7 @@ export function StaffClient({ staff, userRole }: { staff: StaffMember[]; userRol
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {filteredStaff.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {search ? "No staff match your search. Try another name or keyword." : "No staff records are available yet."}
