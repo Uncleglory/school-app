@@ -31,9 +31,11 @@ export function Sidebar({ role, schoolName = "Glory Schools" }: SidebarProps) {
 
       <nav className="flex-1 space-y-1 p-3">
         {filteredItems.map((item) => {
+          const isQuickMarkWithinExams = item.href === "/dashboard/exams" && pathname === "/dashboard/quick-mark";
           const isActive =
             pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            (item.href !== "/dashboard" && pathname.startsWith(item.href)) ||
+            isQuickMarkWithinExams;
 
           return (
             <Link
