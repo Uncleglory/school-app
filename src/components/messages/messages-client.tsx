@@ -34,7 +34,7 @@ function smsParts(text: string) {
 }
 
 export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; smsReady: boolean }) {
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);\n  const [classQuery, setClassQuery] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<{ students: number; parents: number; missing: number; invalid: number } | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -45,7 +45,7 @@ export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; sms
   const [testPhone, setTestPhone] = useState("");
   const [testNote, setTestNote] = useState("");
 
-  const allIds = useMemo(() => classes.map((c) => c.id), [classes]);
+  const allIds = useMemo(() => classes.map((c) => c.id), [classes]);\n  const visibleClasses = useMemo(() => {\n    const term = classQuery.trim().toLowerCase();\n    return term ? classes.filter((c) => c.name.toLowerCase().includes(term)) : classes;\n  }, [classes, classQuery]);
   const unicode = !PLAIN.test(message);
   const parts = smsParts(message);
 
@@ -143,16 +143,17 @@ export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; sms
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setSelected(allIds)}>
-              Whole school
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
-              Clear
-            </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setSelected(allIds)}>Whole school</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>Clear</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setSelected((current) => Array.from(new Set([...current, ...visibleClasses.map((c) => c.id)])))}>Select shown</Button>
+            </div>
+            <Input value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder="Find a class..." aria-label="Find a class" className="sm:max-w-xs" />
           </div>
+          <p className="text-xs text-muted-foreground">Showing {visibleClasses.length} of {classes.length} classes. Filtering does not send or change any messages.</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {classes.map((c) => (
+            {visibleClasses.map((c) => (
               <label
                 key={c.id}
                 className="flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm hover:bg-accent"
@@ -166,6 +167,7 @@ export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; sms
                 </span>
               </label>
             ))}
+            {visibleClasses.length === 0 && <p className="col-span-full rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">No class matches that search.</p>}
           </div>
 
           <div className="rounded-md bg-muted px-3 py-2 text-sm">
