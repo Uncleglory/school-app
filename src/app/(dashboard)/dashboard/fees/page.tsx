@@ -37,7 +37,7 @@ export default async function FeesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fees & Payments</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Fees & Summary</h1>
           <p className="text-muted-foreground">
             Manage fee structures, generate invoices, record payments and receipts.
           </p>
