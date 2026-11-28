@@ -223,6 +223,10 @@ export async function toggleUserActive(id: string) {
     throw new Error("Only admins can change user status");
   }
 
+  if (session.user.id === id) {
+    throw new Error("You cannot deactivate your own account");
+  }
+
   const user = await db.user.findUnique({ where: { id }, select: { isActive: true } });
   if (!user) throw new Error("User not found");
 
