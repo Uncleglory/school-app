@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BarChart3, BookOpenCheck, FileText, GraduationCap, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowUpRight, BarChart3, FileText, GraduationCap, ShieldCheck } from "lucide-react";
 
 const workspaces = [
   {
