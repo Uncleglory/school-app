@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, GraduationCap, UserSquare2, CalendarCheck, Wallet,
   Settings, Bell, ClipboardList, BarChart3, School, KeyRound, BookMarked, Library, Trophy,
-  MessageSquare, Globe, ListChecks, Award, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
+  Globe, ListChecks, Award, IdCard, FileText, HeartHandshake, ClipboardCheck, ShieldCheck, HardDrive, CalendarRange,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 
@@ -21,8 +21,7 @@ export const navItems: NavItem[] = [
   { title: "Users", href: "/dashboard/users", icon: Users, roles: ["ADMIN"] },
   { title: "My Children", href: "/dashboard/my-children", icon: HeartHandshake, roles: ["PARENT"] },
   { title: "My Report Card", href: "/dashboard/my-results", icon: FileText, roles: ["STUDENT"] },
-  { title: "Parent Management", href: "/dashboard/parents", icon: HeartHandshake, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
-  { title: "Parent Logins", href: "/dashboard/parent-logins", icon: KeyRound, roles: ["ADMIN", "MANAGER"] },
+  { title: "Parent Management", href: "/dashboard/parent-management", icon: HeartHandshake, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Student Login & ID", href: "/dashboard/student-logins", icon: IdCard, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Classes", href: "/dashboard/classes", icon: School, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Subjects", href: "/dashboard/subjects", icon: BookMarked, roles: ["ADMIN", "MANAGER"] },
@@ -37,7 +36,6 @@ export const navItems: NavItem[] = [
   { title: "Quick Mark", href: "/dashboard/quick-mark", icon: ListChecks, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Results", href: "/dashboard/results", icon: Trophy, roles: ["ADMIN", "MANAGER", "TEACHER"] },
   { title: "Report Cards", href: "/dashboard/report-cards", icon: FileText, roles: ["ADMIN", "MANAGER"] },
-  { title: "Message Parents", href: "/dashboard/messages", icon: MessageSquare, roles: ["ADMIN", "MANAGER"] },
   { title: "Reports", href: "/dashboard/reports", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
   { title: "Learning Hub", href: "/dashboard/learning-hub", icon: Library, roles: ["ADMIN", "MANAGER", "LIBRARIAN", "TEACHER", "STUDENT", "PARENT", "REGISTRAR"] },
   { title: "Notifications", href: "/dashboard/notifications", icon: Bell, roles: ["ADMIN", "MANAGER", "TEACHER", "STUDENT", "PARENT", "LIBRARIAN", "ACCOUNTANT", "STAFF", "REGISTRAR"] },
