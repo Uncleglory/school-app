@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createUser, updateUser, deleteUser, toggleUserActive } from "@/server/actions/users";
+import { createUser, updateUser, toggleUserActive } from "@/server/actions/users";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,6 @@ import {
   Phone,
   Search,
   ShieldCheck,
-  Trash2,
   UserCheck,
   UserPlus,
   UserRound,
@@ -41,6 +40,7 @@ type UserItem = {
 
 interface Props {
   users: UserItem[];
+  currentUserId: string;
 }
 
 const ROLE_LABEL: Record<string, string> = { MANAGER: "SCHOOL MANAGER" };
@@ -86,7 +86,7 @@ function Field({ label, children, className }: { label: string; children: React.
   );
 }
 
-export function UsersClient({ users: initial }: Props) {
+export function UsersClient({ users: initial, currentUserId }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(false);
@@ -190,18 +190,6 @@ export function UsersClient({ users: initial }: Props) {
     });
   }
 
-  function handleDelete(id: string, name: string) {
-    if (!confirm(`Permanently delete user "${name}"? This cannot be undone.`)) return;
-    startTransition(async () => {
-      try {
-        await deleteUser(id);
-        notify("User account deleted.");
-        router.refresh();
-      } catch (err: any) {
-        notify(err.message || "Could not delete user.", true);
-      }
-    });
-  }
 
   const selectClass = "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
@@ -377,8 +365,8 @@ export function UsersClient({ users: initial }: Props) {
                         <td className="px-4 py-4"><span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", user.isActive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}><span className={cn("h-1.5 w-1.5 rounded-full", user.isActive ? "bg-emerald-500" : "bg-rose-500")} />{user.isActive ? "Active" : "Inactive"}</span></td>
                         <td className="px-5 py-4"><div className="flex justify-end gap-1.5">
                           <Button size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs" onClick={() => { setEditing(user); setShowForm(false); setShowPassword(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} disabled={isPending}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button>
-                          <Button size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs" onClick={() => handleToggleActive(user.id)} disabled={isPending}>{user.isActive ? "Deactivate" : "Activate"}</Button>
-                          <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => handleDelete(user.id, `${user.firstName} ${user.lastName}`)} disabled={isPending} aria-label={`Delete ${user.firstName} ${user.lastName}`}><Trash2 className="h-4 w-4" /></Button>
+                          <Button size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs" onClick={() => handleToggleActive(user.id)} disabled={isPending || user.id === currentUserId} title={user.id === currentUserId ? "You cannot deactivate your own account" : undefined}>{user.isActive ? "Deactivate" : "Activate"}</Button>
+                          
                         </div></td>
                       </tr>
                     ))}
@@ -400,7 +388,7 @@ export function UsersClient({ users: initial }: Props) {
                     <div className="flex gap-2 border-t border-slate-100 pt-3">
                       <Button size="sm" variant="outline" className="h-9 flex-1 rounded-xl" onClick={() => { setEditing(user); setShowForm(false); setShowPassword(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} disabled={isPending}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button>
                       <Button size="sm" variant="outline" className="h-9 flex-1 rounded-xl" onClick={() => handleToggleActive(user.id)} disabled={isPending}>{user.isActive ? "Deactivate" : "Activate"}</Button>
-                      <Button size="sm" variant="ghost" className="h-9 rounded-xl px-3 text-rose-600" onClick={() => handleDelete(user.id, `${user.firstName} ${user.lastName}`)} disabled={isPending} aria-label={`Delete ${user.firstName} ${user.lastName}`}><Trash2 className="h-4 w-4" /></Button>
+                      
                     </div>
                   </article>
                 ))}
