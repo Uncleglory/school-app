@@ -573,7 +573,48 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
           <span className="text-xs font-medium text-muted-foreground">{filtered.length} student{filtered.length === 1 ? "" : "s"} in this view</span>
         </div>
         <CardContent className="p-3 sm:p-4">
-          <div className="overflow-x-auto">
+          <div className="space-y-3 md:hidden">
+            {filtered.map((s) => (
+              <article key={s.id} className="rounded-xl border bg-card p-3 shadow-sm">
+                <div className="flex items-start gap-3">
+                  {s.photoUrl ? (
+                    <img src={s.photoUrl} alt="" className="h-16 w-14 shrink-0 rounded-lg border bg-muted object-cover" />
+                  ) : (
+                    <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border bg-muted text-xs text-muted-foreground">No photo</div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-semibold leading-tight">{s.lastName} {s.firstName} {s.otherName || ""}</h4>
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold", statusColor[s.status])}>{s.status}</span>
+                    </div>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">{s.admissionNo}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{s.class?.name || "No class assigned"} · <span className="capitalize">{s.gender.toLowerCase()}</span></p>
+                  </div>
+                </div>
+                {canSeeParentContact && (
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-2 text-xs">
+                    <div><p className="text-muted-foreground">Parent</p><p className="font-medium">{s.parentName || "—"}</p></div>
+                    <div><p className="text-muted-foreground">Parent phone</p><p className="font-mono font-medium">{s.parentPhone || "—"}</p></div>
+                  </div>
+                )}
+                {canManage && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+                    <Button size="sm" variant="outline" className="h-8" onClick={() => { setEditing(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit profile</Button>
+                    <Button type="button" size="sm" variant="outline" className="h-8" disabled={photoBusyId === s.id} onClick={() => pickPhoto(s.id)}>
+                      <Camera className="mr-1.5 h-3.5 w-3.5" /> {s.photoUrl ? "Change photo" : "Add photo"}
+                    </Button>
+                    {s.photoUrl && <Button type="button" size="sm" variant="ghost" className="h-8 text-red-600" disabled={photoBusyId === s.id} onClick={() => clearPhoto(s.id)}>Remove photo</Button>}
+                    <select aria-label={`Change status for ${s.firstName} ${s.lastName}`} className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" value={s.status} onChange={(e) => handleStatusChange(s.id, e.target.value)} disabled={isPending}>
+                      {["ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "WITHDRAWN"].map((st) => <option key={st} value={st}>{st}</option>)}
+                    </select>
+                    {userRole === "ADMIN" && <Button size="sm" variant="ghost" className="h-8 text-red-600" onClick={() => handleDelete(s.id)}>Delete</Button>}
+                  </div>
+                )}
+                {photoBusyId === s.id && <p className="mt-2 text-xs text-muted-foreground">Saving photo…</p>}
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -582,12 +623,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
                   <th className="pb-2 font-medium">Name</th>
                   <th className="pb-2 font-medium">Class</th>
                   <th className="pb-2 font-medium">Gender</th>
-                  {canSeeParentContact && (
-                    <>
-                      <th className="pb-2 font-medium">Parent</th>
-                      <th className="pb-2 font-medium">Parent Phone</th>
-                    </>
-                  )}
+                  {canSeeParentContact && <><th className="pb-2 font-medium">Parent</th><th className="pb-2 font-medium">Parent Phone</th></>}
                   <th className="pb-2 font-medium">Status</th>
                   {canManage && <th className="pb-2 font-medium text-right">Actions</th>}
                 </tr>
@@ -597,23 +633,11 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
                   <tr key={s.id} className="border-b last:border-0 hover:bg-muted/40">
                     <td className="py-2">
                       <div className="flex items-center gap-1">
-                        {s.photoUrl ? (
-                          <img src={s.photoUrl} alt="" className="h-10 w-9 rounded object-cover border bg-muted" />
-                        ) : (
-                          <div className="flex h-10 w-9 items-center justify-center rounded border bg-muted text-[9px] text-muted-foreground">—</div>
-                        )}
-                        {canManage && (
-                          <div className="flex flex-col gap-0.5">
-                            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" disabled={photoBusyId === s.id} onClick={() => pickPhoto(s.id)} title="Add or change photo">
-                              <Camera className="h-3.5 w-3.5" />
-                            </Button>
-                            {s.photoUrl && (
-                              <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-red-600" disabled={photoBusyId === s.id} onClick={() => clearPhoto(s.id)} title="Remove photo">
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                        {s.photoUrl ? <img src={s.photoUrl} alt="" className="h-10 w-9 rounded border bg-muted object-cover" /> : <div className="flex h-10 w-9 items-center justify-center rounded border bg-muted text-[9px] text-muted-foreground">—</div>}
+                        {canManage && <div className="flex flex-col gap-0.5">
+                          <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" disabled={photoBusyId === s.id} onClick={() => pickPhoto(s.id)} title="Add or change photo"><Camera className="h-3.5 w-3.5" /></Button>
+                          {s.photoUrl && <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-red-600" disabled={photoBusyId === s.id} onClick={() => clearPhoto(s.id)} title="Remove photo"><Trash2 className="h-3 w-3" /></Button>}
+                        </div>}
                       </div>
                       {photoBusyId === s.id && <span className="text-[10px] text-muted-foreground">Saving…</span>}
                     </td>
@@ -621,42 +645,21 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
                     <td className="py-3 font-medium">{s.lastName} {s.firstName}</td>
                     <td className="py-3 text-muted-foreground">{s.class?.name || "—"}</td>
                     <td className="py-3 capitalize">{s.gender.toLowerCase()}</td>
-                    {canSeeParentContact && (
-                      <>
-                        <td className="py-3 text-muted-foreground">{s.parentName || "—"}</td>
-                        <td className="py-3 font-mono text-xs">{s.parentPhone || "—"}</td>
-                      </>
-                    )}
-                    <td className="py-3">
-                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", statusColor[s.status])}>
-                        {s.status}
-                      </span>
-                    </td>
-                    {canManage && (
-                      <td className="py-3 text-right space-x-1">
-                        <Button size="sm" variant="outline" className="h-7" onClick={() => { setEditing(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                          Edit
-                        </Button>
-                        <select className="h-7 rounded border text-xs px-1" value={s.status} onChange={(e) => handleStatusChange(s.id, e.target.value)} disabled={isPending}>
-                          {["ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "WITHDRAWN"].map((st) => (
-                            <option key={st} value={st}>{st}</option>
-                          ))}
-                        </select>
-                        {userRole === "ADMIN" && (
-                          <Button size="sm" variant="ghost" className="text-red-600 h-7" onClick={() => handleDelete(s.id)}>
-                            Delete
-                          </Button>
-                        )}
-                      </td>
-                    )}
+                    {canSeeParentContact && <><td className="py-3 text-muted-foreground">{s.parentName || "—"}</td><td className="py-3 font-mono text-xs">{s.parentPhone || "—"}</td></>}
+                    <td className="py-3"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", statusColor[s.status])}>{s.status}</span></td>
+                    {canManage && <td className="py-3 text-right space-x-1">
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => { setEditing(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</Button>
+                      <select aria-label={`Change status for ${s.firstName} ${s.lastName}`} className="h-7 rounded border bg-background px-1 text-xs" value={s.status} onChange={(e) => handleStatusChange(s.id, e.target.value)} disabled={isPending}>
+                        {["ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "WITHDRAWN"].map((st) => <option key={st} value={st}>{st}</option>)}
+                      </select>
+                      {userRole === "ADMIN" && <Button size="sm" variant="ghost" className="h-7 text-red-600" onClick={() => handleDelete(s.id)}>Delete</Button>}
+                    </td>}
                   </tr>
                 ))}
               </tbody>
             </table>
-            {filtered.length === 0 && (
-              <p className="text-center text-sm text-muted-foreground py-8">No students found.</p>
-            )}
           </div>
+          {filtered.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No students found.</p>}
         </CardContent>
       </Card>
     </div>
