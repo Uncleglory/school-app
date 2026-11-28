@@ -34,7 +34,8 @@ function smsParts(text: string) {
 }
 
 export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; smsReady: boolean }) {
-  const [selected, setSelected] = useState<string[]>([]);\n  const [classQuery, setClassQuery] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [classQuery, setClassQuery] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<{ students: number; parents: number; missing: number; invalid: number } | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -45,7 +46,11 @@ export function MessagesClient({ classes, smsReady }: { classes: ClassRow[]; sms
   const [testPhone, setTestPhone] = useState("");
   const [testNote, setTestNote] = useState("");
 
-  const allIds = useMemo(() => classes.map((c) => c.id), [classes]);\n  const visibleClasses = useMemo(() => {\n    const term = classQuery.trim().toLowerCase();\n    return term ? classes.filter((c) => c.name.toLowerCase().includes(term)) : classes;\n  }, [classes, classQuery]);
+  const allIds = useMemo(() => classes.map((c) => c.id), [classes]);
+  const visibleClasses = useMemo(() => {
+    const term = classQuery.trim().toLowerCase();
+    return term ? classes.filter((c) => c.name.toLowerCase().includes(term)) : classes;
+  }, [classes, classQuery]);
   const unicode = !PLAIN.test(message);
   const parts = smsParts(message);
 

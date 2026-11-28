@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useTransition } from "react";
 import {
   ArrowUpRight,
   Bell,
@@ -14,7 +14,6 @@ import {
   ClipboardCheck,
   Clock3,
   Inbox,
-  Search,
   Users,
   Wallet,
 } from "lucide-react";
@@ -52,20 +51,8 @@ function typeLabel(type: string) {
 
 export function NotificationsClient({ notifications }: { notifications: Notification[] }) {
   const [isPending, startTransition] = useTransition();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
   const unread = notifications.filter((item) => !item.isRead);
   const read = notifications.filter((item) => item.isRead);
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return notifications.filter((item) => {
-      if (filter === "unread" && item.isRead) return false;
-      if (filter === "read" && !item.isRead) return false;
-      return !term || [item.title, item.message, item.type].some((value) => value.toLowerCase().includes(term));
-    });
-  }, [notifications, query, filter]);
-  const visibleUnread = filtered.filter((item) => !item.isRead);
-  const visibleRead = filtered.filter((item) => item.isRead);
 
   function handleMarkRead(id: string) {
     startTransition(async () => {
@@ -204,21 +191,6 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
         </Card>
       </div>
 
-      {notifications.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
-          <label className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notifications..." aria-label="Search notifications" className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
-          </label>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as "all" | "unread" | "read")} aria-label="Filter notifications" className="h-10 rounded-lg border bg-background px-3 text-sm sm:w-40">
-            <option value="all">All notifications</option>
-            <option value="unread">Unread only</option>
-            <option value="read">Read only</option>
-          </select>
-          <p className="text-xs text-muted-foreground sm:whitespace-nowrap">Showing {filtered.length} of {notifications.length}</p>
-        </div>
-      )}
-
       {notifications.length === 0 ? (
         <Card className="border-dashed shadow-sm">
           <CardContent className="flex flex-col items-center px-5 py-14 text-center">
@@ -244,7 +216,7 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
                   {unread.length}
                 </span>
               </div>
-              <div className="space-y-3">{visibleUnread.map(renderNotification)}</div>
+              <div className="space-y-3">{unread.map(renderNotification)}</div>
             </section>
           )}
           {read.length > 0 && (
@@ -255,7 +227,7 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
                   {read.length}
                 </span>
               </div>
-              <div className="space-y-3">{visibleRead.map(renderNotification)}</div>
+              <div className="space-y-3">{read.map(renderNotification)}</div>
             </section>
           )}
         </div>
