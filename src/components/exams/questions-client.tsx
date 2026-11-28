@@ -237,11 +237,12 @@ export function QuestionsClient({
   ];
   const objective = (questions ?? []).filter((q) => q.section === "OBJECTIVE");
   const theory = (questions ?? []).filter((q) => q.section === "THEORY");
+  const totalMarks = (questions ?? []).reduce((sum, q) => sum + Number(q.marks || 0), 0);
   const className = classes.find((c) => c.id === classId)?.name ?? "";
 
   return (
-    <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#071b3a] via-[#102f59] to-[#17456b] p-5 text-white shadow-lg sm:p-7">
+    <div className="mx-auto w-full max-w-[1440px] space-y-6 pb-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#071b3a] via-[#102f59] to-[#17456b] p-5 text-white shadow-xl ring-1 ring-white/10 sm:p-7">
         <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full border-[24px] border-white/5" />
         <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
@@ -249,20 +250,28 @@ export function QuestionsClient({
             <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Question Management</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">Build and review examination papers by exam, class and subject. Existing question records and answer keys remain under your control.</p>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:min-w-[260px]">
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <p className="text-xs text-blue-100">Objective questions</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{questions ? objective.length : "—"}</p>
+          <div className="grid grid-cols-3 gap-2 sm:min-w-[330px]">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur sm:p-4">
+              <p className="text-[11px] font-medium text-blue-100 sm:text-xs">Objective</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{questions ? objective.length : "—"}</p>
             </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <p className="text-xs text-blue-100">Theory questions</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{questions ? theory.length : "—"}</p>
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur sm:p-4">
+              <p className="text-[11px] font-medium text-blue-100 sm:text-xs">Theory</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{questions ? theory.length : "—"}</p>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur sm:p-4">
+              <p className="text-[11px] font-medium text-blue-100 sm:text-xs">Total marks</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{questions ? totalMarks : "—"}</p>
             </div>
           </div>
         </div>
       </section>
-      <Card className="gold-card border-gold/25 shadow-sm">
-        <CardContent className="grid gap-4 pt-5 sm:grid-cols-3">
+      <Card className="overflow-hidden rounded-3xl border-slate-200 bg-white shadow-sm ring-1 ring-slate-900/[0.03]">
+        <div className="border-b border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-6">
+          <p className="text-sm font-bold text-slate-900">Choose examination paper</p>
+          <p className="mt-1 text-xs text-slate-500">Select the examination, class and subject in that order.</p>
+        </div>
+        <CardContent className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
           <div className="space-y-1.5">
             <Label className="text-base font-bold text-navy">Exam</Label>
             <select value={examId} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
@@ -322,6 +331,20 @@ export function QuestionsClient({
         </CardContent>
       </Card>
 
+      {ready && (
+        <section className="grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-5">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-700">Current selection</p>
+            <p className="mt-1 truncate text-base font-bold text-slate-900">{selectedExam?.term || selectedExam?.name} <span className="text-slate-400">/</span> {selectedClassName} <span className="text-slate-400">/</span> {selectedSubjectName}</p>
+            <p className="mt-1 text-xs text-slate-600">{selectedExam?.year || "Academic year not specified"} · {showLowerClassImages ? "Picture-supported lower-class paper" : "Examination paper"}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-blue-800">{countStatus === "loading" ? "Refreshing totals…" : `${counts[subjectId]?.objective ?? objective.length} objective`}</span>
+            <span className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-blue-800">{countStatus === "loading" ? " " : `${counts[subjectId]?.theory ?? theory.length} theory`}</span>
+          </div>
+        </section>
+      )}
+
       {exams.length === 0 && (
         <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           No examination sessions were supplied to this page. Please check the Exams page or your account access.
@@ -340,8 +363,8 @@ export function QuestionsClient({
       {ready && (
         <>
           {canEdit ? (
-          <Card>
-            <CardContent className="space-y-4 pt-6">
+          <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
+            <CardContent className="space-y-5 p-5 sm:p-6">
               <div>
                 <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-lg font-black text-amber-900">01</span><div><h2 className="text-lg font-bold text-navy">Add questions to this paper</h2><p className="text-xs text-muted-foreground">Paste a prepared set and review the detected question types before saving.</p></div></div>
                 <p className="text-xs text-muted-foreground">
@@ -350,11 +373,12 @@ export function QuestionsClient({
                 </p>
               </div>
               <textarea
+                aria-label="Paste examination questions"
                 value={pasted}
                 onChange={(e) => setPasted(e.target.value)}
                 rows={10}
                 placeholder={"1. What is 2 + 2?\nA. 3\nB. 4\nC. 5\nD. 6\nAnswer: B\n\n2. Explain photosynthesis."}
-                className="w-full rounded-md border px-3 py-2 text-sm"
+                className="min-h-56 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 shadow-inner outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
               />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
@@ -402,8 +426,8 @@ export function QuestionsClient({
             </p>
           )}
 
-          <Card className={canEdit ? "" : "print:hidden select-none"}>
-            <CardContent className="space-y-4 pt-6">
+          <Card className={`overflow-hidden rounded-3xl border-slate-200 shadow-sm ${canEdit ? "" : "print:hidden select-none"}`}>
+            <CardContent className="space-y-5 p-5 sm:p-6">
               <h2 className="text-lg font-bold text-navy">
                 Saved questions
                 {questions ? ` (${objective.length} objective, ${theory.length} theory)` : ""}
@@ -427,7 +451,7 @@ export function QuestionsClient({
                       withAnswers: true,
                     });
                     return (
-                    <div key={q.id} className="rounded-md border p-3 text-sm">
+                    <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm transition hover:border-blue-200 hover:shadow-md">
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-medium">
                           {q.number}. {v.text}
@@ -503,7 +527,7 @@ export function QuestionsClient({
                       withAnswers: true,
                     });
                     return (
-                    <div key={q.id} className="rounded-md border p-3 text-sm">
+                    <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm transition hover:border-blue-200 hover:shadow-md">
                       <div className="flex items-start justify-between gap-3">
                         <p className="whitespace-pre-line font-medium">
                           {q.number}. {v.text}
