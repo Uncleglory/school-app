@@ -23,7 +23,7 @@ export function StudentAccessHubClient({
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border bg-card p-2 shadow-sm print:hidden">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {canManageLogins && (
             <Button type="button" variant={tab === "logins" ? "default" : "outline"}
               className="h-11 rounded-xl" onClick={() => setTab("logins")}>
