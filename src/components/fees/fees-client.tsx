@@ -354,7 +354,7 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
               {t === "invoices" && <CreditCard className="h-4 w-4 mr-1.5" />}
               {t === "register" && <ListChecks className="h-4 w-4 mr-1.5" />}
               {t === "classes" && <School className="h-4 w-4 mr-1.5" />}
-              {t === "register" ? "Payments" : t.charAt(0).toUpperCase() + t.slice(1)}
+              {t === "register" ? "Payments" : t === "overview" ? "Summary" : t.charAt(0).toUpperCase() + t.slice(1)}
             </Button>
           ))}
         </div>
