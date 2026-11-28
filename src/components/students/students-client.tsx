@@ -37,6 +37,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
   const [isPending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<Student | null>(null);
   const canManage = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"].includes(userRole);
@@ -70,7 +71,7 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
         (s.parentName ?? "").toLowerCase().includes(q) ||
         (s.parentPhone ?? "").toLowerCase().includes(q)
       ));
-    return search ? matches : inClass;
+    return (search ? matches : inClass) && (statusFilter === "ALL" || s.status === statusFilter);
   }).sort((a, b) =>
     `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)
   );
@@ -418,6 +419,13 @@ export function StudentsClient({ students: initial, classes, userRole }: Props) 
           </div>
         </CardContent>
       </Card>
+      <div className="flex flex-wrap gap-2">
+        {["ALL", "ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "WITHDRAWN"].map((st) => (
+          <button key={st} type="button" onClick={() => setStatusFilter(st)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", statusFilter === st ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted")}>
+            {st === "ALL" ? "All statuses" : st} ({initial.filter((s) => st === "ALL" || s.status === st).length})
+          </button>
+        ))}
+      </div>
       <p className="text-sm text-muted-foreground">
         {search
           ? `Search results across all classes: ${filtered.length}`
