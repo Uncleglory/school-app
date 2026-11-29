@@ -45,6 +45,12 @@ export async function sendEmail(opts: {
   html: string;
   text?: string;
 }) {
+  // Parent logins made from a phone number get a placeholder address such as
+  // parent-234...@parents.school.local. It is not a real mailbox, so sending only
+  // produces a bounce message in the school inbox. Skip it quietly.
+  if (/\.local\s*$/i.test(opts.to.trim())) {
+    return { ok: false, skipped: true, error: "placeholder address" };
+  }
   if (gmail) {
     try {
       const info = await gmail.sendMail({
