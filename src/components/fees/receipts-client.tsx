@@ -30,6 +30,16 @@ const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Lagos",
 });
 
+const shortDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "2-digit",
+  timeZone: "Africa/Lagos",
+});
+
+function showShortDate(iso: string) {
+  return shortDateFormat.format(new Date(iso));
+}
 function showDate(iso: string) {
   return dateFormat.format(new Date(iso));
 }
@@ -90,6 +100,10 @@ const PRINT_CSS = `
     display: flex; justify-content: space-between; align-items: center;
     font-size: 10pt; font-weight: 700; border: 1px solid #000; padding: 1mm 1.5mm; margin: 1.5mm 0;
   }
+  .receipt-cell .history { border-top: 1px dotted #555; margin-top: 1mm; padding-top: 0.8mm; font-size: 6.5pt; }
+  .receipt-cell .history .head { font-weight: 700; }
+  .receipt-cell .history .bits { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3mm; }
+  .receipt-cell .history .bit { display: flex; justify-content: space-between; gap: 1mm; }
   .receipt-cell .foot { margin-top: auto; text-align: center; font-size: 6.5pt; padding-top: 1.5mm; }
   .receipt-cell .sign {
     margin-top: 4mm; align-self: flex-end; width: 48%;
@@ -524,6 +538,21 @@ export function ReceiptsClient({
                     <span>Balance</span>
                     <span>{formatCurrency(r.balanceAfterThis)}</span>
                   </div>
+                  {r.history.length > 1 && (
+                    <div className="history">
+                      <div className="head">
+                        Paid in {r.history.length} parts
+                      </div>
+                      <div className="bits">
+                        {r.history.map((h, i) => (
+                          <div key={i} className="bit">
+                            <span>{showShortDate(h.paidAt)}</span>
+                            <span>{formatCurrency(h.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="row">
                     <span>Method</span>
                     <span>

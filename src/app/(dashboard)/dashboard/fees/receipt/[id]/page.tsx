@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { getPaymentReceipt } from "@/server/actions/print";
 import { getSchoolSettings } from "@/server/actions/settings";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,14 @@ export default async function ReceiptPage({
   const total = Number(invoice.amount);
   const paidSoFar = Number(invoice.amountPaid);
   const balance = Math.max(0, total - paidSoFar);
+  // How the fee was paid: every payment on this invoice up to this receipt
+  const allPayments = await db.payment.findMany({
+    where: { invoiceId: payment.invoiceId },
+    select: { id: true, amount: true, paidAt: true, receiptNo: true },
+    orderBy: [{ paidAt: "asc" }, { receiptNo: "asc" }],
+  });
+  const thisIndex = allPayments.findIndex((x) => x.id === payment.id);
+  const history = thisIndex >= 0 ? allPayments.slice(0, thisIndex + 1) : [];
   const receivedBy = payment.receivedBy
     ? `${payment.receivedBy.firstName} ${payment.receivedBy.lastName}`
     : "—";
@@ -87,6 +96,29 @@ export default async function ReceiptPage({
           <Row label="Total paid so far" value={formatCurrency(paidSoFar)} />
           <Row label="Balance" value={formatCurrency(balance)} bold />
         </div>
+
+        {history.length > 1 && (
+          <div className="border-t py-3">
+            <p className="mb-1 text-xs font-semibold">
+              Paid in {history.length} parts
+            </p>
+            <div className="space-y-0.5 text-xs">
+              {history.map((h, i) => (
+                <div
+                  key={h.id}
+                  className={`flex justify-between gap-4 ${
+                    h.id === payment.id ? "font-bold" : ""
+                  }`}
+                >
+                  <span>
+                    {i + 1}. {formatDate(h.paidAt)}
+                  </span>
+                  <span>{formatCurrency(Number(h.amount))}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5 border-t py-3">
           <Row label="Method" value={payment.method.replace(/_/g, " ")} />
