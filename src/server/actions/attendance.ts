@@ -102,7 +102,7 @@ export async function markStudentAttendance(data: {
     // 1. Alert all Admins
     const admins = await db.user.findMany({
       where: { role: "ADMIN", isActive: true },
-      select: { id: true, email: true, phone: true },
+      select: { id: true },
     });
 
     for (const admin of admins) {
@@ -115,17 +115,8 @@ export async function markStudentAttendance(data: {
           link: `/dashboard/attendance?date=${data.date}`,
         },
       });
-      // Email/SMS to admin (non-blocking)
-      notifyAbsence({
-        recipientEmail: admin.email,
-        // No SMS to admins: they already get the in-app alert and email, and SMS costs credit.
-        // SMS credit is kept for parents.
-        recipientPhone: null,
-        studentName,
-        status: statusLabel,
-        date: data.date,
-        note: data.note,
-      }).catch(() => {});
+      // No email or SMS to admins per student: the in-app alert above stays, and the
+      // proprietor gets one daily 2pm absentee report email instead (src/lib/absence-report.ts).
     }
 
     // 2. Alert parents of this student
