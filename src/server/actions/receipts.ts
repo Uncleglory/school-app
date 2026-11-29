@@ -25,6 +25,9 @@ export type ReceiptRow = {
   // still owing right after it. (So a receipt reprinted later never changes.)
   paidAfterThis: number;
   balanceAfterThis: number;
+  // Every payment on this invoice up to and including THIS one, oldest first
+  // (how the fee was paid, bit by bit).
+  history: { paidAt: string; amount: number }[];
   receivedBy: string;
 };
 
@@ -138,12 +141,21 @@ export async function getReceipts(filters: ReceiptFilters = {}) {
   const receipts: ReceiptRow[] = shown.map((p) => {
     const mine = p.paidAt.getTime();
     let paidAfterThis = 0;
+    const earlier: typeof siblings = [];
     for (const s of byInvoice.get(p.invoiceId) ?? []) {
       const theirs = s.paidAt.getTime();
       const isEarlierOrSame =
         theirs < mine || (theirs === mine && s.receiptNo <= p.receiptNo);
-      if (isEarlierOrSame) paidAfterThis += Number(s.amount);
+      if (isEarlierOrSame) {
+        paidAfterThis += Number(s.amount);
+        earlier.push(s);
+      }
     }
+    earlier.sort(
+      (a, b) =>
+        a.paidAt.getTime() - b.paidAt.getTime() ||
+        a.receiptNo.localeCompare(b.receiptNo)
+    );
     const invoiceTotal = Number(p.invoice.amount);
     const student = p.invoice.student;
 
@@ -164,6 +176,10 @@ export async function getReceipts(filters: ReceiptFilters = {}) {
       invoiceTotal,
       paidAfterThis,
       balanceAfterThis: Math.max(0, invoiceTotal - paidAfterThis),
+      history: earlier.map((e) => ({
+        paidAt: e.paidAt.toISOString(),
+        amount: Number(e.amount),
+      })),
       receivedBy: p.receivedBy
         ? `${p.receivedBy.firstName} ${p.receivedBy.lastName}`
         : "—",
