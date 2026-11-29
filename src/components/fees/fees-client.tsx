@@ -745,16 +745,25 @@ export function FeesClient({ structures, invoices, stats, years, terms, classes,
 
                   <div className="space-y-1.5">
                     <Label>Student</Label>
+                    {/* Once a class is chosen, every student who owes shows at once as a list to tap */}
                     <select
                       value={payStudent}
                       onChange={(e) => handleStudentChange(e.target.value)}
                       required
                       disabled={!payClass}
-                      className="flex h-9 w-full rounded-md border px-3 text-sm disabled:opacity-50"
+                      size={payClass ? Math.min(Math.max(studentOptions.length, 2), 8) : 1}
+                      className={`flex w-full rounded-md border px-3 text-sm disabled:opacity-50 ${
+                        payClass ? "h-auto py-1" : "h-9"
+                      }`}
                     >
-                      <option value="">Choose student…</option>
+                      {!payClass && <option value="">Choose class first…</option>}
+                      {payClass && studentOptions.length === 0 && (
+                        <option value="" disabled>
+                          No student in this class owes fees
+                        </option>
+                      )}
                       {studentOptions.map((s) => (
-                        <option key={s.admissionNo} value={s.admissionNo}>
+                        <option key={s.admissionNo} value={s.admissionNo} className="py-1">
                           {s.name} ({s.admissionNo})
                         </option>
                       ))}
