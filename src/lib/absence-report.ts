@@ -83,7 +83,7 @@ export async function buildDailyAbsenteeReport() {
   const summaryHtml = `
     <div style="margin:6px 0 14px">
       <div style="${box}"><div style="color:#64748b;font-size:12px">Students present</div><b style="font-size:18px">${studentsPresent}</b></div>
-      <div style="${box}"><div style="color:#64748b;font-size:12px">Students absent</div><b style="font-size:18px;color:#b91c1c">${total}</b></div>
+      <div style="${box}"><div style="color:#64748b;font-size:12px">Students absent</div><b style="font-size:18px;color:#b91c1c">${rows.length}</b></div>
       <div style="${box}"><div style="color:#64748b;font-size:12px">Not marked yet</div><b style="font-size:18px">${studentsNotMarked}</b></div>
       <div style="${box}"><div style="color:#64748b;font-size:12px">Teachers present / absent</div><b style="font-size:18px">${teachersPresent} / ${teachersAbsent}</b></div>
       <div style="${box}"><div style="color:#64748b;font-size:12px">All staff present / absent</div><b style="font-size:18px">${staffPresent} / ${staffAbsentRows.length}</b></div>
@@ -94,7 +94,7 @@ export async function buildDailyAbsenteeReport() {
     ${studentsExcused ? `<p style="margin:0 0 10px;color:#64748b">${studentsExcused} student${studentsExcused === 1 ? "" : "s"} excused.</p>` : ""}
     ${staffNotMarked ? `<p style="margin:0 0 10px;color:#64748b">${staffNotMarked} staff not marked yet.</p>` : ""}`;
   const summaryText = [
-    `Students: ${studentsPresent} present, ${total} absent, ${studentsNotMarked} not marked`,
+    `Students: ${studentsPresent} present, ${rows.length} absent, ${studentsNotMarked} not marked`,
     `Teachers: ${teachersPresent} present, ${teachersAbsent} absent. All staff: ${staffPresent} present, ${staffAbsentRows.length} absent`,
     staffAbsentNames.length ? `Staff absent: ${staffAbsentNames.join(", ")}` : "",
     `Money collected today: ${naira(collectedToday)} (${paymentsToday} payments)`,
