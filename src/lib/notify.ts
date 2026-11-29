@@ -243,7 +243,11 @@ export async function notifyAbsence(opts: {
     return sent;
   }
 
-  const subject = `Attendance alert: ${opts.studentName} marked ${opts.status}`;
+  // Subject starts with the school name, exactly like the Friday summary email
+  // ("Glory Schools weekly summary"), so the proprietor's phone voice alert
+  // (which reads Gmail notifications that start with the school name) speaks it.
+  const school = process.env.SCHOOL_NAME || "Glory Schools";
+  const subject = `${school}: ${opts.studentName} marked ${opts.status}`;
   const text = `${opts.studentName} was marked ${opts.status} on ${opts.date}.${opts.note ? ` Note: ${opts.note}` : ""}\n\nView details: ${APP_URL}/dashboard/attendance`;
   const html = `
     <div style="font-family:sans-serif;max-width:480px">
