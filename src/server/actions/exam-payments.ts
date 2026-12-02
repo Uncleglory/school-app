@@ -186,7 +186,7 @@ export async function addExamClass(input: {
       studentId: s.id,
       candidateName: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase(),
       className: cls.name,
-      amountDue: money(input.amountDue),
+      amountDue: exam === "WAEC" || exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue),
     })),
   });
   revalidatePath("/dashboard/exam-payments", "layout");
