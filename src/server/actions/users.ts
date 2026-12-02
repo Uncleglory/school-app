@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
+import { uppercaseName } from "@/lib/name-format";
 
 const STAFF_ROLES: Role[] = ["TEACHER", "STAFF", "LIBRARIAN", "ACCOUNTANT", "MANAGER", "REGISTRAR"];
 
@@ -63,8 +64,8 @@ export async function createUser(data: {
     data: {
       email: data.email.toLowerCase().trim(),
       passwordHash,
-      firstName: data.firstName.trim(),
-      lastName: data.lastName.trim(),
+      firstName: uppercaseName(data.firstName),
+      lastName: uppercaseName(data.lastName),
       phone: data.phone?.trim() || null,
       role: data.role,
       isActive: true,
@@ -134,8 +135,8 @@ export async function updateUser(
   }
 
   const updateData: any = {
-    ...(data.firstName && { firstName: data.firstName.trim() }),
-    ...(data.lastName && { lastName: data.lastName.trim() }),
+    ...(data.firstName && { firstName: uppercaseName(data.firstName) }),
+    ...(data.lastName && { lastName: uppercaseName(data.lastName) }),
     ...(data.phone !== undefined && { phone: data.phone?.trim() || null }),
     ...(data.role && { role: data.role }),
     ...(data.isActive !== undefined && { isActive: data.isActive }),

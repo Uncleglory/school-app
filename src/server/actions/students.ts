@@ -6,6 +6,7 @@ import { Gender, StudentStatus, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments } from "@/server/teacher-access";
 import { del } from "@vercel/blob";
+import { uppercaseName, uppercaseOptionalName } from "@/lib/name-format";
 
 // Roles that may read student records (students and parents may not)
 const STAFF_ROLES: Role[] = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER", "ACCOUNTANT", "LIBRARIAN", "STAFF"];
@@ -246,14 +247,14 @@ export async function createStudent(data: {
   const student = await db.student.create({
     data: {
       admissionNo,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      otherName: data.otherName || null,
+      firstName: uppercaseName(data.firstName),
+      lastName: uppercaseName(data.lastName),
+      otherName: uppercaseOptionalName(data.otherName),
       gender: data.gender,
       dateOfBirth: new Date(data.dateOfBirth),
       address: data.address || null,
       classId: data.classId || null,
-      parentName: data.parentName?.trim() || null,
+      parentName: uppercaseOptionalName(data.parentName),
       parentPhone: data.parentPhone?.trim() || null,
       parentEmail: data.parentEmail?.trim().toLowerCase() || null,
       status: "ACTIVE",
@@ -301,15 +302,15 @@ export async function updateStudent(
   const student = await db.student.update({
     where: { id },
     data: {
-      ...(data.firstName !== undefined && { firstName: data.firstName }),
-      ...(data.lastName !== undefined && { lastName: data.lastName }),
-      ...(data.otherName !== undefined && { otherName: data.otherName || null }),
+      ...(data.firstName !== undefined && { firstName: uppercaseName(data.firstName) }),
+      ...(data.lastName !== undefined && { lastName: uppercaseName(data.lastName) }),
+      ...(data.otherName !== undefined && { otherName: uppercaseOptionalName(data.otherName) }),
       ...(data.gender !== undefined && { gender: data.gender }),
       ...(data.dateOfBirth !== undefined && { dateOfBirth: new Date(data.dateOfBirth) }),
       ...(data.address !== undefined && { address: data.address || null }),
       ...(data.classId !== undefined && { classId: data.classId || null }),
       ...(data.status !== undefined && { status: data.status }),
-      ...(data.parentName !== undefined && { parentName: data.parentName.trim() || null }),
+      ...(data.parentName !== undefined && { parentName: uppercaseOptionalName(data.parentName) }),
       ...(data.parentPhone !== undefined && { parentPhone: data.parentPhone.trim() || null }),
       ...(data.parentEmail !== undefined && {
         parentEmail: data.parentEmail.trim().toLowerCase() || null,
