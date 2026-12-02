@@ -44,7 +44,7 @@ export async function getExamRegistrations(exam: string, year: string): Promise<
   return rows.map((r) => ({
     id: r.id,
     studentId: r.studentId,
-    candidateName: r.candidateName,
+    candidateName: r.candidateName.toUpperCase(),
     className: r.className,
     examNumber: r.examNumber,
     amountDue: r.amountDue.toNumber(),
@@ -118,7 +118,7 @@ export async function addExamRegistration(input: {
   await guard();
   const exam = cleanExam(input.exam);
   const examYear = cleanYear(input.year);
-  let candidateName = (input.candidateName ?? "").trim();
+  let candidateName = (input.candidateName ?? "").trim().replace(/\\s+/g, " ").toUpperCase();
   let className: string | null = null;
   let studentId: string | null = null;
 
@@ -130,7 +130,7 @@ export async function addExamRegistration(input: {
     if (!s) return { error: "Student not found" };
     studentId = s.id;
     className = s.class?.name ?? null;
-    candidateName = [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ");
+    candidateName = [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase();
     const dup = await db.examRegistration.findFirst({ where: { exam, examYear, studentId } });
     if (dup) return { error: `${candidateName} is already registered for ${exam} ${examYear}` };
   }
@@ -183,7 +183,7 @@ export async function addExamClass(input: {
       exam,
       examYear,
       studentId: s.id,
-      candidateName: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" "),
+      candidateName: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase(),
       className: cls.name,
       amountDue: money(input.amountDue),
     })),
