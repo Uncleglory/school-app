@@ -29,7 +29,7 @@ const STATUS_STYLE = {
 const STATUS_LABEL = { PAID: "Fully paid", PART: "Part paid", UNPAID: "Not paid" } as const;
 
 function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
-  const [name, setName] = useState(r.candidateName);
+  const [name, setName] = useState(r.candidateName.toUpperCase());
   const [examNumber, setExamNumber] = useState(r.examNumber ?? "");
   const [due, setDue] = useState(String(r.amountDue || ""));
   const [p1, setP1] = useState(String(r.paid1 || ""));
@@ -84,7 +84,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
         <Input
           className="h-9 w-48 px-2 font-medium"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setName(e.target.value.toUpperCase())}
           placeholder="Candidate name"
         />
         <div className="mt-1 text-xs text-muted-foreground">{r.className ?? ""}</div>
@@ -275,7 +275,7 @@ export function ExamPaymentsClient({
             {picked ? (
               <div className="flex items-center justify-between rounded-md border p-2 text-sm">
                 <span>
-                  {picked.name} <span className="text-muted-foreground">({picked.className})</span>
+                  {picked.name.toUpperCase()} <span className="text-muted-foreground">({picked.className})</span>
                 </span>
                 <button type="button" className="text-xs underline" onClick={() => setStudentId(null)}>
                   change
@@ -296,12 +296,12 @@ export function ExamPaymentsClient({
                           setQuery("");
                         }}
                       >
-                        {s.name} <span className="text-muted-foreground">· {s.className}</span>
+                        {s.name.toUpperCase()} <span className="text-muted-foreground">· {s.className}</span>
                       </button>
                     ))}
                   </div>
                 )}
-                <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value)} />
+                <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value.toUpperCase())} />
               </>
             )}
             <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
