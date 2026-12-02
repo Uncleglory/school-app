@@ -118,7 +118,7 @@ export async function addExamRegistration(input: {
   await guard();
   const exam = cleanExam(input.exam);
   const examYear = cleanYear(input.year);
-  let candidateName = (input.candidateName ?? "").trim().replace(/\\s+/g, " ").toUpperCase();
+  let candidateName = (input.candidateName ?? "").trim().replace(/\s+/g, " ").toUpperCase();
   let className: string | null = null;
   let studentId: string | null = null;
 
@@ -206,7 +206,7 @@ export async function saveExamRegistration(input: {
   if (!cur) return { error: "Registration not found" };
 
   // The name is editable. If it is left out, keep the current one.
-  const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ");
+  const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ").toUpperCase();
   if (!candidateName) return { error: "The candidate's name cannot be empty" };
 
   const amountDue = money(input.amountDue);
@@ -307,7 +307,7 @@ export async function getExamPaymentActivity(): Promise<ExamPaymentActivityRow[]
       .filter((p) => p.amount > 0)
       .map((p) => ({
         id: `${r.id}-${p.installment}`,
-        candidateName: r.candidateName,
+        candidateName: r.candidateName.toUpperCase(),
         className: r.className,
         exam: r.exam,
         examYear: r.examYear,
