@@ -304,7 +304,11 @@ export function ExamPaymentsClient({
                 <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value.toUpperCase())} />
               </>
             )}
-            <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            {isWaecNeco ? (
+              <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm font-semibold">Amount due automatically set: ₦80,000</div>
+            ) : (
+              <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            )}
             {isWaecNeco && <p className="text-xs text-muted-foreground">Standard total: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
             <Button onClick={addOne} disabled={pending || (!studentId && !manualName.trim())}>
               Add candidate
@@ -329,7 +333,11 @@ export function ExamPaymentsClient({
                 </option>
               ))}
             </select>
-            <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            {isWaecNeco ? (
+              <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm font-semibold">Amount due per candidate automatically set: ₦80,000</div>
+            ) : (
+              <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            )}
             {isWaecNeco && <p className="text-xs text-muted-foreground">Default total per candidate: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
             <Button onClick={addWholeClass} disabled={pending}>
               Add all students in class
