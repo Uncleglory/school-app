@@ -305,11 +305,11 @@ export function ExamPaymentsClient({
               </>
             )}
             {isWaecNeco ? (
-              <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm font-semibold">Amount due automatically set: ₦80,000</div>
+              <div className="rounded-md border bg-muted/40 p-3 text-sm"><div className="flex justify-between"><span>Examination fee</span><strong>{formatCurrency(60000)}</strong></div><div className="flex justify-between"><span>Logistics</span><strong>{formatCurrency(20000)}</strong></div><div className="mt-2 flex justify-between border-t pt-2 text-base"><span>Total payable (fixed)</span><strong>{formatCurrency(WAEC_NECO_TOTAL_FEE)}</strong></div></div>
             ) : (
               <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
             )}
-            {isWaecNeco && <p className="text-xs text-muted-foreground">Standard total: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
+            
             <Button onClick={addOne} disabled={pending || (!studentId && !manualName.trim())}>
               Add candidate
             </Button>
@@ -334,11 +334,11 @@ export function ExamPaymentsClient({
               ))}
             </select>
             {isWaecNeco ? (
-              <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm font-semibold">Amount due per candidate automatically set: ₦80,000</div>
+              <div className="rounded-md border bg-muted/40 p-3 text-sm"><div className="flex justify-between"><span>Examination fee per candidate</span><strong>{formatCurrency(60000)}</strong></div><div className="flex justify-between"><span>Logistics per candidate</span><strong>{formatCurrency(20000)}</strong></div><div className="mt-2 flex justify-between border-t pt-2 text-base"><span>Total per candidate (fixed)</span><strong>{formatCurrency(WAEC_NECO_TOTAL_FEE)}</strong></div></div>
             ) : (
               <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
             )}
-            {isWaecNeco && <p className="text-xs text-muted-foreground">Default total per candidate: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
+            
             <Button onClick={addWholeClass} disabled={pending}>
               Add all students in class
             </Button>
