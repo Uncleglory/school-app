@@ -29,6 +29,7 @@ const STATUS_STYLE = {
 const STATUS_LABEL = { PAID: "Fully paid", PART: "Part paid", UNPAID: "Not paid" } as const;
 
 function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
+  const [name, setName] = useState(r.candidateName);
   const [examNumber, setExamNumber] = useState(r.examNumber ?? "");
   const [due, setDue] = useState(String(r.amountDue || ""));
   const [p1, setP1] = useState(String(r.paid1 || ""));
@@ -53,6 +54,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
     start(async () => {
       const res = await saveExamRegistration({
         id: r.id,
+        candidateName: name,
         examNumber,
         amountDue: live.amountDue,
         paid1: live.paid1,
@@ -64,7 +66,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
     });
 
   const remove = () => {
-    if (!confirm(`Remove ${r.candidateName} from this list?`)) return;
+    if (!confirm(`Remove ${name.trim() || r.candidateName} from this list?`)) return;
     start(async () => {
       const res = await deleteExamRegistration(r.id);
       if (res.error) {
@@ -79,8 +81,13 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
   return (
     <tr className="border-b align-middle">
       <td className="py-2 pr-3">
-        <div className="font-medium">{r.candidateName}</div>
-        <div className="text-xs text-muted-foreground">{r.className ?? ""}</div>
+        <Input
+          className="h-9 w-48 px-2 font-medium"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Candidate name"
+        />
+        <div className="mt-1 text-xs text-muted-foreground">{r.className ?? ""}</div>
       </td>
       <td className="py-2 pr-2">
         <Input className="h-9 w-28 px-2" value={examNumber} onChange={(e) => setExamNumber(e.target.value)} placeholder="Exam no." />
@@ -364,7 +371,7 @@ export function ExamPaymentsClient({
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <Row key={r.id + r.paid1 + r.paid2 + r.paid3 + r.amountDue} r={r} exam={exam} />
+                    <Row key={`${r.id}|${r.candidateName}|${r.examNumber}|${r.paid1}|${r.paid2}|${r.paid3}|${r.amountDue}`} r={r} exam={exam} />
                   ))}
                 </tbody>
               </table>
