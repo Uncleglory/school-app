@@ -7,6 +7,7 @@ import { normalizeNgPhone } from "@/lib/notify";
 import bcrypt from "bcryptjs";
 import { randomInt } from "crypto";
 import { revalidatePath } from "next/cache";
+import { uppercaseName } from "@/lib/name-format";
 
 const BATCH_SIZE = 20;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -123,8 +124,8 @@ export async function createParentLogins() {
         data: {
           email: parentEmailFor(f.phone),
           passwordHash,
-          firstName: first || "Parent",
-          lastName: rest.join(" ") || f.students[0].lastName,
+          firstName: uppercaseName(first || "Parent"),
+          lastName: uppercaseName(rest.join(" ") || f.students[0].lastName),
           phone: f.phone,
           role: "PARENT",
           isActive: true,
@@ -141,8 +142,8 @@ export async function createParentLogins() {
       });
       created.push({
         phone: f.rawPhone,
-        parentName: f.parentName || "Parent / Guardian",
-        children: f.students.map((s) => `${s.lastName.toUpperCase()} ${s.firstName}${s.className ? ` (${s.className})` : ""}`),
+        parentName: f.parentName ? uppercaseName(f.parentName) : "PARENT / GUARDIAN",
+        children: f.students.map((s) => `${s.lastName.toUpperCase()} ${s.firstName.toUpperCase()}${s.className ? ` (${s.className})` : ""}`),
         password,
       });
     } catch {
