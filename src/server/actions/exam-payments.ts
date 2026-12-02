@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
 import {
   examPaymentBreakdown,
+  WAEC_NECO_TOTAL_FEE,
   type ExamRegRow,
 } from "@/lib/exam-payments";
 
@@ -144,7 +145,7 @@ export async function addExamRegistration(input: {
       candidateName,
       className,
       examNumber: input.examNumber?.trim() || null,
-      amountDue: money(input.amountDue),
+      amountDue: exam === "WAEC" || exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue),
     },
   });
   revalidatePath("/dashboard/exam-payments", "layout");
@@ -209,7 +210,7 @@ export async function saveExamRegistration(input: {
   const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ").toUpperCase();
   if (!candidateName) return { error: "The candidate's name cannot be empty" };
 
-  const amountDue = money(input.amountDue);
+  const amountDue = cur.exam === "WAEC" || cur.exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue);
   const next = [money(input.paid1), money(input.paid2), money(input.paid3)];
   const total = next[0] + next[1] + next[2];
   if (amountDue > 0 && total > amountDue + 0.001) {
