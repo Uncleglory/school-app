@@ -93,7 +93,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
         <Input className="h-9 w-28 px-2" value={examNumber} onChange={(e) => setExamNumber(e.target.value)} placeholder="Exam no." />
       </td>
       <td className="py-2 pr-2">
-        <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" />
+        {(exam === "WAEC" || exam === "NECO") ? ( <div className="flex h-9 w-24 items-center justify-end rounded-md border bg-muted px-2 font-semibold">{formatCurrency(WAEC_NECO_TOTAL_FEE)}</div> ) : ( <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" /> )}
         {(exam === "WAEC" || exam === "NECO") && (
           <div className="mt-1 min-w-36 text-[10px] leading-4 text-muted-foreground">
             Exam: {formatCurrency(breakdown.examFeeDue)} · Logistics: {formatCurrency(breakdown.logisticsDue)}
@@ -196,7 +196,7 @@ export function ExamPaymentsClient({
         year,
         studentId,
         candidateName: studentId ? undefined : manualName,
-        amountDue: Number(fee) || 0,
+        amountDue: isWaecNeco ? WAEC_NECO_TOTAL_FEE : Number(fee) || 0,
       });
       if (res.error) return flash(res.error);
       setStudentId(null);
@@ -208,7 +208,7 @@ export function ExamPaymentsClient({
   const addWholeClass = () =>
     start(async () => {
       if (!classId) return flash("Pick a class first");
-      const res = await addExamClass({ exam, year, classId, amountDue: Number(classFee) || 0 });
+      const res = await addExamClass({ exam, year, classId, amountDue: isWaecNeco ? WAEC_NECO_TOTAL_FEE : Number(classFee) || 0 });
       flash(res.error ?? `${res.added} candidate(s) added`);
     });
 
