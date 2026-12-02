@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { randomInt } from "crypto";
 import { revalidatePath } from "next/cache";
+import { uppercaseName } from "@/lib/name-format";
 
 const BATCH_SIZE = 20;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -55,7 +56,7 @@ export async function createStudentLogins(classIds: string[]) {
       await db.student.update({
         where: { id: student.id },
         data: { user: { create: {
-          email, passwordHash, firstName: student.firstName, lastName: student.lastName,
+          email, passwordHash, firstName: uppercaseName(student.firstName), lastName: uppercaseName(student.lastName),
           role: "STUDENT", isActive: true, mustChangePassword: true,
         } } },
       });
