@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
+import { uppercaseName } from "@/lib/name-format";
 
 async function requireStaffManagementAccess() {
   const session = await auth();
@@ -107,8 +108,8 @@ export async function createStaff(data: {
     data: {
       email: data.email.toLowerCase(),
       passwordHash,
-      firstName: data.firstName,
-      lastName: data.lastName,
+      firstName: uppercaseName(data.firstName),
+      lastName: uppercaseName(data.lastName),
       phone: data.phone || null,
       role,
     },
@@ -152,8 +153,8 @@ export async function updateStaff(
   await db.user.update({
     where: { id: staff.userId },
     data: {
-      ...(data.firstName !== undefined && { firstName: data.firstName }),
-      ...(data.lastName !== undefined && { lastName: data.lastName }),
+      ...(data.firstName !== undefined && { firstName: uppercaseName(data.firstName) }),
+      ...(data.lastName !== undefined && { lastName: uppercaseName(data.lastName) }),
       ...(data.phone !== undefined && { phone: data.phone || null }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
     },
