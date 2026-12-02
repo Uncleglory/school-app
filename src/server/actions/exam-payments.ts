@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { ExamBody } from "@prisma/client";
 import {
   examPaymentBreakdown,
+  WAEC_NECO_TOTAL_FEE,
   type ExamRegRow,
 } from "@/lib/exam-payments";
 
@@ -44,7 +45,7 @@ export async function getExamRegistrations(exam: string, year: string): Promise<
   return rows.map((r) => ({
     id: r.id,
     studentId: r.studentId,
-    candidateName: r.candidateName,
+    candidateName: r.candidateName.toUpperCase(),
     className: r.className,
     examNumber: r.examNumber,
     amountDue: r.amountDue.toNumber(),
@@ -118,7 +119,7 @@ export async function addExamRegistration(input: {
   await guard();
   const exam = cleanExam(input.exam);
   const examYear = cleanYear(input.year);
-  let candidateName = (input.candidateName ?? "").trim();
+  let candidateName = (input.candidateName ?? "").trim().replace(/\s+/g, " ").toUpperCase();
   let className: string | null = null;
   let studentId: string | null = null;
 
@@ -130,7 +131,7 @@ export async function addExamRegistration(input: {
     if (!s) return { error: "Student not found" };
     studentId = s.id;
     className = s.class?.name ?? null;
-    candidateName = [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ");
+    candidateName = [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase();
     const dup = await db.examRegistration.findFirst({ where: { exam, examYear, studentId } });
     if (dup) return { error: `${candidateName} is already registered for ${exam} ${examYear}` };
   }
@@ -144,7 +145,7 @@ export async function addExamRegistration(input: {
       candidateName,
       className,
       examNumber: input.examNumber?.trim() || null,
-      amountDue: money(input.amountDue),
+      amountDue: exam === "WAEC" || exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue),
     },
   });
   revalidatePath("/dashboard/exam-payments", "layout");
@@ -183,9 +184,9 @@ export async function addExamClass(input: {
       exam,
       examYear,
       studentId: s.id,
-      candidateName: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" "),
+      candidateName: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase(),
       className: cls.name,
-      amountDue: money(input.amountDue),
+      amountDue: exam === "WAEC" || exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue),
     })),
   });
   revalidatePath("/dashboard/exam-payments", "layout");
@@ -206,10 +207,10 @@ export async function saveExamRegistration(input: {
   if (!cur) return { error: "Registration not found" };
 
   // The name is editable. If it is left out, keep the current one.
-  const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ");
+  const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ").toUpperCase();
   if (!candidateName) return { error: "The candidate's name cannot be empty" };
 
-  const amountDue = money(input.amountDue);
+  const amountDue = cur.exam === "WAEC" || cur.exam === "NECO" ? WAEC_NECO_TOTAL_FEE : money(input.amountDue);
   const next = [money(input.paid1), money(input.paid2), money(input.paid3)];
   const total = next[0] + next[1] + next[2];
   if (amountDue > 0 && total > amountDue + 0.001) {
@@ -307,7 +308,7 @@ export async function getExamPaymentActivity(): Promise<ExamPaymentActivityRow[]
       .filter((p) => p.amount > 0)
       .map((p) => ({
         id: `${r.id}-${p.installment}`,
-        candidateName: r.candidateName,
+        candidateName: r.candidateName.toUpperCase(),
         className: r.className,
         exam: r.exam,
         examYear: r.examYear,

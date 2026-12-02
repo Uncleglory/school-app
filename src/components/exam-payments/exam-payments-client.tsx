@@ -29,7 +29,7 @@ const STATUS_STYLE = {
 const STATUS_LABEL = { PAID: "Fully paid", PART: "Part paid", UNPAID: "Not paid" } as const;
 
 function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
-  const [name, setName] = useState(r.candidateName);
+  const [name, setName] = useState(r.candidateName.toUpperCase());
   const [examNumber, setExamNumber] = useState(r.examNumber ?? "");
   const [due, setDue] = useState(String(r.amountDue || ""));
   const [p1, setP1] = useState(String(r.paid1 || ""));
@@ -84,7 +84,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
         <Input
           className="h-9 w-48 px-2 font-medium"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setName(e.target.value.toUpperCase())}
           placeholder="Candidate name"
         />
         <div className="mt-1 text-xs text-muted-foreground">{r.className ?? ""}</div>
@@ -93,7 +93,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
         <Input className="h-9 w-28 px-2" value={examNumber} onChange={(e) => setExamNumber(e.target.value)} placeholder="Exam no." />
       </td>
       <td className="py-2 pr-2">
-        <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" />
+        {(exam === "WAEC" || exam === "NECO") ? ( <div className="flex h-9 w-24 items-center justify-end rounded-md border bg-muted px-2 font-semibold">{formatCurrency(WAEC_NECO_TOTAL_FEE)}</div> ) : ( <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" /> )}
         {(exam === "WAEC" || exam === "NECO") && (
           <div className="mt-1 min-w-36 text-[10px] leading-4 text-muted-foreground">
             Exam: {formatCurrency(breakdown.examFeeDue)} · Logistics: {formatCurrency(breakdown.logisticsDue)}
@@ -196,7 +196,7 @@ export function ExamPaymentsClient({
         year,
         studentId,
         candidateName: studentId ? undefined : manualName,
-        amountDue: Number(fee) || 0,
+        amountDue: isWaecNeco ? WAEC_NECO_TOTAL_FEE : Number(fee) || 0,
       });
       if (res.error) return flash(res.error);
       setStudentId(null);
@@ -208,7 +208,7 @@ export function ExamPaymentsClient({
   const addWholeClass = () =>
     start(async () => {
       if (!classId) return flash("Pick a class first");
-      const res = await addExamClass({ exam, year, classId, amountDue: Number(classFee) || 0 });
+      const res = await addExamClass({ exam, year, classId, amountDue: isWaecNeco ? WAEC_NECO_TOTAL_FEE : Number(classFee) || 0 });
       flash(res.error ?? `${res.added} candidate(s) added`);
     });
 
@@ -275,7 +275,7 @@ export function ExamPaymentsClient({
             {picked ? (
               <div className="flex items-center justify-between rounded-md border p-2 text-sm">
                 <span>
-                  {picked.name} <span className="text-muted-foreground">({picked.className})</span>
+                  {picked.name.toUpperCase()} <span className="text-muted-foreground">({picked.className})</span>
                 </span>
                 <button type="button" className="text-xs underline" onClick={() => setStudentId(null)}>
                   change
@@ -296,16 +296,20 @@ export function ExamPaymentsClient({
                           setQuery("");
                         }}
                       >
-                        {s.name} <span className="text-muted-foreground">· {s.className}</span>
+                        {s.name.toUpperCase()} <span className="text-muted-foreground">· {s.className}</span>
                       </button>
                     ))}
                   </div>
                 )}
-                <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value)} />
+                <Input placeholder="…or type a name (not in the app)" value={manualName} onChange={(e) => setManualName(e.target.value.toUpperCase())} />
               </>
             )}
-            <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
-            {isWaecNeco && <p className="text-xs text-muted-foreground">Standard total: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
+            {isWaecNeco ? (
+              <div className="rounded-md border bg-muted/40 p-3 text-sm"><div className="flex justify-between"><span>Examination fee</span><strong>{formatCurrency(60000)}</strong></div><div className="flex justify-between"><span>Logistics</span><strong>{formatCurrency(20000)}</strong></div><div className="mt-2 flex justify-between border-t pt-2 text-base"><span>Total payable (fixed)</span><strong>{formatCurrency(WAEC_NECO_TOTAL_FEE)}</strong></div></div>
+            ) : (
+              <Input inputMode="decimal" placeholder="Total amount due (₦)" value={fee} onChange={(e) => setFee(e.target.value)} />
+            )}
+            
             <Button onClick={addOne} disabled={pending || (!studentId && !manualName.trim())}>
               Add candidate
             </Button>
@@ -329,8 +333,12 @@ export function ExamPaymentsClient({
                 </option>
               ))}
             </select>
-            <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
-            {isWaecNeco && <p className="text-xs text-muted-foreground">Default total per candidate: ₦60,000 examination fee + ₦20,000 logistics = ₦80,000.</p>}
+            {isWaecNeco ? (
+              <div className="rounded-md border bg-muted/40 p-3 text-sm"><div className="flex justify-between"><span>Examination fee per candidate</span><strong>{formatCurrency(60000)}</strong></div><div className="flex justify-between"><span>Logistics per candidate</span><strong>{formatCurrency(20000)}</strong></div><div className="mt-2 flex justify-between border-t pt-2 text-base"><span>Total per candidate (fixed)</span><strong>{formatCurrency(WAEC_NECO_TOTAL_FEE)}</strong></div></div>
+            ) : (
+              <Input inputMode="decimal" placeholder="Total amount due per candidate (₦)" value={classFee} onChange={(e) => setClassFee(e.target.value)} />
+            )}
+            
             <Button onClick={addWholeClass} disabled={pending}>
               Add all students in class
             </Button>

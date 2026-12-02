@@ -23,7 +23,7 @@ export default async function ExamGroupPage({
   const grp = EXAM_GROUPS[group as ExamGroup];
   const exam = grp.exams.find((e) => e.key === sp.exam)?.key ?? grp.exams[0].key;
   const thisYear = new Date().getFullYear();
-  const year = /^\d{4}$/.test(sp.year ?? "") ? (sp.year as string) : String(thisYear);
+  const year = /^\d{4}$/.test(sp.year ?? "") ? (sp.year as string) : String(thisYear + 1);
 
   const [rows, students, classes] = await Promise.all([
     getExamRegistrations(exam, year),
@@ -42,7 +42,7 @@ export default async function ExamGroupPage({
     db.class.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
-  const years = [thisYear - 1, thisYear, thisYear + 1].map(String);
+  const years = [thisYear, thisYear + 1, thisYear + 2].map(String);
   const href = (e: string, y: string) => `/dashboard/exam-payments/${group}?exam=${e}&year=${y}`;
 
   return (
@@ -91,7 +91,7 @@ export default async function ExamGroupPage({
         rows={rows}
         students={students.map((s) => ({
           id: s.id,
-          name: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" "),
+          name: [s.lastName, s.firstName, s.otherName].filter(Boolean).join(" ").toUpperCase(),
           admissionNo: s.admissionNo,
           className: s.class?.name ?? "",
         }))}
