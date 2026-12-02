@@ -194,15 +194,20 @@ export async function addExamClass(input: {
 
 export async function saveExamRegistration(input: {
   id: string;
+  candidateName?: string;
   examNumber?: string;
   amountDue: number;
   paid1: number;
   paid2: number;
   paid3: number;
 }): Promise<{ error?: string }> {
-  await guard();
+  const session = await guard();
   const cur = await db.examRegistration.findUnique({ where: { id: input.id } });
   if (!cur) return { error: "Registration not found" };
+
+  // The name is editable. If it is left out, keep the current one.
+  const candidateName = (input.candidateName ?? cur.candidateName).trim().replace(/\s+/g, " ");
+  if (!candidateName) return { error: "The candidate's name cannot be empty" };
 
   const amountDue = money(input.amountDue);
   const next = [money(input.paid1), money(input.paid2), money(input.paid3)];
@@ -212,8 +217,10 @@ export async function saveExamRegistration(input: {
   }
 
   const old = [cur.paid1.toNumber(), cur.paid2.toNumber(), cur.paid3.toNumber()];
-  if (next.some((value, index) => value < old[index])) {
-    return { error: "Recorded instalments cannot be reduced or erased. Contact the administrator for a correction." };
+  // Only the Admin (proprietor) may lower or erase a recorded instalment, to correct a mistake.
+  // The Accountant can still add or increase payments.
+  if (next.some((value, index) => value < old[index]) && session.user.role !== "ADMIN") {
+    return { error: "Only the Admin can reduce or erase a recorded instalment." };
   }
   const oldAt = [cur.paid1At, cur.paid2At, cur.paid3At];
   const now = new Date();
@@ -222,6 +229,7 @@ export async function saveExamRegistration(input: {
   await db.examRegistration.update({
     where: { id: input.id },
     data: {
+      candidateName,
       examNumber: input.examNumber?.trim() || null,
       amountDue,
       paid1: next[0],
