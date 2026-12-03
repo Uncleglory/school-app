@@ -155,7 +155,8 @@ export async function sendSchoolBroadcast(input: {
     "ADMIN", "TEACHER", "STAFF", "STUDENT", "PARENT",
     "LIBRARIAN", "ACCOUNTANT", "MANAGER", "REGISTRAR",
   ];
-  const requested = input.recipientRoles?.length ? Array.from(new Set(input.recipientRoles)) : allowedRoles;
+  const requested = input.recipientRoles === undefined ? allowedRoles : Array.from(new Set(input.recipientRoles));
+  if (!requested.length) throw new Error("Select at least one recipient group");
   if (requested.some((role) => !allowedRoles.includes(role))) {
     throw new Error("Invalid recipient role");
   }
