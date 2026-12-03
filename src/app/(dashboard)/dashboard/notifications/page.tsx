@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { getMyNotifications, getSchoolBroadcastHistory } from "@/server/actions/notifications";
+import { getMyNotifications, getSchoolBroadcastHistory, getNotificationDeliveryHistory } from "@/server/actions/notifications";
 import { NotificationsClient } from "@/components/attendance/notifications-client";
 import { BroadcastComposer } from "@/components/attendance/broadcast-composer";
 import Link from "next/link";
@@ -12,6 +12,7 @@ export default async function NotificationsPage() {
   const notifications = await getMyNotifications();
   const canManageBroadcasts = ["ADMIN", "MANAGER"].includes(session.user.role);
   const broadcastHistory = canManageBroadcasts ? await getSchoolBroadcastHistory() : [];
+  const deliveryHistory = session.user.role === "ADMIN" ? await getNotificationDeliveryHistory() : null;
 
   return (
     <div className="space-y-6">
@@ -60,6 +61,65 @@ export default async function NotificationsPage() {
             )}
           </section>
         </>
+      )}
+
+      {deliveryHistory && (
+        <section className="rounded-2xl border bg-card p-5 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold">Email and SMS delivery log</h2>
+            <p className="text-sm text-muted-foreground">
+              Provider responses for recent external notifications. ACCEPTED means the provider accepted the request, not confirmed delivery to the recipient.
+            </p>
+          </div>
+          <div className="mb-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">Accepted SMS this month</p>
+              <p className="text-xl font-semibold tabular-nums">{deliveryHistory.monthToDate.acceptedSmsMessages}</p>
+            </div>
+            <div className="rounded-xl bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">SMS segments this month</p>
+              <p className="text-xl font-semibold tabular-nums">{deliveryHistory.monthToDate.smsSegments}</p>
+            </div>
+            <div className="rounded-xl bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">Estimated SMS cost</p>
+              <p className="text-xl font-semibold tabular-nums">
+                {deliveryHistory.monthToDate.costConfigured
+                  ? `₦${(deliveryHistory.monthToDate.estimatedCostKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`
+                  : "Not configured"}
+              </p>
+            </div>
+          </div>
+          {!deliveryHistory.monthToDate.costConfigured && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Cost estimation is not active until the verified provider price per SMS segment is configured. No guessed tariff is used.
+            </p>
+          )}
+          {deliveryHistory.items.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
+              No external notification attempts have been logged yet.
+            </p>
+          ) : (
+            <div className="divide-y">
+              {deliveryHistory.items.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                      {item.channel} · {item.category.replaceAll("_", " ")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.recipientMasked || "Recipient masked"} · {item.provider} · {item.status}
+                      {item.channel === "SMS" ? ` · ${item.segments} segment(s)` : ""}
+                    </p>
+                    {item.error && <p className="mt-1 text-xs text-destructive">{item.error}</p>}
+                  </div>
+                  <time className="text-xs text-muted-foreground">
+                    {new Date(item.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}
+                  </time>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <div className="flex justify-end">
