@@ -3,10 +3,10 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { NotificationType, Role } from "@prisma/client";
+import { NotificationType, Role, Prisma } from "@prisma/client";
 import {
   CATEGORY_TYPES,
-  NAMED_CATEGORY_TYPES,
+  CATEGORY_TITLE_PREFIXES,
   type NotificationCategory,
 } from "@/lib/notification-categories";
 
@@ -59,24 +59,51 @@ export async function markAllNotificationsRead() {
   revalidatePath("/dashboard");
 }
 
-// Marks every unread notification in one category as read (used by the
-// "Mark as read" button on each category section of the Notifications page).
+// Build a category-specific database filter. New categories are encoded with
+// stable title prefixes on GENERAL notifications, preserving old enum values.
+function categoryNotificationWhere(
+  userId: string,
+  category: NotificationCategory,
+): Prisma.NotificationWhereInput {
+  const prefixes = CATEGORY_TITLE_PREFIXES[category] ?? [];
+  const types = CATEGORY_TYPES[category];
+  if (category === "OTHER") {
+    const allPrefixes = Object.values(CATEGORY_TITLE_PREFIXES).flat();
+    return {
+      userId,
+      OR: [
+        { type: "LIBRARY_DUE" },
+        {
+          type: "GENERAL",
+          NOT: allPrefixes.map((prefix) => ({ title: { startsWith: prefix } })),
+        },
+      ],
+    };
+  }
+  if (prefixes.length) {
+    const ordinaryTypes = types.filter((type) => type !== "GENERAL");
+    return {
+      userId,
+      OR: [
+        ...(ordinaryTypes.length ? [{ type: { in: ordinaryTypes } }] : []),
+        { type: "GENERAL", OR: prefixes.map((prefix) => ({ title: { startsWith: prefix } })) },
+      ],
+    };
+  }
+  return { userId, type: { in: types } };
+}
+
 export async function markCategoryNotificationsRead(category: NotificationCategory) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  // Payment alerts stay hidden from roles that may not see money matters.
-  if (category === "PAYMENT" && !FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) {
-    return;
-  }
-
-  const type =
-    category === "OTHER"
-      ? { notIn: NAMED_CATEGORY_TYPES }
-      : { in: CATEGORY_TYPES[category] };
+  if (
+    (category === "SCHOOL_FEES" || category === "EXAM_PAYMENTS") &&
+    !FINANCIAL_ALLOWED_ROLES.includes(session.user.role)
+  ) return;
 
   await db.notification.updateMany({
-    where: { userId: session.user.id, isRead: false, type },
+    where: { ...categoryNotificationWhere(session.user.id, category), isRead: false },
     data: { isRead: true },
   });
 
