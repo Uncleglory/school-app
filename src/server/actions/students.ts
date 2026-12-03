@@ -263,7 +263,27 @@ export async function createStudent(data: {
 
   if (student.classId) await autoInvoiceStudent(student.id);
 
+  // Admission alerts go to school administrators and registrars, never to
+  // unrelated students or parents.
+  const admissionRecipients = await db.user.findMany({
+    where: { role: { in: ["ADMIN", "MANAGER", "REGISTRAR"] }, isActive: true },
+    select: { id: true },
+  });
+  if (admissionRecipients.length) {
+    const fullName = [student.lastName, student.firstName, student.otherName].filter(Boolean).join(" ");
+    await db.notification.createMany({
+      data: admissionRecipients.map((user) => ({
+        userId: user.id,
+        type: "GENERAL",
+        title: `[ADMISSION] New student admitted — ${fullName}`,
+        message: `${fullName} has been registered with admission number ${student.admissionNo}.`,
+        link: `/dashboard/students/${student.id}`,
+      })),
+    });
+  }
+
   revalidatePath("/dashboard/students");
+  revalidatePath("/dashboard/notifications");
   return student;
 }
 
