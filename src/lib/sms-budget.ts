@@ -98,13 +98,13 @@ export async function reserveSmsBudget(
     where: { month },
     select: { reservedKobo: true },
   });
-  const reservedKobo = current?.reservedKobo || 0;
+  const totalReservedKobo = current?.reservedKobo || 0;
   if (reservation.count !== 1) {
     return {
       allowed: false,
       month,
       requiredKobo,
-      remainingKobo: Math.max(0, monthlyBudgetKobo - reservedKobo),
+      remainingKobo: Math.max(0, monthlyBudgetKobo - totalReservedKobo),
       budgetKobo: monthlyBudgetKobo,
     };
   }
@@ -112,7 +112,7 @@ export async function reserveSmsBudget(
     allowed: true,
     month,
     reservedKobo: requiredKobo,
-    remainingKobo: Math.max(0, monthlyBudgetKobo - reservedKobo),
+    remainingKobo: Math.max(0, monthlyBudgetKobo - totalReservedKobo),
     budgetKobo: monthlyBudgetKobo,
   };
 }
