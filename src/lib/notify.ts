@@ -9,6 +9,7 @@
 
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
+import { sendTermiiSms, sendTermiiBulkSms } from "@/lib/termii-sms";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -98,6 +99,11 @@ export async function sendEmail(opts: {
 // ─────────────────────────────────────────────
 
 export async function sendSms(opts: { to: string; message: string }) {
+  const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
+  if (smsProvider === "termii") return sendTermiiSms(opts);
+  if (smsProvider !== "africastalking") {
+    return { ok: false, skipped: true, error: `Unsupported SMS_PROVIDER: ${smsProvider}` };
+  }
   const apiKey = process.env.AT_API_KEY;
   const username = process.env.AT_USERNAME;
 
@@ -161,6 +167,11 @@ export function normalizeNgPhone(raw?: string | null): string | null {
  * approved) it is used as the sender name.
  */
 export async function sendBulkSms(opts: { numbers: string[]; message: string }) {
+  const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
+  if (smsProvider === "termii") return sendTermiiBulkSms(opts);
+  if (smsProvider !== "africastalking") {
+    return { ok: false as const, skipped: true, sent: 0, failed: opts.numbers.length, errors: [`Unsupported SMS_PROVIDER: ${smsProvider}`] };
+  }
   const apiKey = process.env.AT_API_KEY;
   const username = process.env.AT_USERNAME;
   if (!apiKey || !username) {
