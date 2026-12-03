@@ -57,15 +57,15 @@ const CATEGORY_META: Record<
     ring: "ring-2 ring-rose-400",
   },
   TEACHER_ATTENDANCE: {
-    label: "Teachers attendance",
+    label: "Teachers' attendance",
     description: "Teacher and staff attendance alerts",
     icon: UserCheck,
     tint: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
     ring: "ring-2 ring-violet-400",
   },
   PAYMENT: {
-    label: "Payments",
-    description: "Payments received and fee reminders",
+    label: "School fees payment",
+    description: "Tuition, levies and other school-fee payments",
     icon: Wallet,
     tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
     ring: "ring-2 ring-emerald-400",
