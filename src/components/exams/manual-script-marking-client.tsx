@@ -78,11 +78,16 @@ export function ManualScriptMarkingClient({ exams, classes }: {
           const objective = objectiveScores[key] ?? "";
           const theory = theoryScores[key] ?? "";
           if (objective.trim() !== "" || theory.trim() !== "") {
+            const maximum = grid.maxima[subject.id] ?? { objective: 0, theory: 0 };
             entries.push({
               studentId: student.id,
               subjectId: subject.id,
-              objectiveScore: objective.trim() === "" ? 0 : Number(objective),
-              theoryScore: theory.trim() === "" ? 0 : Number(theory),
+              ...(maximum.objective === 0
+                ? { objectiveScore: 0 }
+                : objective.trim() !== "" ? { objectiveScore: Number(objective) } : {}),
+              ...(maximum.theory === 0
+                ? { theoryScore: 0 }
+                : theory.trim() !== "" ? { theoryScore: Number(theory) } : {}),
             });
           }
         }
