@@ -131,6 +131,7 @@ model User {
   student                        Student?
   parent                         Parent?
   notifications                  Notification[]
+  notificationPreferences        NotificationPreference[]
   materials                      TeachingMaterial[]
   libraryItems                   LibraryItem[]
   paymentsReceived               Payment[]
@@ -452,6 +453,22 @@ model LibraryItem {
 
 // ───────── NOTIFICATIONS / ALERTS ─────────
 
+
+// Per-user notification channel preferences. Missing rows use safe defaults.
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  channel   String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, category, channel])
+  @@index([userId])
+}
+
 model Notification {
   id        String           @id @default(cuid())
   userId    String
@@ -464,6 +481,35 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId, isRead])
+}
+
+// External delivery audit trail. Recipient identifiers are hashed/masked;
+// message bodies and credentials are deliberately not stored.
+model NotificationDeliveryLog {
+  id                String   @id @default(cuid())
+  channel           String   // EMAIL | SMS
+  category          String
+  recipientHash     String
+  recipientMasked   String?
+  provider          String
+  status            String   // ACCEPTED | FAILED | SKIPPED
+  providerMessageId String?
+  error             String?
+  segments          Int      @default(1)
+  estimatedCostKobo Int      @default(0)
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt, channel])
+  @@index([category, createdAt])
+  @@index([recipientHash])
+}
+
+// Monthly SMS spend reservations. A single row per Nigeria-local month lets
+// PostgreSQL atomically enforce the hard cap across concurrent send requests.
+model SmsBudgetUsage {
+  month       String   @id // YYYY-MM in Africa/Lagos
+  reservedKobo Int    @default(0)
+  updatedAt   DateTime @updatedAt
 }
 
 // ───────── EXAMS & RESULTS ─────────

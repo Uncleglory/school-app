@@ -71,12 +71,80 @@ export async function publishExam(examId: string) {
     throw new Error("Only admins can publish results");
   }
 
-  await db.exam.update({
-    where: { id: examId },
-    data: { isPublished: true },
-  });
+  // Publish and create missing recipient alerts in one transaction. If alert
+  // creation fails, the transaction rolls back; a retry can safely complete it.
+  // Re-publishing also reconciles missing alerts instead of silently skipping
+  // them just because isPublished was already set on an earlier attempt.
+  const exam = await db.$transaction(async (tx) => {
+    const current = await tx.exam.findUnique({
+      where: { id: examId },
+      select: { id: true, name: true },
+    });
+    if (!current) throw new Error("Exam not found");
+
+    await tx.exam.update({
+      where: { id: examId },
+      data: { isPublished: true },
+    });
+
+    const resultRows = await tx.examResult.findMany({
+      where: { examId },
+      select: {
+        student: {
+          select: {
+            id: true,
+            userId: true,
+            firstName: true,
+            lastName: true,
+            guardians: { select: { parent: { select: { userId: true } } } },
+          },
+        },
+      },
+    });
+
+    const recipients = new Map<string, string>();
+    for (const row of resultRows) {
+      const studentName = `${row.student.firstName} ${row.student.lastName}`;
+      if (row.student.userId) recipients.set(row.student.userId, studentName);
+      for (const guardian of row.student.guardians) {
+        recipients.set(guardian.parent.userId, studentName);
+      }
+    }
+
+    if (recipients.size) {
+      const title = `[EXAM_RESULT] Results published — ${current.name}`;
+      const link = `/dashboard/my-children?exam=${current.id}`;
+      const existing = await tx.notification.findMany({
+        where: {
+          userId: { in: Array.from(recipients.keys()) },
+          type: "GENERAL",
+          title,
+          link,
+        },
+        select: { userId: true },
+      });
+      const alreadyNotified = new Set(existing.map((item) => item.userId));
+      const missing = Array.from(recipients, ([userId, studentName]) => ({ userId, studentName }))
+        .filter((item) => !alreadyNotified.has(item.userId));
+
+      if (missing.length) {
+        await tx.notification.createMany({
+          data: missing.map(({ userId, studentName }) => ({
+            userId,
+            type: "GENERAL" as const,
+            title,
+            message: `The results for ${current.name} are now available for ${studentName}. Please sign in to view the report.`,
+            link,
+          })),
+        });
+      }
+    }
+    return current;
+  }, { isolationLevel: "Serializable" });
 
   revalidatePath("/dashboard/exams");
+  revalidatePath("/dashboard/notifications");
+  return exam;
 }
 
 // ─────────────────────────────────────────────
