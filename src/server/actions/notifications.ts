@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { getSmsBudgetSnapshot } from "@/lib/sms-budget";
 import { NotificationType, Role, Prisma } from "@prisma/client";
 import {
   CATEGORY_TYPES,
@@ -335,7 +336,7 @@ export async function getNotificationDeliveryHistory() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, monthly] = await Promise.all([
+  const [items, monthly, smsBudget] = await Promise.all([
     db.notificationDeliveryLog.findMany({
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -358,6 +359,7 @@ export async function getNotificationDeliveryHistory() {
       _sum: { segments: true, estimatedCostKobo: true },
       _count: { _all: true },
     }),
+    getSmsBudgetSnapshot(),
   ]);
 
   return {
@@ -366,7 +368,8 @@ export async function getNotificationDeliveryHistory() {
       acceptedSmsMessages: monthly._count._all,
       smsSegments: monthly._sum.segments || 0,
       estimatedCostKobo: monthly._sum.estimatedCostKobo || 0,
-      costConfigured: Number.parseInt(process.env.SMS_COST_PER_SEGMENT_KOBO || "0", 10) > 0,
+      costConfigured: true,
     },
+    budget: smsBudget,
   };
 }
