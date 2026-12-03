@@ -9,7 +9,8 @@
 
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
-import { sendTermiiSms, sendTermiiBulkSms } from "@/lib/termii-sms";
+import { getTermiiConfig, sendTermiiSms, sendTermiiBulkSms } from "@/lib/termii-sms";
+import { estimateSmsSegments, reserveSmsBudget } from "@/lib/sms-budget";
 import { recordNotificationDelivery } from "@/lib/notification-delivery-log";
 import { db } from "@/lib/db";
 
@@ -145,8 +146,20 @@ export async function sendSms(opts: { to: string; message: string; category?: st
   }
   const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
   if (smsProvider === "termii") {
-    const result = await sendTermiiSms(opts);
-    await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "termii", status: result.ok ? "ACCEPTED" : result.skipped ? "SKIPPED" : "FAILED", providerMessageId: result.id, error: result.error, segments: estimateSmsSegments(opts.message) });
+    const termiiConfig = getTermiiConfig();
+    if (!termiiConfig.config) {
+      await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "termii", status: "SKIPPED", error: termiiConfig.error });
+      return { ok: false, skipped: true, error: termiiConfig.error };
+    }
+    const segments = estimateSmsSegments(opts.message);
+    const reservation = await reserveSmsBudget(1, segments);
+    if (!reservation.allowed) {
+      const error = `Monthly SMS budget reached. Required ₦${(reservation.requiredKobo / 100).toFixed(2)}; remaining ₦${(reservation.remainingKobo / 100).toFixed(2)}.`;
+      await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "sms-budget", status: "SKIPPED", error, segments });
+      return { ok: false, skipped: true, budgetExceeded: true, error };
+    }
+    const result = await sendTermiiSms(opts, termiiConfig);
+    await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "termii", status: result.ok ? "ACCEPTED" : result.skipped ? "SKIPPED" : "FAILED", providerMessageId: result.id, error: result.error, segments });
     return result;
   }
   if (smsProvider !== "africastalking") {
@@ -160,6 +173,14 @@ export async function sendSms(opts: { to: string; message: string; category?: st
     await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "africastalking", status: "SKIPPED", error: "SMS provider not configured" });
     console.log("[sms skipped – no AT_API_KEY/AT_USERNAME]", opts.to);
     return { ok: false, skipped: true };
+  }
+
+  const segments = estimateSmsSegments(opts.message);
+  const reservation = await reserveSmsBudget(1, segments);
+  if (!reservation.allowed) {
+    const error = `Monthly SMS budget reached. Required ₦${(reservation.requiredKobo / 100).toFixed(2)}; remaining ₦${(reservation.remainingKobo / 100).toFixed(2)}.`;
+    await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "sms-budget", status: "SKIPPED", error, segments });
+    return { ok: false, skipped: true, budgetExceeded: true, error };
   }
 
   // Normalize phone to international format if needed
@@ -221,7 +242,18 @@ export function normalizeNgPhone(raw?: string | null): string | null {
  */
 export async function sendBulkSms(opts: { numbers: string[]; message: string }) {
   const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
-  if (smsProvider === "termii") return sendTermiiBulkSms(opts);
+  if (smsProvider === "termii") {
+    const termiiConfig = getTermiiConfig();
+    if (!termiiConfig.config) {
+      return { ok: false as const, skipped: true, sent: 0, failed: opts.numbers.length, errors: [termiiConfig.error || "Termii is not configured."] };
+    }
+    const uniqueRecipients = Array.from(new Set(opts.numbers.map((number) => number.trim()).filter(Boolean)));
+    const reservation = await reserveSmsBudget(uniqueRecipients.length, estimateSmsSegments(opts.message));
+    if (!reservation.allowed) {
+      return { ok: false as const, skipped: true, budgetExceeded: true, sent: 0, failed: opts.numbers.length, errors: [`Monthly SMS budget reached. Remaining ₦${(reservation.remainingKobo / 100).toFixed(2)}.`] };
+    }
+    return sendTermiiBulkSms(opts, termiiConfig);
+  }
   if (smsProvider !== "africastalking") {
     return { ok: false as const, skipped: true, sent: 0, failed: opts.numbers.length, errors: [`Unsupported SMS_PROVIDER: ${smsProvider}`] };
   }
@@ -229,6 +261,11 @@ export async function sendBulkSms(opts: { numbers: string[]; message: string }) 
   const username = process.env.AT_USERNAME;
   if (!apiKey || !username) {
     return { ok: false as const, skipped: true, sent: 0, failed: opts.numbers.length, errors: ["SMS is not set up (AT_API_KEY / AT_USERNAME missing)."] };
+  }
+
+  const reservation = await reserveSmsBudget(opts.numbers.length, estimateSmsSegments(opts.message));
+  if (!reservation.allowed) {
+    return { ok: false as const, skipped: true, budgetExceeded: true, sent: 0, failed: opts.numbers.length, errors: [`Monthly SMS budget reached. Remaining ₦${(reservation.remainingKobo / 100).toFixed(2)}.`] };
   }
 
   let sent = 0;
