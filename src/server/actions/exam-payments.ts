@@ -241,6 +241,29 @@ export async function saveExamRegistration(input: {
       paid3At: at[2],
     },
   });
+
+  // Notify authorised finance users only when a recorded instalment increases.
+  const previousPaid = old.reduce((sum, value) => sum + value, 0);
+  if (total > previousPaid) {
+    const recipients = await db.user.findMany({
+      where: { role: { in: ["ADMIN", "ACCOUNTANT"] }, isActive: true },
+      select: { id: true },
+    });
+    const delta = total - previousPaid;
+    const message = `${candidateName} recorded an examination payment of ₦${delta.toLocaleString("en-NG")} for ${cur.exam} ${cur.examYear}. Total paid: ₦${total.toLocaleString("en-NG")}.`;
+    if (recipients.length) {
+      await db.notification.createMany({
+        data: recipients.map((user) => ({
+          userId: user.id,
+          type: "GENERAL",
+          title: `[EXAM_PAYMENT] Examination payment received — ${candidateName}`,
+          message,
+          link: "/dashboard/exam-payments",
+        })),
+      });
+    }
+  }
+
   revalidatePath("/dashboard/exam-payments", "layout");
   return {};
 }
