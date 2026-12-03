@@ -332,9 +332,15 @@ export async function getNotificationDeliveryHistory() {
     throw new Error("Unauthorized");
   }
 
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  // Use the same Africa/Lagos calendar month as the SMS budget.
+  const monthParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = Number(monthParts.find((part) => part.type === "year")?.value);
+  const month = Number(monthParts.find((part) => part.type === "month")?.value);
+  const monthStart = new Date(Date.UTC(year, month - 1, 1) - 60 * 60 * 1000);
 
   const [items, monthly, smsBudget] = await Promise.all([
     db.notificationDeliveryLog.findMany({
@@ -368,7 +374,7 @@ export async function getNotificationDeliveryHistory() {
       acceptedSmsMessages: monthly._count._all,
       smsSegments: monthly._sum.segments || 0,
       estimatedCostKobo: monthly._sum.estimatedCostKobo || 0,
-      costConfigured: true,
+      costConfigured: Number.parseInt(process.env.SMS_COST_PER_SEGMENT_KOBO || "0", 10) > 0,
     },
     budget: smsBudget,
   };
