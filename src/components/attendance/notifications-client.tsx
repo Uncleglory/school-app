@@ -51,31 +51,73 @@ const CATEGORY_META: Record<
 > = {
   STUDENT_ATTENDANCE: {
     label: "Student attendance",
-    description: "Absent and late alerts for students",
+    description: "Absence and lateness alerts for students",
     icon: Users,
     tint: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
     ring: "ring-2 ring-rose-400",
   },
   TEACHER_ATTENDANCE: {
     label: "Teachers' attendance",
-    description: "Teacher and staff attendance alerts",
+    description: "Teacher attendance and punctuality alerts",
     icon: UserCheck,
     tint: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
     ring: "ring-2 ring-violet-400",
   },
-  PAYMENT: {
+  SCHOOL_FEES: {
     label: "School fees payment",
-    description: "Tuition, levies and other school-fee payments",
+    description: "Tuition, levies and other school fees",
     icon: Wallet,
     tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
     ring: "ring-2 ring-emerald-400",
   },
-  OTHER: {
-    label: "Other notifications",
-    description: "Library, general notices and everything else",
-    icon: Bell,
+  EXAM_PAYMENTS: {
+    label: "Examination payments",
+    description: "WAEC, NECO, BECE and other examination fees",
+    icon: Wallet,
+    tint: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+    ring: "ring-2 ring-amber-400",
+  },
+  EXAM_RESULTS: {
+    label: "Examinations and results",
+    description: "Exam schedules and published results",
+    icon: ClipboardCheck,
+    tint: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300",
+    ring: "ring-2 ring-indigo-400",
+  },
+  ADMISSIONS: {
+    label: "Admissions",
+    description: "New student admission activity",
+    icon: UserCheck,
+    tint: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
+    ring: "ring-2 ring-cyan-400",
+  },
+  STAFF: {
+    label: "Staff notifications",
+    description: "Staff updates and administrative notices",
+    icon: Users,
+    tint: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300",
+    ring: "ring-2 ring-fuchsia-400",
+  },
+  ANNOUNCEMENTS: {
+    label: "General announcements",
+    description: "School-wide and targeted announcements",
+    icon: BellRing,
     tint: "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
     ring: "ring-2 ring-sky-400",
+  },
+  EMERGENCY: {
+    label: "Emergency alerts",
+    description: "Urgent safety and operational alerts",
+    icon: BellRing,
+    tint: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+    ring: "ring-2 ring-red-400",
+  },
+  OTHER: {
+    label: "Other notifications",
+    description: "Library reminders and other system messages",
+    icon: Bell,
+    tint: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
+    ring: "ring-2 ring-slate-400",
   },
 };
 
@@ -110,7 +152,7 @@ export function NotificationsClient({
 
   const categories = CATEGORY_ORDER.filter((c) => showPayments || c !== "PAYMENT");
   const groups = categories.map((category) => {
-    const items = notifications.filter((item) => categoryOf(item.type) === category);
+    const items = notifications.filter((item) => categoryOf(item.type, item.title) === category);
     return {
       category,
       items,
@@ -271,7 +313,7 @@ export function NotificationsClient({
           <div
             className={cn(
               "grid grid-cols-2 gap-3",
-              categories.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+              categories.length <= 4 ? "lg:grid-cols-4" : "lg:grid-cols-5"
             )}
           >
             {groups.map((group) => {
