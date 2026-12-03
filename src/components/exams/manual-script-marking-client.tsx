@@ -23,6 +23,8 @@ export function ManualScriptMarkingClient({ exams, classes }: {
   const [finalScores, setFinalScores] = useState<Record<string, string>>({});
   const [objectiveScores, setObjectiveScores] = useState<Record<string, string>>({});
   const [theoryScores, setTheoryScores] = useState<Record<string, string>>({});
+  const [maxObj, setMaxObj] = useState("30");
+  const [maxTheory, setMaxTheory] = useState("70");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -53,10 +55,8 @@ export function ManualScriptMarkingClient({ exams, classes }: {
     );
   }, [grid, query]);
 
-  const splitAvailable = !!grid && grid.subjects.some((subject) => {
-    const maximum = grid.maxima[subject.id];
-    return !!maximum && maximum.objective + maximum.theory > 0;
-  });
+  const splitAvailable = !!grid;
+  const splitMax = { objective: Number(maxObj) || 0, theory: Number(maxTheory) || 0 };
 
   function save() {
     if (!grid) return;
@@ -81,7 +81,7 @@ export function ManualScriptMarkingClient({ exams, classes }: {
           const objective = objectiveScores[key] ?? "";
           const theory = theoryScores[key] ?? "";
           if (objective.trim() !== "" || theory.trim() !== "") {
-            const maximum = grid.maxima[subject.id] ?? { objective: 0, theory: 0 };
+            const maximum = splitMax;
             entries.push({
               studentId: student.id,
               subjectId: subject.id,
@@ -105,12 +105,21 @@ export function ManualScriptMarkingClient({ exams, classes }: {
     setMessage(null);
     startTransition(async () => {
       try {
-        const result = await saveManualScriptMarks({ examId: grid.exam.id, classId, mode, entries });
+        const result = await saveManualScriptMarks({
+          examId: grid.exam.id,
+          classId,
+          mode,
+          ...(mode === "SPLIT" ? { maxObjective: splitMax.objective, maxTheory: splitMax.theory } : {}),
+          entries,
+        });
         setMessage({ text: "Successfully saved " + result.saved + " subject scores. The result register and report cards have been updated.", ok: true });
         const refreshed = await getManualMarkingGrid(examId, classId);
         setGrid(refreshed);
         if (mode === "FINAL") {
           setFinalScores(Object.fromEntries(Object.entries(refreshed.saved).map(([key, score]) => [key, String(score)])));
+        } else {
+          setObjectiveScores({});
+          setTheoryScores({});
         }
       } catch (error) {
         setMessage({ text: error instanceof Error ? error.message : "Could not save the scores.", ok: false });
@@ -198,13 +207,25 @@ export function ManualScriptMarkingClient({ exams, classes }: {
                     <span className="mt-1 block text-xs text-muted-foreground">Enter both hand-marked sections; the app calculates the percentage out of 100.</span>
                   </button>
                 </div>
-                {!splitAvailable && <p className="mt-2 text-xs text-amber-700">Split entry is unavailable because this exam/class has no objective or theory question marks configured. Direct final score remains available.</p>}
               </div>
 
               {mode === "SPLIT" && (
-                <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-                  <Calculator className="mt-0.5 h-4 w-4 shrink-0" />
-                  Maximum objective and theory marks are read from the question paper already stored for this exam and class. The app converts the combined mark to a percentage out of 100.
+                <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+                  <div className="flex items-start gap-2">
+                    <Calculator className="mt-0.5 h-4 w-4 shrink-0" />
+                    Set the maximum marks once, then type the objective and theory marks for each student. The total is added up automatically and saved as the result for Results, analysis and report cards.
+                  </div>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Objective is out of</Label>
+                      <Input type="number" min={0} step="0.01" value={maxObj} onChange={(event) => setMaxObj(event.target.value)} className="w-24 bg-white text-center tabular-nums" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Theory is out of</Label>
+                      <Input type="number" min={0} step="0.01" value={maxTheory} onChange={(event) => setMaxTheory(event.target.value)} className="w-24 bg-white text-center tabular-nums" />
+                    </div>
+                    <p className="pb-2 font-semibold">Total: {splitMax.objective + splitMax.theory}</p>
+                  </div>
                 </div>
               )}
 
@@ -224,7 +245,7 @@ export function ManualScriptMarkingClient({ exams, classes }: {
                         {grid.subjects.map((subject) => (
                           <th key={subject.id} className="min-w-36 px-3 py-3 text-center">
                             {subject.name}
-                            {mode === "SPLIT" && <span className="mt-1 block normal-case text-[10px] font-normal">{grid.maxima[subject.id]?.objective ?? 0} obj + {grid.maxima[subject.id]?.theory ?? 0} theory</span>}
+                            {mode === "SPLIT" && <span className="mt-1 block normal-case text-[10px] font-normal">{splitMax.objective} obj + {splitMax.theory} theory</span>}
                           </th>
                         ))}
                         <th className="min-w-24 px-3 py-3 text-center">Saved result</th>
@@ -239,16 +260,26 @@ export function ManualScriptMarkingClient({ exams, classes }: {
                           </td>
                           {grid.subjects.map((subject) => {
                             const key = student.id + ":" + subject.id;
-                            const maximum = grid.maxima[subject.id] ?? { objective: 0, theory: 0 };
+                            const maximum = splitMax;
+                            const objText = objectiveScores[key] ?? "";
+                            const theoryText = theoryScores[key] ?? "";
+                            const rowTotal = Number(objText) + Number(theoryText);
+                            const maxTotal = maximum.objective + maximum.theory;
                             return (
                               <td key={subject.id} className="px-2 py-2 text-center">
                                 {mode === "FINAL" ? (
                                   <Input type="number" min={0} max={100} step="0.01" inputMode="decimal" value={finalScores[key] ?? ""} onChange={(event) => setFinalScores((current) => ({ ...current, [key]: event.target.value }))} aria-label={student.name + " " + subject.name + " final score"} placeholder="/100" className="mx-auto w-24 text-center tabular-nums" />
                                 ) : (
-                                  <div className="flex min-w-36 items-center justify-center gap-1">
+                                  <div className="min-w-36"><div className="flex items-center justify-center gap-1">
                                     <Input type="number" min={0} max={maximum.objective} step="0.01" inputMode="decimal" disabled={maximum.objective === 0} value={objectiveScores[key] ?? ""} onChange={(event) => setObjectiveScores((current) => ({ ...current, [key]: event.target.value }))} aria-label={student.name + " " + subject.name + " objective score"} placeholder={"/" + maximum.objective} className="w-16 px-1 text-center tabular-nums" />
                                     <span className="text-muted-foreground">+</span>
                                     <Input type="number" min={0} max={maximum.theory} step="0.01" inputMode="decimal" disabled={maximum.theory === 0} value={theoryScores[key] ?? ""} onChange={(event) => setTheoryScores((current) => ({ ...current, [key]: event.target.value }))} aria-label={student.name + " " + subject.name + " theory score"} placeholder={"/" + maximum.theory} className="w-16 px-1 text-center tabular-nums" />
+                                  </div>
+                                  {(objText.trim() !== "" || theoryText.trim() !== "") && (
+                                    <p className="mt-1 text-[11px] font-semibold tabular-nums text-indigo-700">
+                                      = {Math.round(rowTotal * 100) / 100} / {maxTotal}{maxTotal > 0 ? " (" + Math.round((rowTotal / maxTotal) * 10000) / 100 + "%)" : ""}
+                                    </p>
+                                  )}
                                   </div>
                                 )}
                               </td>
