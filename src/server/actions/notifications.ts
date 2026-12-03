@@ -372,13 +372,16 @@ export async function getNotificationDeliveryHistory() {
     getSmsBudgetSnapshot(),
   ]);
 
+  const configuredSegmentCost = Number(process.env.SMS_COST_PER_SEGMENT_KOBO || "");
+  const costConfigured = Number.isSafeInteger(configuredSegmentCost) && configuredSegmentCost > 0;
+
   return {
     items,
     monthToDate: {
       acceptedSmsMessages: monthly._count._all,
       smsSegments: monthly._sum.segments || 0,
       estimatedCostKobo: monthly._sum.estimatedCostKobo || 0,
-      costConfigured: true,
+      costConfigured,
     },
     budget: smsBudget,
   };
