@@ -12,7 +12,7 @@ export function getSmsBudgetConfig(env: Record<string, string | undefined> = pro
   return {
     monthlyBudgetKobo: positiveInteger(env.SMS_MONTHLY_BUDGET_KOBO, DEFAULT_MONTHLY_BUDGET_KOBO),
     costPerSegmentKobo: positiveInteger(
-      env.SMS_BUDGET_COST_PER_SEGMENT_KOBO || env.SMS_COST_PER_SEGMENT_KOBO,
+      env.SMS_BUDGET_COST_PER_SEGMENT_KOBO,
       DEFAULT_COST_PER_SEGMENT_KOBO,
     ),
   };
