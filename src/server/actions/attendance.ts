@@ -240,6 +240,11 @@ export async function markStaffAttendance(data: {
   }
 
   const attendanceDate = new Date(data.date);
+  const previous = await db.staffAttendance.findUnique({
+    where: { staffId_date: { staffId: data.staffId, date: attendanceDate } },
+    select: { status: true },
+  });
+  const statusChanged = !previous || previous.status !== data.status;
 
   const record = await db.staffAttendance.upsert({
     where: {
@@ -270,7 +275,7 @@ export async function markStaffAttendance(data: {
   });
 
   // Alert Admins on staff absence/late
-  if (data.status === "ABSENT" || data.status === "LATE") {
+  if (statusChanged && (data.status === "ABSENT" || data.status === "LATE")) {
     const staffName = `${record.staff.user.firstName} ${record.staff.user.lastName}`;
     const statusLabel = data.status === "ABSENT" ? "absent" : "late";
 
