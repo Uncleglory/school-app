@@ -191,8 +191,14 @@ export async function saveManualScriptMarks(input: {
       if (!max || max.objective + max.theory <= 0) {
         throw new Error("Split marking is only available for subjects with objective/theory question marks set up.");
       }
-      const objective = Number(entry.objectiveScore ?? 0);
-      const theory = Number(entry.theoryScore ?? 0);
+      if (max.objective > 0 && entry.objectiveScore === undefined) {
+        throw new Error("Enter the objective mark before saving this split score.");
+      }
+      if (max.theory > 0 && entry.theoryScore === undefined) {
+        throw new Error("Enter the theory mark before saving this split score.");
+      }
+      const objective = max.objective === 0 ? 0 : Number(entry.objectiveScore);
+      const theory = max.theory === 0 ? 0 : Number(entry.theoryScore);
       if (!Number.isFinite(objective) || objective < 0 || objective > max.objective) {
         throw new Error(`Objective score must be between 0 and ${max.objective} for this subject.`);
       }
