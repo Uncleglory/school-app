@@ -321,3 +321,52 @@ export async function saveMyNotificationPreferences(
   revalidatePath("/dashboard");
   return { saved: updates.length };
 }
+
+
+/** Admin-only delivery audit. ACCEPTED means the provider accepted the request,
+ * not that the recipient's handset/mailbox confirmed final delivery. */
+export async function getNotificationDeliveryHistory() {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorized");
+  }
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const [items, monthly] = await Promise.all([
+    db.notificationDeliveryLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        channel: true,
+        category: true,
+        recipientMasked: true,
+        provider: true,
+        status: true,
+        providerMessageId: true,
+        error: true,
+        segments: true,
+        estimatedCostKobo: true,
+        createdAt: true,
+      },
+    }),
+    db.notificationDeliveryLog.aggregate({
+      where: { channel: "SMS", status: "ACCEPTED", createdAt: { gte: monthStart } },
+      _sum: { segments: true, estimatedCostKobo: true },
+      _count: { _all: true },
+    }),
+  ]);
+
+  return {
+    items,
+    monthToDate: {
+      acceptedSmsMessages: monthly._count._all,
+      smsSegments: monthly._sum.segments || 0,
+      estimatedCostKobo: monthly._sum.estimatedCostKobo || 0,
+      costConfigured: Number.parseInt(process.env.SMS_COST_PER_SEGMENT_KOBO || "0", 10) > 0,
+    },
+  };
+}
