@@ -377,14 +377,8 @@ export async function recordPayment(data: {
         link: `/dashboard/fees?invoice=${invoice.id}`,
       },
     });
-    notifyPayment({
-      recipientEmail: admin.email,
-      recipientPhone: admin.phone,
-      studentName,
-      amount: amountStr,
-      receiptNo,
-      balance: balanceStr,
-    }).catch(() => {});
+    // No email or SMS to the admins for each payment: the daily summary email (2pm)
+    // and the Fees page already show what was collected. The in-app alert above stays.
   }
 
   revalidatePath("/dashboard/fees");
