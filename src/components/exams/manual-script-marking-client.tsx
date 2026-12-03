@@ -73,7 +73,10 @@ export function ManualScriptMarkingClient({ exams, classes }: {
         const key = student.id + ":" + subject.id;
         if (mode === "FINAL") {
           const raw = finalScores[key] ?? "";
-          if (raw.trim() !== "") entries.push({ studentId: student.id, subjectId: subject.id, finalScore: Number(raw) });
+          const savedScore = grid.saved[key];
+          if (raw.trim() !== "" && (savedScore === undefined || Number(raw) !== savedScore)) {
+            entries.push({ studentId: student.id, subjectId: subject.id, finalScore: Number(raw) });
+          }
         } else {
           const objective = objectiveScores[key] ?? "";
           const theory = theoryScores[key] ?? "";
@@ -116,7 +119,11 @@ export function ManualScriptMarkingClient({ exams, classes }: {
   }
 
   const enteredCount = mode === "FINAL"
-    ? Object.values(finalScores).filter((value) => value.trim() !== "").length
+    ? grid
+      ? Object.entries(finalScores).filter(([key, value]) =>
+          value.trim() !== "" && (grid.saved[key] === undefined || Number(value) !== grid.saved[key])
+        ).length
+      : 0
     : grid
       ? grid.students.reduce((count, student) => count + grid.subjects.filter((subject) => {
           const key = student.id + ":" + subject.id;
@@ -260,7 +267,7 @@ export function ManualScriptMarkingClient({ exams, classes }: {
                 </div>
               )}
               <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">Blank entries are left untouched. Saving a score replaces that student&apos;s previous score for the same exam and subject. Existing results are not deleted.</p>
+                <p className="text-xs text-muted-foreground">Only changed final scores and entered split scores are submitted. Existing marks remain untouched unless you change them.</p>
                 <Button onClick={save} disabled={pending || enteredCount === 0} className="min-w-40">
                   <Save className="mr-2 h-4 w-4" /> {pending ? "Saving marks..." : "Save marks"}
                 </Button>
