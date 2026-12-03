@@ -19,7 +19,8 @@
     "test:voice-agent": "tsx --test tests/voice-agent.test.ts tests/voice-pages.test.ts",
     "test:exam-pictures": "tsx --test tests/exam-pictures.test.ts tests/lower-theory-visual-coverage.test.ts tests/lower-theory-picture-relevance.test.ts",
     "test:termii-sms": "tsx --test tests/termii-sms.test.ts",
-    "test:sms-budget": "tsx --test tests/sms-budget.test.ts"
+    "test:sms-budget": "tsx --test tests/sms-budget.test.ts",
+    "test:notification-categories": "tsx --test tests/notification-categories.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",
