@@ -56,6 +56,17 @@ export default async function ExamsPage() {
         }]
       : []),
     {
+      href: "/dashboard/exams/manual-marking",
+      title: "Manual Script Marking",
+      eyebrow: "PHYSICAL PAPER · ENTER MARKS",
+      description: "Enter scores after marking printed scripts. Choose direct final marks or separate objective and theory marks with automatic totals.",
+      action: "Open manual marking",
+      icon: ClipboardList,
+      theme: "from-[#155e75] to-[#0e7490]",
+      iconTone: "bg-white/15 text-white",
+      accent: "text-[#d5f5ff]",
+    },
+    {
       href: "/dashboard/quick-mark",
       title: "Quick Mark",
       eyebrow: "FAST · ACCURATE · CONTROLLED",
@@ -79,7 +90,7 @@ export default async function ExamsPage() {
           </div>
           <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Exams</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-white/75 sm:text-base">
-            Four connected examination tools in one organised workspace. Manage questions, import papers, print examinations and mark objective scripts.
+            Five connected examination tools in one organised workspace. Manage papers, enter marks from physical scripts, use optional objective auto-marking and keep results organised.
           </p>
           <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white/85">
             <ShieldCheck className="h-4 w-4 text-emerald-300" /> Existing examination records, marking workflows and role permissions are preserved
