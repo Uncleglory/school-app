@@ -49,6 +49,11 @@ function nigeriaMonthKey(now = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** Start of the current Nigeria-local calendar month as a UTC Date instant. */
+export function getNigeriaMonthStart(now = new Date()): Date {
+  return new Date(`${nigeriaMonthKey(now)}-01T00:00:00+01:00`);
+}
+
 export type SmsBudgetReservation =
   | { allowed: true; month: string; reservedKobo: number; remainingKobo: number; budgetKobo: number }
   | { allowed: false; month: string; requiredKobo: number; remainingKobo: number; budgetKobo: number };
