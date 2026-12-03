@@ -36,6 +36,8 @@ jobs:
         run: npm run test:termii-sms --if-present
       - name: SMS budget tests
         run: npm run test:sms-budget --if-present
+      - name: Notification category tests
+        run: npm run test:notification-categories
       - name: ESLint changed examination files
         run: >-
           npx eslint
@@ -62,3 +64,13 @@ jobs:
           src/components/exams/question-picture.tsx
           tests/exam-pictures.test.ts
           tests/lower-theory-visual-coverage.test.ts
+          src/lib/notification-categories.ts
+          src/lib/sms-budget.ts
+          src/lib/termii-sms.ts
+          src/lib/notification-delivery-log.ts
+          src/server/actions/notifications.ts
+          src/server/actions/attendance.ts
+          src/components/attendance/notifications-client.tsx
+          src/components/attendance/notification-preferences-client.tsx
+          'src/app/(dashboard)/dashboard/notifications/page.tsx'
+          'src/app/(dashboard)/dashboard/notifications/budget/page.tsx'
