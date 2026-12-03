@@ -2,9 +2,9 @@ name: Validate school app
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, preview/glory-schools]
   push:
-    branches: [main]
+    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, feat/notification-sms-budget-cap, preview/glory-schools]
 
 jobs:
   validate:
@@ -32,6 +32,10 @@ jobs:
         run: npm run test:exam-permissions
       - name: Exam picture tests
         run: npm run test:exam-pictures
+      - name: Termii SMS adapter tests
+        run: npm run test:termii-sms --if-present
+      - name: SMS budget tests
+        run: npm run test:sms-budget --if-present
       - name: ESLint changed examination files
         run: >-
           npx eslint
