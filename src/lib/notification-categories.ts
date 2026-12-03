@@ -77,3 +77,9 @@ export function categoryOf(type: string, title = ""): NotificationCategory {
   }
   return "OTHER";
 }
+
+
+/** Remove internal routing markers before showing a notification title to a user. */
+export function displayNotificationTitle(title: string): string {
+  return title.replace(/^\\[(?:EXAM_PAYMENT|EXAM_RESULT|ADMISSION|STAFF|ANNOUNCEMENT|EMERGENCY)\\]\\s*/, "");
+}
