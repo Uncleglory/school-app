@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { Decimal } from "@prisma/client/runtime/library";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
+import { gradeFor } from "@/lib/quick-mark";
 
 const MARKER_ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -14,15 +15,6 @@ async function requireMarker() {
     throw new Error("You are not authorised to enter examination marks.");
   }
   return session;
-}
-
-function gradeFor(score: number) {
-  if (score >= 70) return "A";
-  if (score >= 60) return "B";
-  if (score >= 50) return "C";
-  if (score >= 45) return "D";
-  if (score >= 40) return "E";
-  return "F";
 }
 
 export async function getManualMarkingGrid(examId: string, classId: string) {
