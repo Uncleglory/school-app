@@ -242,25 +242,32 @@ export async function saveExamRegistration(input: {
     },
   });
 
-  // Notify authorised finance users only when a recorded instalment increases.
+  // Notification delivery is secondary to the financial write. A notification
+  // outage must never make a successfully saved payment appear to have failed.
   const previousPaid = old.reduce((sum, value) => sum + value, 0);
   if (total > previousPaid) {
-    const recipients = await db.user.findMany({
-      where: { role: { in: ["ADMIN", "ACCOUNTANT"] }, isActive: true },
-      select: { id: true },
-    });
-    const delta = total - previousPaid;
-    const message = `${candidateName} recorded an examination payment of ₦${delta.toLocaleString("en-NG")} for ${cur.exam} ${cur.examYear}. Total paid: ₦${total.toLocaleString("en-NG")}.`;
-    if (recipients.length) {
-      await db.notification.createMany({
-        data: recipients.map((user) => ({
-          userId: user.id,
-          type: "GENERAL",
-          title: `[EXAM_PAYMENT] Examination payment received — ${candidateName}`,
-          message,
-          link: "/dashboard/exam-payments",
-        })),
+    try {
+      const recipients = await db.user.findMany({
+        where: { role: { in: ["ADMIN", "ACCOUNTANT"] }, isActive: true },
+        select: { id: true },
       });
+      const delta = total - previousPaid;
+      const message = candidateName + " recorded an examination payment of ₦" +
+        delta.toLocaleString("en-NG") + " for " + cur.exam + " " + cur.examYear +
+        ". Total paid: ₦" + total.toLocaleString("en-NG") + ".";
+      if (recipients.length) {
+        await db.notification.createMany({
+          data: recipients.map((user) => ({
+            userId: user.id,
+            type: "GENERAL",
+            title: "[EXAM_PAYMENT] Examination payment received — " + candidateName,
+            message,
+            link: "/dashboard/exam-payments",
+          })),
+        });
+      }
+    } catch (error) {
+      console.error("[exam-payment-notification] Delivery failed after payment was saved", error);
     }
   }
 
