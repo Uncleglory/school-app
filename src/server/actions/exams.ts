@@ -71,12 +71,57 @@ export async function publishExam(examId: string) {
     throw new Error("Only admins can publish results");
   }
 
+  const exam = await db.exam.findUnique({
+    where: { id: examId },
+    select: { id: true, name: true, isPublished: true },
+  });
+  if (!exam) throw new Error("Exam not found");
+
   await db.exam.update({
     where: { id: examId },
     data: { isPublished: true },
   });
 
+  // Notify students and linked guardians once, when results are first published.
+  // Re-publishing an already published exam does not create duplicate alerts.
+  if (!exam.isPublished) {
+    const resultRows = await db.examResult.findMany({
+      where: { examId },
+      select: {
+        student: {
+          select: {
+            id: true,
+            userId: true,
+            firstName: true,
+            lastName: true,
+            guardians: { select: { parent: { select: { userId: true } } } },
+          },
+        },
+      },
+    });
+    const recipients = new Map<string, string>();
+    for (const row of resultRows) {
+      const studentName = `${row.student.firstName} ${row.student.lastName}`;
+      if (row.student.userId) recipients.set(row.student.userId, studentName);
+      for (const guardian of row.student.guardians) {
+        recipients.set(guardian.parent.userId, studentName);
+      }
+    }
+    if (recipients.size) {
+      await db.notification.createMany({
+        data: Array.from(recipients, ([userId, studentName]) => ({
+          userId,
+          type: "GENERAL" as const,
+          title: `[EXAM_RESULT] Results published — ${exam.name}`,
+          message: `The results for ${exam.name} are now available for ${studentName}. Please sign in to view the report.`,
+          link: "/dashboard/my-children",
+        })),
+      });
+    }
+  }
+
   revalidatePath("/dashboard/exams");
+  revalidatePath("/dashboard/notifications");
 }
 
 // ─────────────────────────────────────────────
