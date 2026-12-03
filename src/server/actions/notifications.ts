@@ -4,6 +4,11 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { NotificationType, Role } from "@prisma/client";
+import {
+  CATEGORY_TYPES,
+  NAMED_CATEGORY_TYPES,
+  type NotificationCategory,
+} from "@/lib/notification-categories";
 
 // Financial notification types must never reach roles that aren't
 // explicitly allowed to see money matters, even if a stray record
@@ -18,7 +23,7 @@ export async function getMyNotifications() {
   const notifications = await db.notification.findMany({
     where: { userId: session.user.id },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: 200,
   });
 
   if (FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) {
@@ -47,6 +52,31 @@ export async function markAllNotificationsRead() {
 
   await db.notification.updateMany({
     where: { userId: session.user.id, isRead: false },
+    data: { isRead: true },
+  });
+
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard");
+}
+
+// Marks every unread notification in one category as read (used by the
+// "Mark as read" button on each category section of the Notifications page).
+export async function markCategoryNotificationsRead(category: NotificationCategory) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+
+  // Payment alerts stay hidden from roles that may not see money matters.
+  if (category === "PAYMENT" && !FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) {
+    return;
+  }
+
+  const type =
+    category === "OTHER"
+      ? { notIn: NAMED_CATEGORY_TYPES }
+      : { in: CATEGORY_TYPES[category] };
+
+  await db.notification.updateMany({
+    where: { userId: session.user.id, isRead: false, type },
     data: { isRead: true },
   });
 
