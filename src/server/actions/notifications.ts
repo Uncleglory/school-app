@@ -173,7 +173,7 @@ export async function sendSchoolBroadcast(input: {
       data: recipients.map((user) => ({
         userId: user.id,
         type: "GENERAL",
-        title: \`\${prefix} \${title}\`,
+        title: `${prefix} ${title}`,
         message,
         link: "/dashboard/notifications",
       })),
