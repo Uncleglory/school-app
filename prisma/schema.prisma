@@ -483,6 +483,27 @@ model Notification {
   @@index([userId, isRead])
 }
 
+// External delivery audit trail. Recipient identifiers are hashed/masked;
+// message bodies and credentials are deliberately not stored.
+model NotificationDeliveryLog {
+  id                String   @id @default(cuid())
+  channel           String   // EMAIL | SMS
+  category          String
+  recipientHash     String
+  recipientMasked   String?
+  provider          String
+  status            String   // ACCEPTED | FAILED | SKIPPED
+  providerMessageId String?
+  error             String?
+  segments          Int      @default(1)
+  estimatedCostKobo Int      @default(0)
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt, channel])
+  @@index([category, createdAt])
+  @@index([recipientHash])
+}
+
 // ───────── EXAMS & RESULTS ─────────
 
 enum ExamType {
