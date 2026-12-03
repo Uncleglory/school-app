@@ -236,6 +236,20 @@ export async function saveManualScriptMarks(input: {
     );
   }
 
+  await db.auditLog.create({
+    data: {
+      actorId: session.user.id,
+      action: "EXAM_MANUAL_MARKS_SAVED",
+      entity: "ExamResult",
+      entityId: input.examId,
+      meta: {
+        classId: input.classId,
+        mode: input.mode,
+        scoreEntries: toSave.length,
+      },
+    },
+  });
+
   revalidatePath("/dashboard/exams");
   revalidatePath("/dashboard/results");
   revalidatePath("/dashboard/reports");
