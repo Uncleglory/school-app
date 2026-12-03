@@ -106,7 +106,7 @@ export function NotificationPreferencesClient({
         })}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Emergency alerts are always enabled. Email/SMS preferences apply to messages sent to your linked account. Parent contact details without a login continue to follow the school&apos;s existing notification rules. Your administrator-only absence voice alert is unchanged; parents do not receive voice alerts.
+        Emergency alerts are always enabled. Email/SMS preferences apply to messages sent to your linked account. Only notification types already connected to an email/SMS sender use these switches; other categories remain in-app until their external channels are added. Parent contact details without a login continue to follow the school&apos;s existing notification rules. Your administrator-only absence voice alert is unchanged; parents do not receive voice alerts.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button onClick={save} disabled={pending} className="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
