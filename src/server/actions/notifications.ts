@@ -238,22 +238,31 @@ export async function getSchoolBroadcastHistory() {
 }
 
 
-export async function getMyNotificationPreferences() {
+export type NotificationChannelPreferences = {
+  category: NotificationCategory;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+};
+
+export async function getMyNotificationPreferences(): Promise<NotificationChannelPreferences[]> {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
   const saved = await db.notificationPreference.findMany({
-    where: { userId: session.user.id, channel: "IN_APP" },
-    select: { category: true, enabled: true },
+    where: { userId: session.user.id, channel: { in: ["IN_APP", "EMAIL", "SMS"] } },
+    select: { category: true, channel: true, enabled: true },
   });
-  const values = new Map(saved.map((item) => [item.category, item.enabled]));
+  const values = new Map(saved.map((item) => [`${item.category}:${item.channel}`, item.enabled]));
   return CATEGORY_ORDER.map((category) => ({
     category,
-    enabled: category === "EMERGENCY" ? true : (values.get(category) ?? true),
+    inAppEnabled: category === "EMERGENCY" ? true : (values.get(`${category}:IN_APP`) ?? true),
+    emailEnabled: category === "EMERGENCY" ? true : (values.get(`${category}:EMAIL`) ?? true),
+    smsEnabled: category === "EMERGENCY" ? true : (values.get(`${category}:SMS`) ?? true),
   }));
 }
 
 export async function saveMyNotificationPreferences(
-  updates: Array<{ category: NotificationCategory; enabled: boolean }>,
+  updates: NotificationChannelPreferences[],
 ) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
@@ -262,19 +271,51 @@ export async function saveMyNotificationPreferences(
   }
   const seen = new Set<string>();
   for (const item of updates) {
-    if (!CATEGORY_ORDER.includes(item.category) || typeof item.enabled !== "boolean" || seen.has(item.category)) {
+    if (
+      !CATEGORY_ORDER.includes(item.category) ||
+      typeof item.inAppEnabled !== "boolean" ||
+      typeof item.emailEnabled !== "boolean" ||
+      typeof item.smsEnabled !== "boolean" ||
+      seen.has(item.category)
+    ) {
       throw new Error("Invalid notification preference setting");
     }
     seen.add(item.category);
-    if (item.category === "EMERGENCY" && item.enabled !== true) {
+    if (
+      item.category === "EMERGENCY" &&
+      (!item.inAppEnabled || !item.emailEnabled || !item.smsEnabled)
+    ) {
       throw new Error("Emergency alerts must remain enabled");
     }
   }
-  await db.$transaction(updates.map((item) => db.notificationPreference.upsert({
-    where: { userId_category_channel: { userId: session.user.id, category: item.category, channel: "IN_APP" } },
-    create: { userId: session.user.id, category: item.category, channel: "IN_APP", enabled: item.category === "EMERGENCY" ? true : item.enabled },
-    update: { enabled: item.category === "EMERGENCY" ? true : item.enabled },
-  })));
+
+  const channels = [
+    { channel: "IN_APP", key: "inAppEnabled" as const },
+    { channel: "EMAIL", key: "emailEnabled" as const },
+    { channel: "SMS", key: "smsEnabled" as const },
+  ];
+  await db.$transaction(
+    updates.flatMap((item) =>
+      channels.map(({ channel, key }) =>
+        db.notificationPreference.upsert({
+          where: {
+            userId_category_channel: {
+              userId: session.user.id,
+              category: item.category,
+              channel,
+            },
+          },
+          create: {
+            userId: session.user.id,
+            category: item.category,
+            channel,
+            enabled: item.category === "EMERGENCY" ? true : item[key],
+          },
+          update: { enabled: item.category === "EMERGENCY" ? true : item[key] },
+        }),
+      ),
+    ),
+  );
   revalidatePath("/dashboard/notifications");
   revalidatePath("/dashboard/notifications/preferences");
   revalidatePath("/dashboard");
