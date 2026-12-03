@@ -14,11 +14,14 @@ export default async function NotificationsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
         <p className="text-muted-foreground">
-          Alerts about absences, fees, library and more.
+          Sorted into student attendance, teachers attendance, payments and other alerts.
         </p>
       </div>
 
-      <NotificationsClient notifications={notifications} />
+      <NotificationsClient
+        notifications={notifications}
+        showPayments={["ADMIN", "ACCOUNTANT", "PARENT"].includes(session.user.role)}
+      />
     </div>
   );
 }
