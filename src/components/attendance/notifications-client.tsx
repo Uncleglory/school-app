@@ -150,7 +150,7 @@ export function NotificationsClient({
 
   const unread = notifications.filter((item) => !item.isRead);
 
-  const categories = CATEGORY_ORDER.filter((c) => showPayments || c !== "PAYMENT");
+  const categories = CATEGORY_ORDER.filter((c) => showPayments || (c !== "SCHOOL_FEES" && c !== "EXAM_PAYMENTS"));
   const groups = categories.map((category) => {
     const items = notifications.filter((item) => categoryOf(item.type, item.title) === category);
     return {
@@ -217,7 +217,7 @@ export function NotificationsClient({
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold leading-snug">{item.title}</p>
+              <p className="font-semibold leading-snug">{item.title.replace(/^\\[(?:EXAM_PAYMENT|EXAM_RESULT|ADMISSION|STAFF|ANNOUNCEMENT|EMERGENCY)\\]\\s*/, "")}</p>
               {!item.isRead && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
                   <CircleDot className="h-2.5 w-2.5" /> New
