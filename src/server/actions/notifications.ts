@@ -125,3 +125,64 @@ export async function getUnreadCount() {
 
   return db.notification.count({ where });
 }
+
+/**
+ * Sends an in-app school announcement or emergency alert.
+ * Emergency broadcasts are proprietor-only; ordinary announcements are
+ * available to the proprietor and school manager. No SMS/email is sent here.
+ */
+export async function sendSchoolBroadcast(input: {
+  category: "ANNOUNCEMENTS" | "EMERGENCY";
+  title: string;
+  message: string;
+  recipientRoles?: Role[];
+}) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+  if (input.category === "EMERGENCY" && session.user.role !== "ADMIN") {
+    throw new Error("Only the proprietor can send emergency alerts");
+  }
+  if (input.category === "ANNOUNCEMENTS" && !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Only the proprietor or school manager can send announcements");
+  }
+
+  const title = input.title.trim();
+  const message = input.message.trim();
+  if (!title || title.length > 120) throw new Error("Enter a title of 1–120 characters");
+  if (!message || message.length > 2000) throw new Error("Enter a message of 1–2,000 characters");
+
+  const allowedRoles: Role[] = [
+    "ADMIN", "TEACHER", "STAFF", "STUDENT", "PARENT",
+    "LIBRARIAN", "ACCOUNTANT", "MANAGER", "REGISTRAR",
+  ];
+  const requested = input.recipientRoles?.length ? Array.from(new Set(input.recipientRoles)) : allowedRoles;
+  if (requested.some((role) => !allowedRoles.includes(role))) {
+    throw new Error("Invalid recipient role");
+  }
+
+  const recipients = await db.user.findMany({
+    where: { isActive: true, role: { in: requested } },
+    select: { id: true },
+  });
+  if (!recipients.length) throw new Error("There are no active users in the selected audience");
+
+  const prefix = input.category === "EMERGENCY" ? "[EMERGENCY]" : "[ANNOUNCEMENT]";
+  await db.notification.createMany({
+    data: recipients.map((user) => ({
+      userId: user.id,
+      type: "GENERAL",
+      title: `${prefix} ${title}`,
+      message,
+      link: "/dashboard/notifications",
+    })),
+  });
+
+  console.info("[school-broadcast]", {
+    category: input.category,
+    senderId: session.user.id,
+    recipientCount: recipients.length,
+  });
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard");
+  return { sent: recipients.length };
+}
