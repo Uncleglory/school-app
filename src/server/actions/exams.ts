@@ -130,6 +130,11 @@ export async function enterResult(data: {
       grade,
       remark: data.remark || null,
       enteredById: session.user.id,
+      caScore: null,
+      objectiveScore: null,
+      theoryScore: null,
+      objectiveMax: null,
+      theoryMax: null,
     },
     create: {
       examId: data.examId,
@@ -396,6 +401,12 @@ export async function saveClassScores(data: {
             maxScore: new Decimal(100),
             grade: calculateGrade(e.score, 100),
             enteredById: session.user.id,
+            // A directly typed total replaces any earlier CA + Exam breakdown.
+            caScore: null,
+            objectiveScore: null,
+            theoryScore: null,
+            objectiveMax: null,
+            theoryMax: null,
           },
           create: {
             examId: data.examId,

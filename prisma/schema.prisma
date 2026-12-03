@@ -507,6 +507,13 @@ model ExamResult {
   maxScore    Decimal  @default(100) @db.Decimal(5, 2)
   grade       String? // A, B, C, D, E, F
   remark      String?
+  // Optional breakdown used by the CA + Exam register (CA 30 + exam 70 = 100).
+  // Empty for scores entered as a single final mark; score above is always the total out of 100.
+  caScore        Decimal? @db.Decimal(5, 2)
+  objectiveScore Decimal? @db.Decimal(5, 2)
+  theoryScore    Decimal? @db.Decimal(5, 2)
+  objectiveMax   Decimal? @db.Decimal(5, 2)
+  theoryMax      Decimal? @db.Decimal(5, 2)
   enteredById String?
   enteredBy   User?    @relation(fields: [enteredById], references: [id])
   createdAt   DateTime @default(now())

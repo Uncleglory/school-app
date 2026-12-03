@@ -6,6 +6,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
 import { gradeFor } from "@/lib/quick-mark";
+import { checkExamSplit, checkParts, totalOf, type Parts } from "@/lib/ca-exam";
 
 const MARKER_ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -17,6 +18,8 @@ async function requireMarker() {
   return session;
 }
 
+const toNum = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+
 export async function getManualMarkingGrid(examId: string, classId: string) {
   const session = await requireMarker();
   const assignments = session.user.role === "TEACHER"
@@ -27,7 +30,7 @@ export async function getManualMarkingGrid(examId: string, classId: string) {
     throw new Error("You can only mark your assigned classes.");
   }
 
-  const [exam, klass, students, classSubjects, questions, existing] = await Promise.all([
+  const [exam, klass, students, classSubjects, existing] = await Promise.all([
     db.exam.findUnique({ where: { id: examId }, select: { id: true, name: true } }),
     db.class.findUnique({ where: { id: classId }, select: { id: true, name: true } }),
     db.student.findMany({
@@ -39,13 +42,18 @@ export async function getManualMarkingGrid(examId: string, classId: string) {
       where: { classId },
       include: { subject: { select: { id: true, name: true } } },
     }),
-    db.examQuestion.findMany({
-      where: { examId, classId },
-      select: { subjectId: true, section: true, marks: true },
-    }),
     db.examResult.findMany({
       where: { examId, student: { classId } },
-      select: { studentId: true, subjectId: true, score: true },
+      select: {
+        studentId: true,
+        subjectId: true,
+        score: true,
+        caScore: true,
+        objectiveScore: true,
+        theoryScore: true,
+        objectiveMax: true,
+        theoryMax: true,
+      },
     }),
   ]);
 
@@ -65,20 +73,24 @@ export async function getManualMarkingGrid(examId: string, classId: string) {
   }
   subjects.sort((a, b) => a.name.localeCompare(b.name));
 
-  const maxima: Record<string, { objective: number; theory: number }> = {};
-  for (const question of questions) {
-    if (!subjects.some((subject) => subject.id === question.subjectId)) continue;
-    const section = question.section.toUpperCase();
-    if (section !== "OBJECTIVE" && section !== "THEORY") continue;
-    maxima[question.subjectId] ??= { objective: 0, theory: 0 };
-    if (section === "OBJECTIVE") maxima[question.subjectId].objective += question.marks;
-    else maxima[question.subjectId].theory += question.marks;
-  }
-
+  // saved = total out of 100; parts = the CA / objective / theory breakdown when one was entered.
   const saved: Record<string, number> = {};
+  const parts: Record<string, { ca: number | null; objective: number | null; theory: number | null }> = {};
+  let setup: { objectiveMax: number; theoryMax: number } | null = null;
   for (const result of existing) {
     if (assignments && !teacherHasSubjectAssignment(assignments, classId, result.subjectId)) continue;
-    saved[`${result.studentId}:${result.subjectId}`] = Number(result.score);
+    const key = `${result.studentId}:${result.subjectId}`;
+    saved[key] = Number(result.score);
+    if (result.caScore !== null || result.objectiveScore !== null || result.theoryScore !== null) {
+      parts[key] = {
+        ca: toNum(result.caScore),
+        objective: toNum(result.objectiveScore),
+        theory: toNum(result.theoryScore),
+      };
+    }
+    if (!setup && result.objectiveMax !== null && result.theoryMax !== null) {
+      setup = { objectiveMax: Number(result.objectiveMax), theoryMax: Number(result.theoryMax) };
+    }
   }
 
   return {
@@ -90,8 +102,9 @@ export async function getManualMarkingGrid(examId: string, classId: string) {
       admissionNo: student.admissionNo,
     })),
     subjects,
-    maxima,
     saved,
+    parts,
+    setup,
   };
 }
 
@@ -99,6 +112,7 @@ type ManualEntry = {
   studentId: string;
   subjectId: string;
   finalScore?: number;
+  caScore?: number;
   objectiveScore?: number;
   theoryScore?: number;
 };
@@ -126,7 +140,7 @@ export async function saveManualScriptMarks(input: {
 
   const studentIds = Array.from(new Set(input.entries.map((entry) => entry.studentId)));
   const subjectIds = Array.from(new Set(input.entries.map((entry) => entry.subjectId)));
-  const [students, classSubjects, questions, exam] = await Promise.all([
+  const [students, classSubjects, exam, existing] = await Promise.all([
     db.student.findMany({
       where: { id: { in: studentIds }, classId: input.classId, status: "ACTIVE" },
       select: { id: true },
@@ -135,11 +149,11 @@ export async function saveManualScriptMarks(input: {
       where: { classId: input.classId },
       select: { subjectId: true },
     }),
-    db.examQuestion.findMany({
-      where: { examId: input.examId, classId: input.classId },
-      select: { subjectId: true, section: true, marks: true },
-    }),
     db.exam.findUnique({ where: { id: input.examId }, select: { id: true } }),
+    db.examResult.findMany({
+      where: { examId: input.examId, studentId: { in: studentIds }, subjectId: { in: subjectIds } },
+      select: { studentId: true, subjectId: true, caScore: true, objectiveScore: true, theoryScore: true },
+    }),
   ]);
 
   if (!exam) throw new Error("Examination not found.");
@@ -158,70 +172,71 @@ export async function saveManualScriptMarks(input: {
     throw new Error("One or more subjects do not belong to this class or are not assigned to you.");
   }
 
-  const maxima: Record<string, { objective: number; theory: number }> = {};
-  for (const question of questions) {
-    const section = question.section.toUpperCase();
-    if (section !== "OBJECTIVE" && section !== "THEORY") continue;
-    maxima[question.subjectId] ??= { objective: 0, theory: 0 };
-    if (section === "OBJECTIVE") maxima[question.subjectId].objective += question.marks;
-    else maxima[question.subjectId].theory += question.marks;
+  let maxObjective = 0;
+  let maxTheory = 0;
+  if (input.mode === "SPLIT") {
+    maxObjective = Number(input.maxObjective);
+    maxTheory = Number(input.maxTheory);
+    const splitProblem = checkExamSplit(maxObjective, maxTheory);
+    if (splitProblem) throw new Error(splitProblem);
   }
 
-  let splitMax: { objective: number; theory: number } | null = null;
-  if (input.mode === "SPLIT" && input.maxObjective !== undefined && input.maxTheory !== undefined) {
-    const maxObjective = Number(input.maxObjective);
-    const maxTheory = Number(input.maxTheory);
-    if (
-      !Number.isFinite(maxObjective) || !Number.isFinite(maxTheory) ||
-      maxObjective < 0 || maxTheory < 0 || maxObjective + maxTheory <= 0
-    ) {
-      throw new Error("Enter valid maximum marks for objective and theory.");
-    }
-    splitMax = { objective: maxObjective, theory: maxTheory };
-  }
+  const existingByKey = new Map(
+    existing.map((row) => [
+      `${row.studentId}:${row.subjectId}`,
+      { ca: toNum(row.caScore), objective: toNum(row.objectiveScore), theory: toNum(row.theoryScore) },
+    ])
+  );
 
+  type ToSave = { studentId: string; subjectId: string; score: number; parts: Parts | null };
   const seen = new Set<string>();
-  const toSave: { studentId: string; subjectId: string; score: number }[] = [];
+  const toSave: ToSave[] = [];
   for (const entry of input.entries) {
     const key = `${entry.studentId}:${entry.subjectId}`;
     if (seen.has(key)) throw new Error("The same student and subject appears more than once.");
     seen.add(key);
 
-    let score: number;
     if (input.mode === "FINAL") {
-      score = Number(entry.finalScore);
+      const score = Number(entry.finalScore);
       if (!Number.isFinite(score) || score < 0 || score > 100) {
         throw new Error("Final scores must be between 0 and 100.");
       }
-    } else {
-      const max = splitMax ?? maxima[entry.subjectId];
-      if (!max || max.objective + max.theory <= 0) {
-        throw new Error("Enter the maximum objective and theory marks before saving split scores.");
-      }
-      if (max.objective > 0 && entry.objectiveScore === undefined) {
-        throw new Error("Enter the objective mark before saving this split score.");
-      }
-      if (max.theory > 0 && entry.theoryScore === undefined) {
-        throw new Error("Enter the theory mark before saving this split score.");
-      }
-      const objective = max.objective === 0 ? 0 : Number(entry.objectiveScore);
-      const theory = max.theory === 0 ? 0 : Number(entry.theoryScore);
-      if (!Number.isFinite(objective) || objective < 0 || objective > max.objective) {
-        throw new Error(`Objective score must be between 0 and ${max.objective} for this subject.`);
-      }
-      if (!Number.isFinite(theory) || theory < 0 || theory > max.theory) {
-        throw new Error(`Theory score must be between 0 and ${max.theory} for this subject.`);
-      }
-      score = Math.round(((objective + theory) / (max.objective + max.theory)) * 10000) / 100;
+      toSave.push({ studentId: entry.studentId, subjectId: entry.subjectId, score, parts: null });
+      continue;
     }
-    toSave.push({ studentId: entry.studentId, subjectId: entry.subjectId, score });
+
+    // CA + Exam: anything not typed this time is kept from what was saved before.
+    const before = existingByKey.get(key);
+    const pick = (typed: number | undefined, kept: number | null | undefined) =>
+      typed !== undefined && typed !== null ? Number(typed) : kept ?? null;
+    const merged: Parts = {
+      ca: pick(entry.caScore, before?.ca),
+      objective: pick(entry.objectiveScore, before?.objective),
+      theory: pick(entry.theoryScore, before?.theory),
+    };
+    if (merged.ca === null && merged.objective === null && merged.theory === null) {
+      throw new Error("Enter CA, objective or theory marks for each row you save.");
+    }
+    const problem = checkParts(merged, maxObjective, maxTheory);
+    if (problem) throw new Error(problem);
+    toSave.push({ studentId: entry.studentId, subjectId: entry.subjectId, score: totalOf(merged), parts: merged });
   }
 
   const CHUNK = 100;
   for (let index = 0; index < toSave.length; index += CHUNK) {
     await db.$transaction(
-      toSave.slice(index, index + CHUNK).map((entry) =>
-        db.examResult.upsert({
+      toSave.slice(index, index + CHUNK).map((entry) => {
+        // A direct final score replaces any earlier breakdown; a CA + Exam entry stores it.
+        const breakdown = entry.parts
+          ? {
+              caScore: entry.parts.ca === null ? null : new Decimal(entry.parts.ca),
+              objectiveScore: entry.parts.objective === null ? null : new Decimal(entry.parts.objective),
+              theoryScore: entry.parts.theory === null ? null : new Decimal(entry.parts.theory),
+              objectiveMax: new Decimal(maxObjective),
+              theoryMax: new Decimal(maxTheory),
+            }
+          : { caScore: null, objectiveScore: null, theoryScore: null, objectiveMax: null, theoryMax: null };
+        return db.examResult.upsert({
           where: {
             examId_studentId_subjectId: {
               examId: input.examId,
@@ -234,6 +249,7 @@ export async function saveManualScriptMarks(input: {
             maxScore: new Decimal(100),
             grade: gradeFor(entry.score),
             enteredById: session.user.id,
+            ...breakdown,
           },
           create: {
             examId: input.examId,
@@ -243,9 +259,10 @@ export async function saveManualScriptMarks(input: {
             maxScore: new Decimal(100),
             grade: gradeFor(entry.score),
             enteredById: session.user.id,
+            ...breakdown,
           },
-        })
-      )
+        });
+      })
     );
   }
 
