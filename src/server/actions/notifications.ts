@@ -145,6 +145,12 @@ export async function sendSchoolBroadcast(input: {
 }) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
+  if (!input || typeof input !== "object" || !["ANNOUNCEMENTS", "EMERGENCY"].includes(input.category)) {
+    throw new Error("Invalid broadcast category");
+  }
+  if (typeof input.title !== "string" || typeof input.message !== "string") {
+    throw new Error("A title and message are required");
+  }
   if (input.category === "EMERGENCY" && session.user.role !== "ADMIN") {
     throw new Error("Only the proprietor can send emergency alerts");
   }
@@ -161,6 +167,9 @@ export async function sendSchoolBroadcast(input: {
     "ADMIN", "TEACHER", "STAFF", "STUDENT", "PARENT",
     "LIBRARIAN", "ACCOUNTANT", "MANAGER", "REGISTRAR",
   ];
+  if (input.recipientRoles !== undefined && !Array.isArray(input.recipientRoles)) {
+    throw new Error("Invalid recipient groups");
+  }
   const requested = input.recipientRoles === undefined ? allowedRoles : Array.from(new Set(input.recipientRoles));
   if (!requested.length) throw new Error("Select at least one recipient group");
   if (requested.some((role) => !allowedRoles.includes(role))) {
