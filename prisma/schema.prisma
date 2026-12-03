@@ -504,6 +504,14 @@ model NotificationDeliveryLog {
   @@index([recipientHash])
 }
 
+// Monthly SMS spend reservations. A single row per Nigeria-local month lets
+// PostgreSQL atomically enforce the hard cap across concurrent send requests.
+model SmsBudgetUsage {
+  month       String   @id // YYYY-MM in Africa/Lagos
+  reservedKobo Int    @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
 // ───────── EXAMS & RESULTS ─────────
 
 enum ExamType {
