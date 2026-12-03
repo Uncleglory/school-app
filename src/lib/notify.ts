@@ -52,6 +52,7 @@ export async function sendEmail(opts: {
   if (/\.local\s*$/i.test(opts.to.trim())) {
     return { ok: false, skipped: true, error: "placeholder address" };
   }
+  let gmailError: unknown = null;
   if (gmail) {
     try {
       const info = await gmail.sendMail({
@@ -61,14 +62,17 @@ export async function sendEmail(opts: {
         html: opts.html,
         text: opts.text,
       });
-      return { ok: true, id: info.messageId };
+      return { ok: true, id: info.messageId, provider: "gmail" as const };
     } catch (err) {
-      console.error("[email error – gmail]", err);
-      return { ok: false, error: err };
+      // Gmail is the primary route; continue to Resend below when configured.
+      // Returning here would silently disable the documented fallback.
+      gmailError = err;
+      console.error("[email error – gmail; trying Resend fallback]", err);
     }
   }
 
   if (!resend) {
+    if (gmailError) return { ok: false, error: gmailError };
     console.log("[email skipped – no GMAIL_USER/GMAIL_APP_PASSWORD or RESEND_API_KEY]", opts.to, opts.subject);
     return { ok: false, skipped: true };
   }
@@ -86,7 +90,7 @@ export async function sendEmail(opts: {
       console.error("[email error]", error);
       return { ok: false, error };
     }
-    return { ok: true, id: data?.id };
+    return { ok: true, id: data?.id, provider: "resend" as const };
   } catch (err) {
     console.error("[email exception]", err);
     return { ok: false, error: err };
