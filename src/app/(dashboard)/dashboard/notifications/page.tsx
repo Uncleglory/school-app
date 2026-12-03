@@ -16,11 +16,23 @@ export default async function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
-        <p className="text-muted-foreground">
-          Student attendance, teachers&apos; attendance, payments, examinations, admissions and school alerts.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+          <p className="text-muted-foreground">
+            Student attendance, teachers&apos; attendance, payments, examinations, admissions and school alerts.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {session.user.role === "ADMIN" && (
+            <Link href="/dashboard/notifications/budget" className="text-sm font-medium text-primary underline underline-offset-4">
+              SMS budget
+            </Link>
+          )}
+          <Link href="/dashboard/notifications/preferences" className="text-sm font-medium text-primary underline underline-offset-4">
+            Notification preferences
+          </Link>
+        </div>
       </div>
 
       {canManageBroadcasts && (
@@ -121,12 +133,6 @@ export default async function NotificationsPage() {
           )}
         </section>
       )}
-
-      <div className="flex justify-end">
-        <Link href="/dashboard/notifications/preferences" className="text-sm font-medium text-primary underline underline-offset-4">
-          Notification preferences
-        </Link>
-      </div>
 
       <NotificationsClient
         notifications={notifications}
