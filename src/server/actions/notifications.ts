@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { getSmsBudgetSnapshot } from "@/lib/sms-budget";
+import { getNigeriaMonthStart, getSmsBudgetSnapshot } from "@/lib/sms-budget";
 import { NotificationType, Role, Prisma } from "@prisma/client";
 import {
   CATEGORY_TYPES,
@@ -342,15 +342,8 @@ export async function getNotificationDeliveryHistory() {
     throw new Error("Unauthorized");
   }
 
-  // Delivery reporting and the hard SMS cap must use the same Nigeria-local month.
-  const monthParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(new Date());
-  const year = Number(monthParts.find((part) => part.type === "year")?.value);
-  const month = Number(monthParts.find((part) => part.type === "month")?.value);
-  const monthStart = new Date(Date.UTC(year, month - 1, 1) - 60 * 60 * 1000);
+  // Delivery reporting and the hard SMS cap use one shared Nigeria-local month boundary.
+  const monthStart = getNigeriaMonthStart();
 
   const [items, monthly, smsBudget] = await Promise.all([
     db.notificationDeliveryLog.findMany({
