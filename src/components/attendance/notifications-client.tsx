@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   ArrowUpRight,
   Bell,
@@ -10,18 +10,27 @@ import {
   CalendarDays,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   CircleDot,
   ClipboardCheck,
   Clock3,
   Inbox,
+  UserCheck,
   Users,
   Wallet,
   Volume2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   markNotificationRead,
   markAllNotificationsRead,
+  markCategoryNotificationsRead,
 } from "@/server/actions/notifications";
+import {
+  CATEGORY_ORDER,
+  categoryOf,
+  type NotificationCategory,
+} from "@/lib/notification-categories";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDate } from "@/lib/utils";
@@ -35,6 +44,42 @@ type Notification = {
   isRead: boolean;
   createdAt: Date;
 };
+
+const CATEGORY_META: Record<
+  NotificationCategory,
+  { label: string; description: string; icon: LucideIcon; tint: string; ring: string }
+> = {
+  STUDENT_ATTENDANCE: {
+    label: "Student attendance",
+    description: "Absent and late alerts for students",
+    icon: Users,
+    tint: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
+    ring: "ring-2 ring-rose-400",
+  },
+  TEACHER_ATTENDANCE: {
+    label: "Teachers attendance",
+    description: "Teacher and staff attendance alerts",
+    icon: UserCheck,
+    tint: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+    ring: "ring-2 ring-violet-400",
+  },
+  PAYMENT: {
+    label: "Payments",
+    description: "Payments received and fee reminders",
+    icon: Wallet,
+    tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+    ring: "ring-2 ring-emerald-400",
+  },
+  OTHER: {
+    label: "Other notifications",
+    description: "Library, general notices and everything else",
+    icon: Bell,
+    tint: "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
+    ring: "ring-2 ring-sky-400",
+  },
+};
+
+const EARLIER_PREVIEW = 3;
 
 function notificationIcon(type: string) {
   const value = type.toLowerCase();
@@ -50,10 +95,35 @@ function typeLabel(type: string) {
   return type.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export function NotificationsClient({ notifications }: { notifications: Notification[] }) {
+export function NotificationsClient({
+  notifications,
+  showPayments = true,
+}: {
+  notifications: Notification[];
+  showPayments?: boolean;
+}) {
   const [isPending, startTransition] = useTransition();
+  const [active, setActive] = useState<NotificationCategory | "ALL">("ALL");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
   const unread = notifications.filter((item) => !item.isRead);
-  const read = notifications.filter((item) => item.isRead);
+
+  const categories = CATEGORY_ORDER.filter((c) => showPayments || c !== "PAYMENT");
+  const groups = categories.map((category) => {
+    const items = notifications.filter((item) => categoryOf(item.type) === category);
+    return {
+      category,
+      items,
+      unread: items.filter((item) => !item.isRead),
+      read: items.filter((item) => item.isRead),
+      latest: items[0] ?? null,
+    };
+  });
+
+  const visibleGroups =
+    active === "ALL"
+      ? groups.filter((g) => g.items.length > 0)
+      : groups.filter((g) => g.category === active);
 
   function handleMarkRead(id: string) {
     startTransition(async () => {
@@ -64,6 +134,12 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
   function handleMarkAll() {
     startTransition(async () => {
       await markAllNotificationsRead();
+    });
+  }
+
+  function handleMarkCategory(category: NotificationCategory) {
+    startTransition(async () => {
+      await markCategoryNotificationsRead(category);
     });
   }
 
@@ -160,7 +236,9 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
             </div>
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Notifications centre</h2>
             <p className="text-sm leading-relaxed text-blue-100/85">
-              Important alerts and updates from across your school, gathered in one place.
+              {notifications.length === 0
+                ? "Important alerts and updates from across your school."
+                : `You have ${unread.length} unread out of ${notifications.length}, sorted by category below.`}
             </p>
           </div>
           {unread.length > 0 && (
@@ -175,42 +253,6 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="border-border/70 shadow-sm">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-              <Inbox className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">{notifications.length}</p>
-              <p className="text-xs text-muted-foreground">Total notifications</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/70 shadow-sm">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-              <BellRing className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">{unread.length}</p>
-              <p className="text-xs text-muted-foreground">Unread alerts</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/70 shadow-sm">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">{read.length}</p>
-              <p className="text-xs text-muted-foreground">Already read</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {notifications.length === 0 ? (
         <Card className="border-dashed shadow-sm">
           <CardContent className="flex flex-col items-center px-5 py-14 text-center">
@@ -219,38 +261,154 @@ export function NotificationsClient({ notifications }: { notifications: Notifica
             </div>
             <h3 className="font-semibold">You&apos;re all caught up</h3>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              New school alerts about attendance, fees, learning resources and other activities will appear here.
+              New school alerts about attendance, payments and other activities will appear here, sorted by category.
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-6">
-          {unread.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold">New and unread</h3>
-                  <p className="text-xs text-muted-foreground">Alerts that still need your attention</p>
-                </div>
-                <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                  {unread.length}
-                </span>
-              </div>
-              <div className="space-y-3">{unread.map(renderNotification)}</div>
-            </section>
-          )}
-          {read.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold">Earlier notifications</h3>
-                <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                  {read.length}
-                </span>
-              </div>
-              <div className="space-y-3">{read.map(renderNotification)}</div>
-            </section>
-          )}
-        </div>
+        <>
+          {/* Category summary: tap a card to open only that category */}
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-3",
+              categories.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+            )}
+          >
+            {groups.map((group) => {
+              const meta = CATEGORY_META[group.category];
+              const Icon = meta.icon;
+              const isActive = active === group.category;
+              return (
+                <button
+                  key={group.category}
+                  type="button"
+                  onClick={() => setActive(isActive ? "ALL" : group.category)}
+                  aria-pressed={isActive}
+                  className="text-left"
+                >
+                  <Card
+                    className={cn(
+                      "h-full border-border/70 shadow-sm transition-all hover:shadow-md",
+                      isActive && meta.ring
+                    )}
+                  >
+                    <CardContent className="space-y-3 p-4">
+                      <div className="flex items-center justify-between">
+                        <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl", meta.tint)}>
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        {group.unread.length > 0 && (
+                          <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                            {group.unread.length} new
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold leading-tight">{meta.label}</p>
+                        <p className="mt-0.5 text-2xl font-bold tabular-nums">{group.items.length}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {group.items.length === 0
+                            ? "Nothing yet"
+                            : group.unread.length === 0
+                              ? "All read"
+                              : `${group.unread.length} unread`}
+                        </p>
+                      </div>
+                      {group.latest && (
+                        <p className="line-clamp-2 border-t pt-2 text-xs text-muted-foreground">
+                          Latest: {group.latest.title}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={active === "ALL" ? "default" : "outline"}
+              className="h-8"
+              onClick={() => setActive("ALL")}
+            >
+              <Inbox className="mr-1.5 h-4 w-4" /> All categories ({notifications.length})
+            </Button>
+            {active !== "ALL" && (
+              <span className="text-xs text-muted-foreground">
+                Showing {CATEGORY_META[active].label}. Tap the card again to go back.
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-8">
+            {visibleGroups.map((group) => {
+              const meta = CATEGORY_META[group.category];
+              const Icon = meta.icon;
+              const showAllEarlier = !!expanded[group.category];
+              const earlier = showAllEarlier ? group.read : group.read.slice(0, EARLIER_PREVIEW);
+              return (
+                <section key={group.category} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl", meta.tint)}>
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold leading-tight">{meta.label}</h3>
+                        <p className="text-xs text-muted-foreground">
+                          {meta.description} · {group.items.length} total, {group.unread.length} unread
+                        </p>
+                      </div>
+                    </div>
+                    {group.unread.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() => handleMarkCategory(group.category)}
+                        disabled={isPending}
+                      >
+                        <CheckCheck className="mr-1.5 h-4 w-4" /> Mark these as read
+                      </Button>
+                    )}
+                  </div>
+
+                  {group.items.length === 0 ? (
+                    <Card className="border-dashed shadow-sm">
+                      <CardContent className="px-5 py-8 text-center text-sm text-muted-foreground">
+                        No {meta.label.toLowerCase()} yet.
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="space-y-3">
+                      {group.unread.map(renderNotification)}
+                      {earlier.map(renderNotification)}
+                      {group.read.length > EARLIER_PREVIEW && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full text-muted-foreground"
+                          onClick={() =>
+                            setExpanded((prev) => ({ ...prev, [group.category]: !showAllEarlier }))
+                          }
+                        >
+                          <ChevronDown
+                            className={cn("mr-1.5 h-4 w-4 transition-transform", showAllEarlier && "rotate-180")}
+                          />
+                          {showAllEarlier
+                            ? "Show fewer earlier notifications"
+                            : `Show ${group.read.length - EARLIER_PREVIEW} more earlier notifications`}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
