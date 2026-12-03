@@ -333,9 +333,12 @@ export async function recordPayment(data: {
     if (settings?.smsOnPayment && phone) {
       const plain = (n: number) => "N" + Math.round(n).toLocaleString("en-NG");
       const first = invoice.student.firstName;
+      const linkedGuardian = invoice.student.guardians.find((guardian) => normalizeNgPhone(guardian.parent.user.phone) === phone);
       await sendSms({
         to: phone,
         message: `Glory Schools: payment of ${plain(data.amount)} received for ${first}. Receipt ${receiptNo}. Balance: ${plain(total.minus(newPaid).toNumber())}.`,
+        category: "SCHOOL_FEES",
+        userId: linkedGuardian?.parent.userId,
       });
     }
   } catch (e) {
@@ -354,6 +357,7 @@ export async function recordPayment(data: {
     });
     notifyPayment({
       recipientEmail: g.parent.user.email,
+      recipientUserId: g.parent.userId,
       // No SMS here: parent texts are sent below, only when the owner has switched them on
       recipientPhone: null,
       studentName,
@@ -380,6 +384,7 @@ export async function recordPayment(data: {
     notifyPayment({
       recipientEmail: admin.email,
       recipientPhone: admin.phone,
+      recipientUserId: admin.id,
       studentName,
       amount: amountStr,
       receiptNo,
