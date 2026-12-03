@@ -35,7 +35,9 @@ export const CATEGORY_TYPES: Record<NotificationCategory, NotificationType[]> = 
   EXAM_PAYMENTS: ["GENERAL"],
   EXAM_RESULTS: ["GENERAL"],
   ADMISSIONS: ["GENERAL"],
-  STAFF: ["GENERAL", "STAFF_ABSENCE_ALERT"],
+  // Staff-only operational notices use the [STAFF] prefix. Teacher attendance
+  // alerts share the enum value but must remain in their own category.
+  STAFF: ["GENERAL"],
   ANNOUNCEMENTS: ["GENERAL"],
   EMERGENCY: ["GENERAL"],
   OTHER: ["LIBRARY_DUE"],
