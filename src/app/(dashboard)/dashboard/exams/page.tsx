@@ -98,7 +98,7 @@ export default async function ExamsPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {sections.map(({ href, title, eyebrow, description, action, icon: Icon, theme, iconTone, accent }) => (
           <Link
             key={href}
