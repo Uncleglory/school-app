@@ -58,11 +58,13 @@ export function buildTermiiSmsPayload(
 }
 
 async function postTermii(
+  config: TermiiConfig,
   path: string,
   payload: ReturnType<typeof buildTermiiSmsPayload>,
   fetcher: typeof fetch,
 ) {
-  const response = await fetcher(`${payloadBase(payload, path)}`, {
+  // The API host is supplied by the account dashboard; do not hard-code a regional host.
+  const response = await fetcher(`${config.baseUrl}/api/sms/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
@@ -78,26 +80,6 @@ async function postTermii(
   return { accepted, data, status: response.status };
 }
 
-function payloadBase(payload: ReturnType<typeof buildTermiiSmsPayload>, path: string) {
-  // The API host is supplied by the account dashboard; do not hard-code a regional host.
-  const config = activeConfigForPayload.get(payload);
-  if (!config) throw new Error("Termii configuration was not attached to the request.");
-  return `${config.baseUrl}/api/sms/${path}`;
-}
-
-const activeConfigForPayload = new WeakMap<object, TermiiConfig>();
-
-function configuredPayload(
-  to: string | string[],
-  message: string,
-  config: TermiiConfig,
-  channel: "dnd" | "generic",
-) {
-  const payload = buildTermiiSmsPayload(to, message, config, channel);
-  activeConfigForPayload.set(payload, config);
-  return payload;
-}
-
 export async function sendTermiiSms(
   opts: { to: string; message: string },
   configResult = getTermiiConfig(),
@@ -108,8 +90,8 @@ export async function sendTermiiSms(
   if (!to) return { ok: false, skipped: true, error: "Invalid Nigerian mobile number." };
   const config = configResult.config;
   try {
-    const payload = configuredPayload(to, opts.message, config, config.transactionalChannel);
-    const result = await postTermii("send", payload, fetcher);
+    const payload = buildTermiiSmsPayload(to, opts.message, config, config.transactionalChannel);
+    const result = await postTermii(config, "send", payload, fetcher);
     if (!result.accepted) {
       return { ok: false, error: result.data?.message || result.data?.error || `Termii rejected the SMS (HTTP ${result.status}).` };
     }
@@ -140,8 +122,8 @@ export async function sendTermiiBulkSms(
     const batch = unique.slice(i, i + 100);
     try {
       // Bulk parent messaging is promotional/non-transactional, so use generic.
-      const payload = configuredPayload(batch, opts.message, config, "generic");
-      const result = await postTermii("send/bulk", payload, fetcher);
+      const payload = buildTermiiSmsPayload(batch, opts.message, config, "generic");
+      const result = await postTermii(config, "send/bulk", payload, fetcher);
       if (result.accepted) accepted += batch.length;
       else {
         failed += batch.length;
