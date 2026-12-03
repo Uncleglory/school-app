@@ -14,13 +14,6 @@ import { estimateSmsSegments, reserveSmsBudget } from "@/lib/sms-budget";
 import { recordNotificationDelivery } from "@/lib/notification-delivery-log";
 import { db } from "@/lib/db";
 
-function estimateSmsSegments(message: string): number {
-  const unicode = /[^\u0000-\u007F]/.test(message);
-  const singleLimit = unicode ? 70 : 160;
-  const multipartLimit = unicode ? 67 : 153;
-  return message.length <= singleLimit ? 1 : Math.ceil(message.length / multipartLimit);
-}
-
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
