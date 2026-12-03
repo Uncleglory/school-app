@@ -35,5 +35,5 @@ test("keeps the ten notification categories in a stable order", () => {
   assert.equal(CATEGORY_ORDER.length, 10);
   assert.equal(CATEGORY_ORDER[0], "STUDENT_ATTENDANCE");
   assert.equal(CATEGORY_ORDER[1], "TEACHER_ATTENDANCE");
-  assert.equal(CATEGORY_ORDER.at(-1), "OTHER");
+  assert.equal(CATEGORY_ORDER[CATEGORY_ORDER.length - 1], "OTHER");
 });
