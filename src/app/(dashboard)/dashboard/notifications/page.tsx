@@ -131,6 +131,7 @@ export default async function NotificationsPage() {
       <NotificationsClient
         notifications={notifications}
         showPayments={["ADMIN", "ACCOUNTANT", "PARENT"].includes(session.user.role)}
+        canPlayVoice={session.user.role === "ADMIN"}
       />
     </div>
   );
