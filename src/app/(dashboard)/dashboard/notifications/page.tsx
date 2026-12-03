@@ -14,7 +14,7 @@ export default async function NotificationsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
         <p className="text-muted-foreground">
-          Sorted into student attendance, teachers' attendance, school fees payment and other alerts.
+          Sorted into student attendance, teachers&apos; attendance, school fees payment and other alerts.
         </p>
       </div>
 
