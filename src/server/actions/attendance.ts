@@ -133,6 +133,7 @@ export async function markStudentAttendance(data: {
       notifyAbsence({
         recipientEmail: guardian.parent.user.email,
         recipientPhone: guardian.parent.user.phone,
+        recipientUserId: guardian.parent.userId,
         studentName,
         status: statusLabel,
         date: data.date,
