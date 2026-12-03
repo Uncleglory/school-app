@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estimateSmsSegments, getSmsBudgetConfig } from "../src/lib/sms-budget";
+import { estimateSmsSegments, getNigeriaMonthStart, getSmsBudgetConfig } from "../src/lib/sms-budget";
 
 test("uses GSM-7 single and multipart segment limits", () => {
   assert.equal(estimateSmsSegments("a".repeat(160)), 1);
@@ -35,4 +35,11 @@ test("accepts explicit positive budget and tariff overrides", () => {
     monthlyBudgetKobo: 750_000,
     costPerSegmentKobo: 550,
   });
+});
+test("uses the Africa/Lagos month boundary for monthly reporting", () => {
+  // 23:30 UTC on 30 November is already 00:30 on 1 December in Nigeria.
+  assert.equal(
+    getNigeriaMonthStart(new Date("2026-11-30T23:30:00.000Z")).toISOString(),
+    "2026-11-30T23:00:00.000Z",
+  );
 });
