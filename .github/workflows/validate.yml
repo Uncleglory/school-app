@@ -24,6 +24,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Quick Mark tests
         run: npm run test:quick-mark
+      - name: CA and exam scoring tests
+        run: npm run test:ca-exam
       - name: Class level tests
         run: npm run test:class-level
       - name: Exam permission tests

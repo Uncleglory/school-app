@@ -13,6 +13,7 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "test:quick-mark": "tsx --test tests/quick-mark.test.ts",
+    "test:ca-exam": "tsx --test tests/ca-exam.test.ts",
     "test:class-level": "tsx --test tests/class-level.test.ts",
     "test:exam-permissions": "tsx --test tests/exam-permissions.test.ts",
     "test:voice-agent": "tsx --test tests/voice-agent.test.ts tests/voice-pages.test.ts",

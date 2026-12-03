@@ -176,6 +176,12 @@ export async function saveQuickMarks(input: SaveInput) {
             maxScore: new Decimal(100),
             grade: gradeFor(e.score),
             enteredById: session.user.id,
+            // A Quick Mark total replaces any earlier CA + Exam breakdown.
+            caScore: null,
+            objectiveScore: null,
+            theoryScore: null,
+            objectiveMax: null,
+            theoryMax: null,
           },
           create: {
             examId: input.examId,
