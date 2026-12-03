@@ -168,15 +168,30 @@ export async function sendSchoolBroadcast(input: {
   if (!recipients.length) throw new Error("There are no active users in the selected audience");
 
   const prefix = input.category === "EMERGENCY" ? "[EMERGENCY]" : "[ANNOUNCEMENT]";
-  await db.notification.createMany({
-    data: recipients.map((user) => ({
-      userId: user.id,
-      type: "GENERAL",
-      title: `${prefix} ${title}`,
-      message,
-      link: "/dashboard/notifications",
-    })),
-  });
+  await db.$transaction([
+    db.notification.createMany({
+      data: recipients.map((user) => ({
+        userId: user.id,
+        type: "GENERAL",
+        title: \`\${prefix} \${title}\`,
+        message,
+        link: "/dashboard/notifications",
+      })),
+    }),
+    db.auditLog.create({
+      data: {
+        actorId: session.user.id,
+        action: "SCHOOL_BROADCAST_SENT",
+        entity: "Notification",
+        meta: {
+          category: input.category,
+          title,
+          recipientRoles: requested,
+          recipientCount: recipients.length,
+        },
+      },
+    }),
+  ]);
 
   console.info("[school-broadcast]", {
     category: input.category,
@@ -186,4 +201,23 @@ export async function sendSchoolBroadcast(input: {
   revalidatePath("/dashboard/notifications");
   revalidatePath("/dashboard");
   return { sent: recipients.length };
+}
+
+export async function getSchoolBroadcastHistory() {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+
+  return db.auditLog.findMany({
+    where: { action: "SCHOOL_BROADCAST_SENT" },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      actorId: true,
+      meta: true,
+      createdAt: true,
+    },
+  });
 }
