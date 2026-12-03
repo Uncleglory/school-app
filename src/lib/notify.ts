@@ -241,6 +241,7 @@ export function normalizeNgPhone(raw?: string | null): string | null {
  * approved) it is used as the sender name.
  */
 export async function sendBulkSms(opts: { numbers: string[]; message: string }) {
+  if (!opts.numbers.length) return { ok: false as const, skipped: true, sent: 0, failed: 0, errors: ["No recipients supplied."] };
   const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
   if (smsProvider === "termii") {
     const termiiConfig = getTermiiConfig();
