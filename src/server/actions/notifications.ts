@@ -7,6 +7,8 @@ import { NotificationType, Role, Prisma } from "@prisma/client";
 import {
   CATEGORY_TYPES,
   CATEGORY_TITLE_PREFIXES,
+  CATEGORY_ORDER,
+  categoryOf,
   type NotificationCategory,
 } from "@/lib/notification-categories";
 
@@ -26,11 +28,15 @@ export async function getMyNotifications() {
     take: 200,
   });
 
-  if (FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) {
-    return notifications;
-  }
+  const preferences = await db.notificationPreference.findMany({
+    where: { userId: session.user.id, channel: "IN_APP", enabled: false },
+    select: { category: true },
+  });
+  const disabled = new Set(preferences.map((item) => item.category));
+  const visible = notifications.filter((item) => !disabled.has(categoryOf(item.type, item.title)));
 
-  return notifications.filter((n) => !FINANCIAL_TYPES.includes(n.type));
+  if (FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) return visible;
+  return visible.filter((n) => !FINANCIAL_TYPES.includes(n.type));
 }
 
 export async function markNotificationRead(id: string) {
@@ -115,15 +121,15 @@ export async function getUnreadCount() {
   const session = await auth();
   if (!session?.user) return 0;
 
-  const where = FINANCIAL_ALLOWED_ROLES.includes(session.user.role)
-    ? { userId: session.user.id, isRead: false }
-    : {
-        userId: session.user.id,
-        isRead: false,
-        type: { notIn: FINANCIAL_TYPES },
-      };
-
-  return db.notification.count({ where });
+  const [items, preferences] = await Promise.all([
+    db.notification.findMany({ where: { userId: session.user.id, isRead: false }, select: { type: true, title: true } }),
+    db.notificationPreference.findMany({ where: { userId: session.user.id, channel: "IN_APP", enabled: false }, select: { category: true } }),
+  ]);
+  const disabled = new Set(preferences.map((item) => item.category));
+  return items.filter((item) => {
+    if (disabled.has(categoryOf(item.type, item.title))) return false;
+    return FINANCIAL_ALLOWED_ROLES.includes(session.user.role) || !FINANCIAL_TYPES.includes(item.type);
+  }).length;
 }
 
 /**
@@ -220,4 +226,48 @@ export async function getSchoolBroadcastHistory() {
       createdAt: true,
     },
   });
+}
+
+
+export async function getMyNotificationPreferences() {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+  const saved = await db.notificationPreference.findMany({
+    where: { userId: session.user.id, channel: "IN_APP" },
+    select: { category: true, enabled: true },
+  });
+  const values = new Map(saved.map((item) => [item.category, item.enabled]));
+  return CATEGORY_ORDER.map((category) => ({
+    category,
+    enabled: category === "EMERGENCY" ? true : (values.get(category) ?? true),
+  }));
+}
+
+export async function saveMyNotificationPreferences(
+  updates: Array<{ category: NotificationCategory; enabled: boolean }>,
+) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+  if (!Array.isArray(updates) || updates.length > CATEGORY_ORDER.length) {
+    throw new Error("Invalid notification preference settings");
+  }
+  const seen = new Set<string>();
+  for (const item of updates) {
+    if (!CATEGORY_ORDER.includes(item.category) || typeof item.enabled !== "boolean" || seen.has(item.category)) {
+      throw new Error("Invalid notification preference setting");
+    }
+    seen.add(item.category);
+    if (item.category === "EMERGENCY" && item.enabled !== true) {
+      throw new Error("Emergency alerts must remain enabled");
+    }
+  }
+  await db.$transaction(updates.map((item) => db.notificationPreference.upsert({
+    where: { userId_category_channel: { userId: session.user.id, category: item.category, channel: "IN_APP" } },
+    create: { userId: session.user.id, category: item.category, channel: "IN_APP", enabled: item.category === "EMERGENCY" ? true : item.enabled },
+    update: { enabled: item.category === "EMERGENCY" ? true : item.enabled },
+  })));
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard/notifications/preferences");
+  revalidatePath("/dashboard");
+  return { saved: updates.length };
 }
