@@ -10,6 +10,14 @@
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
 import { sendTermiiSms, sendTermiiBulkSms } from "@/lib/termii-sms";
+import { recordNotificationDelivery } from "@/lib/notification-delivery-log";
+
+function estimateSmsSegments(message: string): number {
+  const unicode = /[^\u0000-\u007F]/.test(message);
+  const singleLimit = unicode ? 70 : 160;
+  const multipartLimit = unicode ? 67 : 153;
+  return message.length <= singleLimit ? 1 : Math.ceil(message.length / multipartLimit);
+}
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -62,7 +70,7 @@ export async function sendEmail(opts: {
         html: opts.html,
         text: opts.text,
       });
-      return { ok: true, id: info.messageId, provider: "gmail" as const };
+      await recordNotificationDelivery({ channel: "EMAIL", category: opts.category, recipient: opts.to, provider: "gmail", status: "ACCEPTED", providerMessageId: info.messageId });\n      return { ok: true, id: info.messageId, provider: "gmail" as const };
     } catch (err) {
       // Gmail is the primary route; continue to Resend below when configured.
       // Returning here would silently disable the documented fallback.
@@ -90,7 +98,7 @@ export async function sendEmail(opts: {
       console.error("[email error]", error);
       return { ok: false, error };
     }
-    return { ok: true, id: data?.id, provider: "resend" as const };
+    await recordNotificationDelivery({ channel: "EMAIL", category: opts.category, recipient: opts.to, provider: "resend", status: "ACCEPTED", providerMessageId: data?.id });\n    return { ok: true, id: data?.id, provider: "resend" as const };
   } catch (err) {
     console.error("[email exception]", err);
     return { ok: false, error: err };
@@ -106,7 +114,7 @@ export async function sendSms(opts: { to: string; message: string }) {
   const smsProvider = (process.env.SMS_PROVIDER || "africastalking").trim().toLowerCase();
   if (smsProvider === "termii") return sendTermiiSms(opts);
   if (smsProvider !== "africastalking") {
-    return { ok: false, skipped: true, error: `Unsupported SMS_PROVIDER: ${smsProvider}` };
+    await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: smsProvider, status: "SKIPPED", error: "Unsupported SMS provider" });\n    return { ok: false, skipped: true, error: `Unsupported SMS_PROVIDER: ${smsProvider}` };
   }
   const apiKey = process.env.AT_API_KEY;
   const username = process.env.AT_USERNAME;
@@ -142,7 +150,7 @@ export async function sendSms(opts: { to: string; message: string }) {
       console.error("[sms error]", data);
       return { ok: false, error: data };
     }
-    return { ok: true, data };
+    await recordNotificationDelivery({ channel: "SMS", category: opts.category, recipient: opts.to, provider: "africastalking", status: "ACCEPTED", segments: estimateSmsSegments(opts.message) });\n    return { ok: true, data };
   } catch (err) {
     console.error("[sms exception]", err);
     return { ok: false, error: err };
@@ -259,7 +267,7 @@ export async function notifyAbsence(opts: {
       );
     }
     if (opts.recipientPhone) {
-      sent.push(await sendSms({ to: opts.recipientPhone, message: text }));
+      sent.push(await sendSms({ to: opts.recipientPhone, message: text, category: "STUDENT_ATTENDANCE" }));
     }
     return sent;
   }
@@ -283,13 +291,13 @@ export async function notifyAbsence(opts: {
 
   const results = [];
   if (opts.recipientEmail) {
-    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text }));
+    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "STUDENT_ATTENDANCE" }));
   }
   if (opts.recipientPhone) {
     results.push(
       await sendSms({
         to: opts.recipientPhone,
-        message: `${opts.studentName} marked ${opts.status} on ${opts.date}. ${APP_URL}/dashboard/attendance`,
+        message: `${opts.studentName} marked ${opts.status} on ${opts.date}. ${APP_URL}/dashboard/attendance`,\n        category: "STUDENT_ATTENDANCE",
       })
     );
   }
@@ -320,13 +328,13 @@ export async function notifyPayment(opts: {
 
   const results = [];
   if (opts.recipientEmail) {
-    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text }));
+    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "SCHOOL_FEES" }));
   }
   if (opts.recipientPhone) {
     results.push(
       await sendSms({
         to: opts.recipientPhone,
-        message: `Payment of ${opts.amount} received for ${opts.studentName}. Receipt ${opts.receiptNo}. Balance: ${opts.balance}`,
+        message: `Payment of ${opts.amount} received for ${opts.studentName}. Receipt ${opts.receiptNo}. Balance: ${opts.balance}`,\n        category: "SCHOOL_FEES",
       })
     );
   }
@@ -351,12 +359,12 @@ export async function notifyStaffAbsence(opts: {
   `;
 
   if (opts.recipientEmail) {
-    await sendEmail({ to: opts.recipientEmail, subject, html, text });
+    await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "TEACHER_ATTENDANCE" });
   }
   if (opts.recipientPhone) {
     await sendSms({
       to: opts.recipientPhone,
-      message: `Staff ${opts.staffName} marked ${opts.status} on ${opts.date}`,
+      message: `Staff ${opts.staffName} marked ${opts.status} on ${opts.date}`,\n      category: "TEACHER_ATTENDANCE",
     });
   }
 }
