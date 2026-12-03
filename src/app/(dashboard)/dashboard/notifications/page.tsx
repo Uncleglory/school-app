@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMyNotifications, getSchoolBroadcastHistory } from "@/server/actions/notifications";
 import { NotificationsClient } from "@/components/attendance/notifications-client";
 import { BroadcastComposer } from "@/components/attendance/broadcast-composer";
+import Link from "next/link";
 
 export default async function NotificationsPage() {
   const session = await auth();
@@ -60,6 +61,12 @@ export default async function NotificationsPage() {
           </section>
         </>
       )}
+
+      <div className="flex justify-end">
+        <Link href="/dashboard/notifications/preferences" className="text-sm font-medium text-primary underline underline-offset-4">
+          Notification preferences
+        </Link>
+      </div>
 
       <NotificationsClient
         notifications={notifications}
