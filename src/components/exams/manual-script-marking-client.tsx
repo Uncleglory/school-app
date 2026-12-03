@@ -255,7 +255,7 @@ export function ManualScriptMarkingClient({ exams, classes }: {
                 </div>
               )}
               <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">Blank entries are left untouched. Saving a score replaces that student's previous score for the same exam and subject. Existing results are not deleted.</p>
+                <p className="text-xs text-muted-foreground">Blank entries are left untouched. Saving a score replaces that student&apos;s previous score for the same exam and subject. Existing results are not deleted.</p>
                 <Button onClick={save} disabled={pending || enteredCount === 0} className="min-w-40">
                   <Save className="mr-2 h-4 w-4" /> {pending ? "Saving marks..." : "Save marks"}
                 </Button>
