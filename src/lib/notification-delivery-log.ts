@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
 
 export type DeliveryChannel = "EMAIL" | "SMS";
@@ -6,7 +6,9 @@ export type DeliveryStatus = "ACCEPTED" | "FAILED" | "SKIPPED";
 
 function recipientFingerprint(recipient: string): { hash: string; masked: string } {
   const normalized = recipient.trim().toLowerCase();
-  const hash = createHash("sha256").update(normalized).digest("hex");
+  const key = process.env.AUTH_SECRET;
+  if (!key) throw new Error("AUTH_SECRET is required to fingerprint notification recipients safely.");
+  const hash = createHmac("sha256", key).update(normalized).digest("hex");
   if (normalized.includes("@")) {
     const [local, domain] = normalized.split("@");
     return { hash, masked: `${local.slice(0, 1)}***@${domain || ""}` };
