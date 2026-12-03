@@ -23,21 +23,31 @@ export async function getMyNotifications() {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const notifications = await db.notification.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
-
   const preferences = await db.notificationPreference.findMany({
     where: { userId: session.user.id, channel: "IN_APP", enabled: false },
     select: { category: true },
   });
-  const disabled = new Set(preferences.map((item) => item.category));
-  const visible = notifications.filter((item) => !disabled.has(categoryOf(item.type, item.title)));
+  const disabled = preferences
+    .map((item) => item.category as NotificationCategory)
+    .filter((category) => CATEGORY_ORDER.includes(category));
 
-  if (FINANCIAL_ALLOWED_ROLES.includes(session.user.role)) return visible;
-  return visible.filter((n) => !FINANCIAL_TYPES.includes(n.type));
+  // Apply preference and role filters in PostgreSQL before taking the newest
+  // 200 visible items. Filtering after take could hide older enabled alerts.
+  const where: Prisma.NotificationWhereInput = {
+    userId: session.user.id,
+    ...(!FINANCIAL_ALLOWED_ROLES.includes(session.user.role)
+      ? { NOT: { type: { in: FINANCIAL_TYPES } } }
+      : {}),
+    ...(disabled.length
+      ? { AND: disabled.map((category) => ({ NOT: categoryNotificationWhere(session.user.id, category) })) }
+      : {}),
+  };
+
+  return db.notification.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 200,
+  });
 }
 
 export async function markNotificationRead(id: string) {
