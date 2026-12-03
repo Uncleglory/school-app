@@ -47,11 +47,17 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "http
 
 async function channelEnabled(userId: string | undefined, category: string | undefined, channel: "EMAIL" | "SMS") {
   if (!userId || !category || category === "EMERGENCY") return true;
-  const preference = await db.notificationPreference.findUnique({
-    where: { userId_category_channel: { userId, category, channel } },
-    select: { enabled: true },
-  });
-  return preference?.enabled !== false;
+  try {
+    const preference = await db.notificationPreference.findUnique({
+      where: { userId_category_channel: { userId, category, channel } },
+      select: { enabled: true },
+    });
+    return preference?.enabled !== false;
+  } catch (error) {
+    // Preference lookup failure must not silently suppress an existing school alert.
+    console.error("[notification preference lookup error]", error);
+    return true;
+  }
 }
 
 // ─────────────────────────────────────────────
