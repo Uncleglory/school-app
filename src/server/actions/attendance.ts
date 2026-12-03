@@ -415,7 +415,7 @@ export async function signInAsMyself() {
       data: {
         userId: admin.id,
         type: "GENERAL",
-        title: "Staff Sign-in",
+        title: "[STAFF] Staff Sign-in",
         message: `${staffName} signed in at ${timeLabel} (${status}).`,
         link: "/dashboard/attendance?tab=staff",
       },
