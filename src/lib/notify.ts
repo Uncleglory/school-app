@@ -11,6 +11,7 @@ import { Resend } from "resend";
 import nodemailer from "nodemailer";
 import { sendTermiiSms, sendTermiiBulkSms } from "@/lib/termii-sms";
 import { recordNotificationDelivery } from "@/lib/notification-delivery-log";
+import { db } from "@/lib/db";
 
 function estimateSmsSegments(message: string): number {
   const unicode = /[^\u0000-\u007F]/.test(message);
@@ -44,6 +45,15 @@ const GMAIL_FROM = `${process.env.SCHOOL_NAME || "Glory Schools"} <${GMAIL_USER}
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "http://localhost:3000";
 
+async function channelEnabled(userId: string | undefined, category: string | undefined, channel: "EMAIL" | "SMS") {
+  if (!userId || !category || category === "EMERGENCY") return true;
+  const preference = await db.notificationPreference.findUnique({
+    where: { userId_category_channel: { userId, category, channel } },
+    select: { enabled: true },
+  });
+  return preference?.enabled !== false;
+}
+
 // ─────────────────────────────────────────────
 // EMAIL
 // ─────────────────────────────────────────────
@@ -54,7 +64,7 @@ export async function sendEmail(opts: {
   html: string;
   text?: string;
 }) {
-  // Parent logins made from a phone number get a placeholder address such as
+  if (!(await channelEnabled(opts.userId, opts.category, "EMAIL"))) {\n    await recordNotificationDelivery({ channel: "EMAIL", category: opts.category, recipient: opts.to, provider: "preferences", status: "SKIPPED", error: "Recipient disabled email notifications" });\n    return { ok: false, skipped: true, error: "Email notifications are disabled by the recipient." };\n  }\n  // Parent logins made from a phone number get a placeholder address such as
   // parent-234...@parents.school.local. It is not a real mailbox, so sending only
   // produces a bounce message in the school inbox. Skip it quietly.
   if (/\.local\s*$/i.test(opts.to.trim())) {
@@ -267,7 +277,7 @@ export async function notifyAbsence(opts: {
       );
     }
     if (opts.recipientPhone) {
-      sent.push(await sendSms({ to: opts.recipientPhone, message: text, category: "STUDENT_ATTENDANCE" }));
+      sent.push(await sendSms({ to: opts.recipientPhone, message: text, category: "STUDENT_ATTENDANCE", userId: opts.recipientUserId }));
     }
     return sent;
   }
@@ -291,7 +301,7 @@ export async function notifyAbsence(opts: {
 
   const results = [];
   if (opts.recipientEmail) {
-    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "STUDENT_ATTENDANCE" }));
+    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "STUDENT_ATTENDANCE", userId: opts.recipientUserId }));
   }
   if (opts.recipientPhone) {
     results.push(
@@ -328,7 +338,7 @@ export async function notifyPayment(opts: {
 
   const results = [];
   if (opts.recipientEmail) {
-    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "SCHOOL_FEES" }));
+    results.push(await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "SCHOOL_FEES", userId: opts.recipientUserId }));
   }
   if (opts.recipientPhone) {
     results.push(
@@ -359,7 +369,7 @@ export async function notifyStaffAbsence(opts: {
   `;
 
   if (opts.recipientEmail) {
-    await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "TEACHER_ATTENDANCE" });
+    await sendEmail({ to: opts.recipientEmail, subject, html, text, category: "TEACHER_ATTENDANCE", userId: opts.recipientUserId });
   }
   if (opts.recipientPhone) {
     await sendSms({
