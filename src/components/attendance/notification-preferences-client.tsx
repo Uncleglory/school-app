@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveMyNotificationPreferences } from "@/server/actions/notifications";
+import type { NotificationChannelPreferences } from "@/server/actions/notifications";
 import type { NotificationCategory } from "@/lib/notification-categories";
 
 const CATEGORIES: Array<{ id: NotificationCategory; label: string; detail: string }> = [
@@ -17,13 +18,19 @@ const CATEGORIES: Array<{ id: NotificationCategory; label: string; detail: strin
   { id: "OTHER", label: "Other notifications", detail: "Library reminders and other system messages" },
 ];
 
+type ChannelKey = "inAppEnabled" | "emailEnabled" | "smsEnabled";
+
 export function NotificationPreferencesClient({
   initial,
 }: {
-  initial: Array<{ category: NotificationCategory; enabled: boolean }>;
+  initial: NotificationChannelPreferences[];
 }) {
-  const [values, setValues] = useState<Record<string, boolean>>(
-    Object.fromEntries(initial.map((item) => [item.category, item.enabled]))
+  const [values, setValues] = useState<Record<string, Pick<NotificationChannelPreferences, ChannelKey>>>(
+    Object.fromEntries(initial.map((item) => [item.category, {
+      inAppEnabled: item.inAppEnabled,
+      emailEnabled: item.emailEnabled,
+      smsEnabled: item.smsEnabled,
+    }]))
   );
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
@@ -33,7 +40,12 @@ export function NotificationPreferencesClient({
     startTransition(async () => {
       try {
         await saveMyNotificationPreferences(
-          CATEGORIES.map((item) => ({ category: item.id, enabled: item.id === "EMERGENCY" ? true : values[item.id] !== false }))
+          CATEGORIES.map((item) => ({
+            category: item.id,
+            inAppEnabled: item.id === "EMERGENCY" ? true : values[item.id]?.inAppEnabled !== false,
+            emailEnabled: item.id === "EMERGENCY" ? true : values[item.id]?.emailEnabled !== false,
+            smsEnabled: item.id === "EMERGENCY" ? true : values[item.id]?.smsEnabled !== false,
+          }))
         );
         setStatus("Your notification preferences have been saved.");
       } catch (error) {
@@ -42,34 +54,59 @@ export function NotificationPreferencesClient({
     });
   }
 
+  function toggle(category: NotificationCategory, key: ChannelKey, enabled: boolean) {
+    setValues((current) => ({
+      ...current,
+      [category]: {
+        inAppEnabled: current[category]?.inAppEnabled ?? true,
+        emailEnabled: current[category]?.emailEnabled ?? true,
+        smsEnabled: current[category]?.smsEnabled ?? true,
+        [key]: enabled,
+      },
+    }));
+  }
+
   return (
     <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
       <div className="mb-4">
-        <h2 className="text-lg font-semibold">In-app notification preferences</h2>
+        <h2 className="text-lg font-semibold">Notification channel preferences</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose the school updates you want to see in your notification centre. New accounts receive all categories by default.
+          Choose how you receive each type of school update. Existing delivery behaviour stays enabled by default.
         </p>
       </div>
       <div className="divide-y rounded-xl border">
-        {CATEGORIES.map((item) => (
-          <label key={item.id} className="flex items-center justify-between gap-4 p-4">
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{item.label}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{item.detail}</span>
-            </span>
-            <input
-              type="checkbox"
-              checked={item.id === "EMERGENCY" ? true : values[item.id] !== false}
-              disabled={item.id === "EMERGENCY"}
-              onChange={(event) => setValues((current) => ({ ...current, [item.id]: event.target.checked }))}
-              className="h-5 w-5 shrink-0 rounded border"
-              aria-label={item.label}
-            />
-          </label>
-        ))}
+        <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,4.5rem)] gap-2 bg-muted/40 p-3 text-center text-xs font-semibold sm:grid-cols-[minmax(0,1fr)_repeat(3,5.5rem)]">
+          <span className="text-left">Notification</span>
+          <span>In-app</span>
+          <span>Email</span>
+          <span>SMS</span>
+        </div>
+        {CATEGORIES.map((item) => {
+          const current = values[item.id] || { inAppEnabled: true, emailEnabled: true, smsEnabled: true };
+          return (
+            <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_repeat(3,4.5rem)] items-center gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_repeat(3,5.5rem)]">
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{item.label}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{item.detail}</span>
+              </span>
+              {(["inAppEnabled", "emailEnabled", "smsEnabled"] as ChannelKey[]).map((key) => (
+                <span key={key} className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    checked={item.id === "EMERGENCY" ? true : current[key]}
+                    disabled={item.id === "EMERGENCY"}
+                    onChange={(event) => toggle(item.id, key, event.target.checked)}
+                    className="h-5 w-5 rounded border"
+                    aria-label={`${item.label} ${key.replace("Enabled", "")}`}
+                  />
+                </span>
+              ))}
+            </div>
+          );
+        })}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Emergency alerts are always enabled. Your existing administrator-only absence voice alert is not affected. Parents do not receive voice alerts.
+        Emergency alerts are always enabled. Email/SMS preferences apply to messages sent to your linked account. Parent contact details without a login continue to follow the school's existing notification rules. Your administrator-only absence voice alert is unchanged; parents do not receive voice alerts.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button onClick={save} disabled={pending} className="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
