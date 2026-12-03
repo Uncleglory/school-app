@@ -287,7 +287,7 @@ export async function markStaffAttendance(data: {
 
     const admins = await db.user.findMany({
       where: { role: "ADMIN", isActive: true },
-      select: { id: true },
+      select: { id: true, email: true },
     });
 
     for (const admin of admins) {
