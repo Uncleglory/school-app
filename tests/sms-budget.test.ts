@@ -17,7 +17,7 @@ test("counts GSM-7 extension characters as two septets", () => {
 test("uses UCS-2 limits for non-GSM characters", () => {
   assert.equal(estimateSmsSegments("😀".repeat(35)), 1);
   assert.equal(estimateSmsSegments("😀".repeat(36)), 2);
-  assert.equal(estimateSmsSegments("é".repeat(71)), 2);
+  assert.equal(estimateSmsSegments("中".repeat(71)), 2);
 });
 
 test("defaults to the approved conservative monthly budget and segment rate", () => {
