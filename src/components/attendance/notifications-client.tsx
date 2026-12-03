@@ -29,6 +29,7 @@ import {
 import {
   CATEGORY_ORDER,
   categoryOf,
+  displayNotificationTitle,
   type NotificationCategory,
 } from "@/lib/notification-categories";
 import { Button } from "@/components/ui/button";
@@ -133,16 +134,18 @@ function notificationIcon(type: string) {
   return Bell;
 }
 
-function typeLabel(type: string) {
-  return type.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+function typeLabel(type: string, title: string) {
+  return CATEGORY_META[categoryOf(type, title)].label;
 }
 
 export function NotificationsClient({
   notifications,
   showPayments = true,
+  canPlayVoice = false,
 }: {
   notifications: Notification[];
   showPayments?: boolean;
+  canPlayVoice?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [active, setActive] = useState<NotificationCategory | "ALL">("ALL");
@@ -217,7 +220,7 @@ export function NotificationsClient({
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold leading-snug">{item.title.replace(/^\\[(?:EXAM_PAYMENT|EXAM_RESULT|ADMISSION|STAFF|ANNOUNCEMENT|EMERGENCY)\\]\\s*/, "")}</p>
+              <p className="font-semibold leading-snug">{displayNotificationTitle(item.title)}</p>
               {!item.isRead && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
                   <CircleDot className="h-2.5 w-2.5" /> New
@@ -229,7 +232,7 @@ export function NotificationsClient({
               <span className="inline-flex items-center gap-1">
                 <Clock3 className="h-3.5 w-3.5" /> {formatDate(item.createdAt)}
               </span>
-              <span className="rounded-full bg-muted px-2 py-0.5">{typeLabel(item.type)}</span>
+              <span className="rounded-full bg-muted px-2 py-0.5">{typeLabel(item.type, item.title)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {item.link && (
@@ -239,7 +242,7 @@ export function NotificationsClient({
                   </Link>
                 </Button>
               )}
-              {item.type === "ABSENCE_ALERT" && (
+              {item.type === "ABSENCE_ALERT" && canPlayVoice && (
                 <Button
                   size="sm"
                   variant="outline"
