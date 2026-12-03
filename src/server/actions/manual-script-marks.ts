@@ -107,6 +107,8 @@ export async function saveManualScriptMarks(input: {
   examId: string;
   classId: string;
   mode: "FINAL" | "SPLIT";
+  maxObjective?: number;
+  maxTheory?: number;
   entries: ManualEntry[];
 }) {
   const session = await requireMarker();
@@ -165,6 +167,19 @@ export async function saveManualScriptMarks(input: {
     else maxima[question.subjectId].theory += question.marks;
   }
 
+  let splitMax: { objective: number; theory: number } | null = null;
+  if (input.mode === "SPLIT" && input.maxObjective !== undefined && input.maxTheory !== undefined) {
+    const maxObjective = Number(input.maxObjective);
+    const maxTheory = Number(input.maxTheory);
+    if (
+      !Number.isFinite(maxObjective) || !Number.isFinite(maxTheory) ||
+      maxObjective < 0 || maxTheory < 0 || maxObjective + maxTheory <= 0
+    ) {
+      throw new Error("Enter valid maximum marks for objective and theory.");
+    }
+    splitMax = { objective: maxObjective, theory: maxTheory };
+  }
+
   const seen = new Set<string>();
   const toSave: { studentId: string; subjectId: string; score: number }[] = [];
   for (const entry of input.entries) {
@@ -179,9 +194,9 @@ export async function saveManualScriptMarks(input: {
         throw new Error("Final scores must be between 0 and 100.");
       }
     } else {
-      const max = maxima[entry.subjectId];
+      const max = splitMax ?? maxima[entry.subjectId];
       if (!max || max.objective + max.theory <= 0) {
-        throw new Error("Split marking is only available for subjects with objective/theory question marks set up.");
+        throw new Error("Enter the maximum objective and theory marks before saving split scores.");
       }
       if (max.objective > 0 && entry.objectiveScore === undefined) {
         throw new Error("Enter the objective mark before saving this split score.");
