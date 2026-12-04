@@ -17,7 +17,7 @@ import {
 // explicitly allowed to see money matters, even if a stray record
 // somehow ends up pointed at the wrong user.
 const FINANCIAL_TYPES: NotificationType[] = ["PAYMENT_RECEIVED", "FEE_REMINDER"];
-const FINANCIAL_ALLOWED_ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "PARENT"];
+const FINANCIAL_ALLOWED_ROLES: Role[] = ["ADMIN", "MANAGER", "PARENT"];
 
 export async function getMyNotifications() {
   const session = await auth();

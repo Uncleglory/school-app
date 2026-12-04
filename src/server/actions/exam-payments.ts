@@ -248,7 +248,7 @@ export async function saveExamRegistration(input: {
   if (total > previousPaid) {
     try {
       const recipients = await db.user.findMany({
-        where: { role: { in: ["ADMIN", "ACCOUNTANT"] }, isActive: true },
+        where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
         select: { id: true },
       });
       const delta = total - previousPaid;

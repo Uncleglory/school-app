@@ -171,7 +171,7 @@ export async function POST(req: Request) {
   // In-app note for the admins. A failure here must not undo the payment.
   try {
     const admins = await db.user.findMany({
-      where: { role: "ADMIN", isActive: true },
+      where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
       select: { id: true },
     });
     if (admins.length > 0) {
