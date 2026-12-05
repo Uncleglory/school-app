@@ -42,7 +42,8 @@ Printing pages (clearance passes, receipts, report cards, ID cards) share one pa
 | Vercel Preview (pull requests) | a separate Neon preview branch (restricted login) | Checking a change before merging |
 | Local laptop | cannot reach Neon on port 5432 | Do not rely on it |
 
-- Database **schema changes** are applied by running additive SQL on Neon (production first, then the preview branch), *before* merging the code that needs them. Prisma `db push` does not work from the laptop.
+- Database **schema changes** are Prisma migrations in `prisma/migrations/`. The Vercel build runs `prisma migrate deploy` (via `scripts/migrate-deploy.mjs`) before `next build`, so a merged migration is applied automatically to that environment's database. Write additive migrations only, and make a restore point first if a migration changes or removes existing data. Do **not** run `prisma db push` on production: it can drop columns the code does not define.
+- Previews use a separate Neon project (`glory-schools-preview`), never the production data. Before the first migrate-based deploy, both databases must be baselined (see DEPLOY.md, "Migrations").
 - `prisma generate` cannot run in the cloud sandbox; the Vercel preview build is the type-check.
 
 ## 6. How to make a change (the standard workflow)

@@ -137,15 +137,15 @@ You’re live. 🚀
 | Where | How you reach it | Database it must use |
 |-------|------------------|----------------------|
 | **Production** | the main address (`school-app-sand-ten.vercel.app`) | Neon branch `production` (the real school data) |
-| **Preview** | the long test links Vercel creates for every GitHub branch | Neon branch `preview-testing` (a copy, safe to break) |
+| **Preview** | the long test links Vercel creates for every GitHub branch | separate Neon project `glory-schools-preview` (safe to break) |
 
 Rules that prevent most problems:
 
 1. **Real work happens only on the Production address.** Test links are for checking new features. Do not record real payments, attendance or results on them.
-2. `DATABASE_URL` must be set for **both** Production and Preview in Vercel. If Preview has none, logging in on a test link fails. Preview uses a restricted database login (`preview_app`) that exists only on the `preview-testing` branch, so a test link cannot reach production data even by mistake.
-3. Database column changes are saved as SQL files in `prisma/sql/` and must be applied to **both** Neon branches (`production` and `preview-testing`) before the code that needs them is merged.
+2. `DATABASE_URL` must be set for **both** Production and Preview in Vercel. If Preview has none, logging in on a test link fails. Preview points at the separate `glory-schools-preview` Neon project, so a test link cannot reach production data even by mistake.
+3. Database column changes are Prisma migrations in `prisma/migrations/`. The Vercel build applies them with `prisma migrate deploy` (see "Migrations" below). Older hand-run SQL files stay in `prisma/sql/` for history.
 4. Only code merged into `main` goes live. Work on other branches never touches the live app.
-5. `preview-testing` is a copy taken on 20 Oct 2026. If you reset it from `production`, the `preview_app` login must be created again and the Vercel Preview `DATABASE_URL` updated.
+5. The preview database lives in its own Neon project. If it is ever recreated, update the Vercel Preview `DATABASE_URL` and baseline it (see "Migrations").
 
 ## 6. When something breaks: check in this order
 
@@ -163,3 +163,21 @@ Rules that prevent most problems:
 - **Parent emails:** Resend only delivers to the account owner until a domain is verified at resend.com/domains and `EMAIL_FROM` is changed to that domain. Until then parents are reached by SMS (Africa's Talking), not email.
 - **Login lockout:** 5 wrong passwords in a row pause that account for 15 minutes (it unlocks by itself). A correct login clears the count. Note that someone could pause another person's account by typing wrong passwords for it; the pause always ends on its own.
 - **Database history:** Neon keeps only about 6 hours of point-in-time history on this plan. Before any risky data change, create a Neon branch as a backup first.
+
+---
+
+## Migrations
+
+- Add a change with `npx prisma migrate dev --create-only --name <what>` on a laptop with a safe local database, review the SQL, commit it under `prisma/migrations/`, and open a pull request.
+- The Vercel build runs `scripts/migrate-deploy.mjs`, which runs `prisma migrate deploy` using `DATABASE_URL_UNPOOLED` when it is set.
+- Make a Neon restore point (`backup-before-<what>-<date>`) before any migration that changes or removes existing data.
+
+### One-time baseline (before this first goes live)
+
+Production and the preview database were built by hand-run SQL and `db push`, so neither has a `_prisma_migrations` history table. Until it exists, `prisma migrate deploy` stops with error P3005 and the build fails. For each database, once:
+
+1. Make a restore point.
+2. Mark every migration already in the database as applied: `npx prisma migrate resolve --applied <migration_folder_name>` (or create `_prisma_migrations` and insert the rows with Prisma's checksums).
+3. Check that `npx prisma migrate status` reports the database is up to date.
+
+Do this for production and for the preview database **before** merging the pull request that switches the build, otherwise every build fails.
