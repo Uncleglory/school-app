@@ -677,6 +677,10 @@ model ReportCardPublication {
   term           Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
   classId        String
   class          Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  weights        Json     // examId -> percentage weight used when published
+  nextTerm       String?
+  fromDay        String   // attendance counted from (YYYY-MM-DD)
+  toDay          String
   publishedAt    DateTime @default(now())
   publishedById  String?
   isPublished    Boolean  @default(true)
