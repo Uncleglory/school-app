@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { PrintButton } from "@/components/print/print-button";
-import { BookOpenCheck, ClipboardList, GraduationCap, Save, Search, Trophy } from "lucide-react";
+import { BookOpenCheck, ClipboardList, GraduationCap, Save, Search, Trophy, BarChart3 } from "lucide-react";
+import { analyseBySubject, type ScoreAnalysis, type SubjectAnalysis } from "@/lib/result-analysis";
 
 interface ExamOption {
   id: string;
@@ -119,6 +120,11 @@ export function ClassResultsClient({
   const completion = possibleCount ? Math.round((enteredCount / possibleCount) * 100) : 0;
   const topStudent = grid ? [...grid.students].sort((a, b) => (summary[b.id]?.total ?? 0) - (summary[a.id]?.total ?? 0))[0] : null;
 
+  const performance = useMemo(() => {
+    if (!grid) return null;
+    return analyseBySubject(grid.subjects, grid.students, values);
+  }, [grid, values]);
+
   return (
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-5 text-white shadow-lg sm:p-7">
@@ -199,6 +205,41 @@ export function ClassResultsClient({
             </div>
           )}
 
+          {performance && performance.overall.entered > 0 && (
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Performance analysis</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Updates live as you enter scores. Bands: F9 ({'<40'}) · Pass (40–49) · Credit (50–59) · B3 (60–79) · B2 (80–89) · A1 (90–100).
+                    </p>
+                  </div>
+                </div>
+                {performance.overall.average !== null && (
+                  <div className="text-right">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Class average</p>
+                    <p className="text-2xl font-bold tabular-nums text-slate-900">{performance.overall.average}</p>
+                  </div>
+                )}
+              </div>
+
+              <OverallSnapshot analysis={performance.overall} />
+
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">By subject</p>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {performance.bySubject.map((sub) => (
+                    <SubjectPerformanceCard key={sub.subjectId} subject={sub} />
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           <Card className="overflow-hidden border-slate-200 shadow-sm">
             <div className="flex flex-col gap-1 border-b bg-slate-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div><h3 className="font-semibold text-slate-900">Class score register</h3><p className="text-xs text-muted-foreground">Enter a score from 0 to 100. Leave a cell empty if the student did not write that subject.</p></div>
@@ -246,5 +287,138 @@ export function ClassResultsClient({
         </div>
       )}
     </div>
+  );
+}
+
+function OverallSnapshot({ analysis }: { analysis: ScoreAnalysis }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatPill
+        label="Failure rate (F9)"
+        value={`${analysis.failurePercent}%`}
+        hint={`${analysis.bands.find((b) => b.id === "F9")?.count ?? 0} of ${analysis.entered}`}
+        tone={analysis.failurePercent >= 40 ? "danger" : analysis.failurePercent >= 20 ? "warn" : "ok"}
+      />
+      <StatPill
+        label="Pass and above (≥40)"
+        value={`${analysis.passAndAbovePercent}%`}
+        hint="Students who scored 40+"
+        tone={analysis.passAndAbovePercent >= 70 ? "ok" : analysis.passAndAbovePercent >= 50 ? "warn" : "danger"}
+      />
+      <StatPill
+        label="Credit and above (≥50)"
+        value={`${analysis.creditAndAbovePercent}%`}
+        hint="Stronger pass band"
+        tone={analysis.creditAndAbovePercent >= 50 ? "ok" : "neutral"}
+      />
+      <StatPill
+        label="B3 and above (≥60)"
+        value={`${analysis.b3AndAbovePercent}%`}
+        hint="Good to excellent"
+        tone={analysis.b3AndAbovePercent >= 40 ? "ok" : "neutral"}
+      />
+      <div className="sm:col-span-2 lg:col-span-4">
+        <BandStrip analysis={analysis} />
+      </div>
+    </div>
+  );
+}
+
+function SubjectPerformanceCard({ subject }: { subject: SubjectAnalysis }) {
+  if (subject.entered === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4">
+        <p className="font-semibold text-slate-900">{subject.subjectName}</p>
+        <p className="mt-1 text-xs text-muted-foreground">No scores entered yet</p>
+      </div>
+    );
+  }
+  const failTone =
+    subject.failurePercent >= 40 ? "text-red-700" : subject.failurePercent >= 20 ? "text-orange-700" : "text-emerald-700";
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-900">{subject.subjectName}</p>
+          <p className="text-xs text-muted-foreground">
+            {subject.entered} score{subject.entered === 1 ? "" : "s"}
+            {subject.average !== null ? ` · avg ${subject.average}` : ""}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className={`text-lg font-bold tabular-nums ${failTone}`}>{subject.failurePercent}%</p>
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">F9</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <MiniChip label="≥40" value={`${subject.passAndAbovePercent}%`} className="bg-emerald-50 text-emerald-800 border-emerald-200" />
+        <MiniChip label="≥50" value={`${subject.creditAndAbovePercent}%`} className="bg-sky-50 text-sky-800 border-sky-200" />
+        <MiniChip label="≥60" value={`${subject.b3AndAbovePercent}%`} className="bg-indigo-50 text-indigo-800 border-indigo-200" />
+      </div>
+      <BandStrip analysis={subject} compact />
+    </div>
+  );
+}
+
+function BandStrip({ analysis, compact = false }: { analysis: ScoreAnalysis; compact?: boolean }) {
+  if (!analysis.entered) return null;
+  return (
+    <div className={compact ? "mt-3 space-y-1.5" : "space-y-2"}>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+        {analysis.bands.map((b) =>
+          b.count > 0 ? (
+            <div
+              key={b.id}
+              className={`${b.bar} transition-all`}
+              style={{ width: `${b.percent}%` }}
+              title={`${b.shortLabel}: ${b.count} (${b.percent}%)`}
+            />
+          ) : null
+        )}
+      </div>
+      <div className={`flex flex-wrap gap-x-3 gap-y-1 ${compact ? "text-[10px]" : "text-xs"}`}>
+        {analysis.bands.map((b) => (
+          <span key={b.id} className={`inline-flex items-center gap-1 ${b.count ? b.color : "text-slate-400"}`}>
+            <span className={`inline-block h-2 w-2 rounded-full ${b.bar}`} />
+            {b.shortLabel} {b.count} ({b.percent}%)
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StatPill({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  tone: "ok" | "warn" | "danger" | "neutral";
+}) {
+  const tones = {
+    ok: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    warn: "border-amber-200 bg-amber-50 text-amber-900",
+    danger: "border-red-200 bg-red-50 text-red-900",
+    neutral: "border-slate-200 bg-slate-50 text-slate-900",
+  } as const;
+  return (
+    <div className={`rounded-xl border p-3 ${tones[tone]}`}>
+      <p className="text-[11px] font-medium uppercase tracking-wide opacity-80">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
+      <p className="mt-0.5 text-[11px] opacity-70">{hint}</p>
+    </div>
+  );
+}
+
+function MiniChip({ label, value, className }: { label: string; value: string; className: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${className}`}>
+      <span className="opacity-70">{label}</span>
+      <span className="tabular-nums">{value}</span>
+    </span>
   );
 }
