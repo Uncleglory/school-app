@@ -3,6 +3,12 @@
 // DATABASE_URL_UNPOOLED connection when Vercel provides it.
 import { spawnSync } from "node:child_process";
 
+// Only run on Vercel builds. Laptops and CI skip this step.
+if (!process.env.VERCEL) {
+  console.log("migrate-deploy: not a Vercel build, skipping.");
+  process.exit(0);
+}
+
 const env = { ...process.env };
 if (env.DATABASE_URL_UNPOOLED) env.DATABASE_URL = env.DATABASE_URL_UNPOOLED;
 
