@@ -90,10 +90,12 @@ export function SchoolBroadsheetClient({
       const metrics = klass.students.map((student) => {
         const values = klass.subjects.flatMap((subject) => {
           const score = klass.scores[`${student.id}:${subject.id}`];
-          return score ? [{ subjectId: subject.id, value: score.score / score.maxScore * 100 }] : [];
+          return score ? [{ subjectId: subject.id, score: score.score, maxScore: score.maxScore, value: score.maxScore > 0 ? score.score / score.maxScore * 100 : 0 }] : [];
         });
-        const average = values.length ? values.reduce((sum, v) => sum + v.value, 0) / values.length : null;
-        return { student, values, average, total: values.reduce((sum, v) => sum + v.value, 0) };
+        const total = values.reduce((sum, v) => sum + v.score, 0);
+        const maxTotal = values.reduce((sum, v) => sum + v.maxScore, 0);
+        const average = maxTotal ? total / maxTotal * 100 : null;
+        return { student, values, average, total };
       });
       const overallRanks = rank(metrics.filter((m) => m.average !== null).map((m) => ({ id: m.student.id, value: m.average! })));
       const subjectRanks: Record<string, Record<string, number>> = {};
