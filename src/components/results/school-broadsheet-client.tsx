@@ -332,8 +332,8 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
                       return <Fragment key={subject.id}><td className="border-r border-slate-100 px-2 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td><td className="border-r border-slate-100 px-2 py-2 text-center font-semibold text-indigo-700">{score ? subjectPositions[subject.id]?.[row.student.id] ?? "—" : "—"}</td></Fragment>;
                     })}
                     <td className="px-2 py-2 text-center font-semibold tabular-nums">{row.subjectScores.length ? fmt(row.total) : "—"}</td>
-                    <td className="px-2 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average)}</td>
                     <td className="px-2 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average) + "%"}</td>
+                    <td className="px-2 py-2 text-center font-semibold text-slate-700">{row.average === null ? "—" : gradeForPercent(row.average)}</td>
                     <td className="px-2 py-2 text-center font-bold text-indigo-800">{row.average === null ? "—" : overallPositions[row.student.id] ?? "—"}</td>
                   </tr>
                 ))}
