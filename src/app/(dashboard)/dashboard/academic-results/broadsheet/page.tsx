@@ -10,7 +10,7 @@ export default async function SchoolBroadsheetPage() {
   if (!["ADMIN", "MANAGER"].includes(session.user.role)) redirect("/dashboard");
 
   const exams = await getExams();
-  const initialData = exams[0] ? await getSchoolBroadsheet(exams[0].id) : null;
+  const defaultExam = [...exams].sort((a, b) => b._count.results - a._count.results)[0];\n  const initialData = defaultExam ? await getSchoolBroadsheet(defaultExam.id) : null;
 
   return (
     <div className="space-y-6">
