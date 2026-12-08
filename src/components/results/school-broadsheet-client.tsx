@@ -254,7 +254,7 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
   const studentMetrics = klass.students.map((student) => {
     const subjectScores = klass.subjects.flatMap((subject) => {
       const result = klass.scores[`${student.id}:${subject.id}`];
-      return result ? [{ subjectId: subject.id, score: result.score, maxScore: result.maxScore, pct: result.maxScore > 0 ? result.score / result.maxScore * 100 : 0 }] : [];
+      return result ? [{ subjectId: subject.id, score: result.score, maxScore: result.maxScore }] : [];
     });
     const total = subjectScores.reduce((sum, row) => sum + row.score, 0);
     const max = subjectScores.reduce((sum, row) => sum + row.maxScore, 0);
@@ -262,86 +262,86 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
     return { student, total, average, subjectScores };
   });
   const overallPositions = rank(studentMetrics.filter((row) => row.average !== null).map((row) => ({ id: row.student.id, value: row.average! })));
-  const subjectPositions: Record<string, Record<string, number>> = {};
-  const subjectAnalysis: { subject: Subject; scores: number[]; average: number | null; highest: number | null; lowest: number | null; passRate: number | null }[] = [];
-  for (const subject of klass.subjects) {
+  const subjectAnalysis = klass.subjects.map((subject) => {
     const scores = studentMetrics.flatMap((row) => {
       const result = klass.scores[`${row.student.id}:${subject.id}`];
       return result && result.maxScore > 0 ? [result.score / result.maxScore * 100] : [];
     });
-    subjectPositions[subject.id] = rank(studentMetrics.flatMap((row) => {
-      const result = klass.scores[`${row.student.id}:${subject.id}`];
-      return result && result.maxScore > 0 ? [{ id: row.student.id, value: result.score / result.maxScore * 100 }] : [];
-    }));
-    subjectAnalysis.push({
+    return {
       subject,
-      scores,
       average: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
       highest: scores.length ? Math.max(...scores) : null,
       lowest: scores.length ? Math.min(...scores) : null,
       passRate: scores.length ? scores.filter((score) => score >= 40).length / scores.length * 100 : null,
-    });
-  }
+    };
+  });
   const visible = studentMetrics.filter((row) =>
     !query.trim() || row.student.name.toLowerCase().includes(query.toLowerCase()) || row.student.admissionNo.toLowerCase().includes(query.toLowerCase())
   );
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-3 text-white">
         <div><h3 className="font-bold">{klass.name}</h3><p className="text-[11px] text-slate-300">{klass.students.length} students · {klass.subjects.length} subjects offered</p></div>
-        <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold">{klass.students.length ? "Class broadsheet" : "No active students"}</span>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold">CLASS BROADSHEET</span>
       </div>
       {klass.students.length > 0 && (
         <>
-          <div className="grid gap-2 border-b border-slate-100 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4">
-            {subjectAnalysis.map((item) => (
-              <div key={item.subject.id} className="rounded-xl border border-slate-200 bg-white p-3">
-                <p className="truncate text-xs font-bold text-slate-800">{item.subject.name}</p>
-                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                  <span>Class avg.</span><b className="text-right text-slate-800">{item.average === null ? "—" : fmt(item.average) + "%"}</b>
-                  <span>Highest</span><b className="text-right text-slate-800">{item.highest === null ? "—" : fmt(item.highest) + "%"}</b>
-                  <span>Lowest</span><b className="text-right text-slate-800">{item.lowest === null ? "—" : fmt(item.lowest) + "%"}</b>
-                  <span>Pass rate</span><b className="text-right text-slate-800">{item.passRate === null ? "—" : fmt(item.passRate) + "%"}</b>
-                </div>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+            <span><b className="text-slate-900">{visible.length}</b> students displayed</span>
+            <span><b className="text-slate-900">{klass.subjects.length}</b> subjects</span>
+            <span>Position is ranked within this class</span>
+            <span className="ml-auto">Scroll sideways for more subjects; student names stay visible</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-max border-collapse text-xs">
-              <thead>
-                <tr className="bg-indigo-50 text-slate-700">
-                  <th rowSpan={2} className="sticky left-0 z-20 min-w-10 border-b border-r border-slate-200 bg-indigo-50 px-2 py-3 text-center">#</th>
-                  <th rowSpan={2} className="sticky left-10 z-20 min-w-52 border-b border-r border-slate-200 bg-indigo-50 px-3 py-3 text-left">Student name / Admission No.</th>
-                  {subjects.map((subject) => <th key={subject.id} colSpan={2} className="border-b border-r border-slate-200 px-3 py-2 text-center">{subject.name}</th>)}
-                  <th colSpan={4} className="border-b border-slate-200 px-3 py-2 text-center">Overall performance</th>
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-max border-collapse text-[11px] leading-tight">
+              <thead className="sticky top-0 z-30">
+                <tr className="bg-indigo-900 text-white">
+                  <th rowSpan={2} className="sticky left-0 z-40 w-9 min-w-9 border-b border-r border-indigo-700 bg-indigo-900 px-1 py-2 text-center">No.</th>
+                  <th rowSpan={2} className="sticky left-9 z-40 min-w-40 border-b border-r border-indigo-700 bg-indigo-900 px-2 py-2 text-left">Student name</th>
+                  {subjects.map((subject) => <th key={subject.id} rowSpan={2} title={subject.name} className="w-12 min-w-12 max-w-12 border-b border-r border-indigo-700 px-1 py-2 text-center"><span className="block max-w-14 whitespace-normal break-words text-[9px] font-semibold leading-tight">{subject.name}</span></th>)}
+                  <th colSpan={4} className="border-b border-indigo-700 px-2 py-2 text-center">OVERALL</th>
                 </tr>
-                <tr className="bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500">
-                  {subjects.map((subject) => <Fragment key={subject.id}><th className="min-w-16 border-b border-r border-slate-200 px-2 py-2">Score</th><th className="min-w-14 border-b border-r border-slate-200 px-2 py-2">Pos.</th></Fragment>)}
-                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Total</th>
-                  <th className="min-w-20 border-b border-slate-200 px-2 py-2">Average %</th>
-                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Grade</th>
-                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Position</th>
+                <tr className="bg-indigo-50 text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                  <th className="min-w-12 border-b border-r border-slate-200 px-1 py-2">Total</th>
+                  <th className="min-w-14 border-b border-r border-slate-200 px-1 py-2">Average</th>
+                  <th className="min-w-12 border-b border-r border-slate-200 px-1 py-2">Grade</th>
+                  <th className="sticky right-0 z-40 min-w-12 border-b border-slate-200 bg-amber-100 px-1 py-2 text-amber-950">Position</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((row, index) => (
-                  <tr key={row.student.id} className="border-b border-slate-100 odd:bg-white even:bg-slate-50/70 hover:bg-indigo-50/50">
-                    <td className="sticky left-0 z-10 border-r border-slate-100 bg-inherit px-2 py-2 text-center text-slate-400">{index + 1}</td>
-                    <td className="sticky left-10 z-10 border-r border-slate-100 bg-inherit px-3 py-2"><p className="whitespace-nowrap font-semibold text-slate-900">{row.student.name}</p><p className="text-[10px] text-slate-500">{row.student.admissionNo}</p></td>
+                  <tr key={row.student.id} className="border-b border-slate-100 odd:bg-white even:bg-slate-50 hover:bg-blue-50">
+                    <td className="sticky left-0 z-20 border-r border-slate-200 bg-inherit px-1 py-2 text-center tabular-nums text-slate-500">{index + 1}</td>
+                    <td className="sticky left-9 z-20 border-r border-slate-200 bg-inherit px-2 py-2"><span className="block min-w-36 whitespace-nowrap font-semibold text-slate-900">{row.student.name}</span><span className="block text-[9px] text-slate-500">{row.student.admissionNo}</span></td>
                     {subjects.map((subject) => {
                       const score = klass.scores[`${row.student.id}:${subject.id}`];
-                      return <Fragment key={subject.id}><td className="border-r border-slate-100 px-2 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td><td className="border-r border-slate-100 px-2 py-2 text-center font-semibold text-indigo-700">{score ? subjectPositions[subject.id]?.[row.student.id] ?? "—" : "—"}</td></Fragment>;
+                      return <td key={subject.id} title={score ? `${subject.name}: ${fmt(score.score)} / ${fmt(score.maxScore)}` : `${subject.name}: no score`} className="w-12 min-w-12 border-r border-slate-100 px-1 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td>;
                     })}
-                    <td className="px-2 py-2 text-center font-semibold tabular-nums">{row.subjectScores.length ? fmt(row.total) : "—"}</td>
-                    <td className="px-2 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average) + "%"}</td>
-                    <td className="px-2 py-2 text-center font-semibold text-slate-700">{row.average === null ? "—" : gradeForPercent(row.average)}</td>
-                    <td className="px-2 py-2 text-center font-bold text-indigo-800">{row.average === null ? "—" : overallPositions[row.student.id] ?? "—"}</td>
+                    <td className="border-r border-slate-100 px-1 py-2 text-center font-semibold tabular-nums">{row.subjectScores.length ? fmt(row.total) : "—"}</td>
+                    <td className="border-r border-slate-100 px-1 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average) + "%"}</td>
+                    <td className="border-r border-slate-100 px-1 py-2 text-center font-semibold">{row.average === null ? "—" : gradeForPercent(row.average)}</td>
+                    <td className="sticky right-0 z-20 bg-amber-50 px-1 py-2 text-center font-bold text-amber-950">{row.average === null ? "—" : overallPositions[row.student.id] ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[10px] text-slate-500">Subject positions and overall positions are ranked within {klass.name}; ties share a position. Overall average uses the scores entered so far.</div>
+          <details className="border-t border-slate-200 bg-slate-50">
+            <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-50">Subject analysis and class performance (open when needed)</summary>
+            <div className="grid gap-2 border-t border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3">
+              {subjectAnalysis.map((item) => (
+                <div key={item.subject.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-bold text-slate-800">{item.subject.name}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-slate-500">
+                    <span>Class average</span><b className="text-right text-slate-800">{item.average === null ? "—" : fmt(item.average) + "%"}</b>
+                    <span>Highest</span><b className="text-right text-slate-800">{item.highest === null ? "—" : fmt(item.highest) + "%"}</b>
+                    <span>Lowest</span><b className="text-right text-slate-800">{item.lowest === null ? "—" : fmt(item.lowest) + "%"}</b>
+                    <span>Pass rate</span><b className="text-right text-slate-800">{item.passRate === null ? "—" : fmt(item.passRate) + "%"}</b>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
         </>
       )}
     </section>
