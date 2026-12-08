@@ -5,6 +5,23 @@ import { db } from "@/lib/db";
 
 export type BroadsheetBand = "SENIOR" | "JUNIOR" | "PRIMARY";
 
+function classOrder(name: string, band: BroadsheetBand): number {
+  const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (band === "SENIOR") return Number(value.match(/\\d+/)?.[0] ?? 99);
+  if (band === "JUNIOR") return Number(value.match(/\\d+/)?.[0] ?? 99);
+  if (value.startsWith("primary") || value.startsWith("pry") || value.startsWith("basic")) {
+    return Number(value.match(/\\d+/)?.[0] ?? 1);
+  }
+  if (value.startsWith("nursery") || value.startsWith("nosh")) {
+    return 10 + (10 - Number(value.match(/\\d+/)?.[0] ?? 1));
+  }
+  if (value.startsWith("kg") || value.startsWith("kindergarten")) {
+    return 20 + (10 - Number(value.match(/\\d+/)?.[0] ?? 1));
+  }
+  if (value.startsWith("creche")) return 40;
+  return 50;
+}
+
 function bandForClass(name: string): BroadsheetBand {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (value.startsWith("ss") || value.includes("senior")) return "SENIOR";
@@ -118,7 +135,7 @@ export async function getSchoolBroadsheet(examId: string) {
     });
   }
 
-  const union = (rows: typeof grouped.SENIOR) => {
+  for (const band of ["SENIOR", "JUNIOR", "PRIMARY"] as const) {\n    grouped[band].sort((a, b) => classOrder(a.name, band) - classOrder(b.name, band) || a.name.localeCompare(b.name));\n  }\n\n  const union = (rows: typeof grouped.SENIOR) => {
     const map = new Map<string, { id: string; name: string }>();
     for (const klass of rows) for (const subject of klass.subjects) map.set(subject.id, subject);
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
