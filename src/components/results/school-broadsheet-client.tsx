@@ -60,80 +60,57 @@ export function SchoolBroadsheetClient({
   initialData: Data | null;
 }) {
   const [data, setData] = useState<Data | null>(initialData);
-  const [sessionKey, setSessionKey] = useState(initialData?.exam.sessionKey ?? sessions[0]?.key ?? "");
-  const [activeBand, setActiveBand] = useState<BandKey>("SENIOR");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  function load() {
-    if (!sessionKey) return;
-    setMessage("");
-    startTransition(async () => {
-      try {
-        const [academicYearId, rawTermId] = sessionKey.split("::");
-        const next = await getSchoolBroadsheet(academicYearId, rawTermId === "none" ? null : rawTermId);
-        setData(next);
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Could not load the school broadsheet.");
-      }
-    });
-  }
-
-  const band = data?.bands[activeBand];
-  const visibleClasses = useMemo(() => {
-    if (!band) return [];
+  const bands = data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [];
+  const visibleBands = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return band.classes;
-    return band.classes.map((klass) => ({
-      ...klass,
-      students: klass.students.filter((student) =>
-        student.name.toLowerCase().includes(term) ||
-        student.admissionNo.toLowerCase().includes(term)
-      ),
-    })).filter((klass) => klass.students.length > 0);
-  }, [band, query]);
+    return bands.map((band) => ({
+      ...band,
+      classes: band.classes.map((klass) => ({
+        ...klass,
+        students: !term ? klass.students : klass.students.filter((student) =>
+          student.name.toLowerCase().includes(term) ||
+          student.admissionNo.toLowerCase().includes(term)
+        ),
+      })).filter((klass) => klass.students.length > 0),
+    }));
+  }, [data, query]);
 
-  const primaryClasses = visibleClasses.filter((klass) => isPrimaryClassName(klass.name));
-  const earlyYearsClasses = visibleClasses.filter((klass) => !isPrimaryClassName(klass.name));
-  const primarySubjects = band ? subjectsForClasses(band.classes.filter((klass) => isPrimaryClassName(klass.name))) : [];
-  const earlyYearsSubjects = band ? subjectsForClasses(band.classes.filter((klass) => !isPrimaryClassName(klass.name))) : [];
-
-  const totals = useMemo(() => {
-    const classes = band?.classes ?? [];
-    return {
-      students: classes.reduce((sum, klass) => sum + klass.students.length, 0),
-      subjects: band?.subjects.length ?? 0,
-      entered: classes.reduce((sum, klass) => sum + Object.keys(klass.scores).length, 0),
-    };
-  }, [band]);
+  const totals = useMemo(() => ({
+    students: bands.reduce((sum, band) => sum + band.classes.reduce((n, klass) => n + klass.students.length, 0), 0),
+    subjects: new Set(bands.flatMap((band) => band.subjects.map((subject) => subject.id))).size,
+    entered: bands.reduce((sum, band) => sum + band.classes.reduce((n, klass) => n + Object.keys(klass.scores).length, 0), 0),
+  }), [data]);
 
   function exportCsv() {
-    if (!band || !data) return;
-    const headers = ["Class", "Admission No.", "Student", ...band.subjects.flatMap((s) => [s.name, s.name + " Position"]), "Total", "Average %", "Grade", "Overall Position"];
+    if (!data) return;
+    const allSubjects = Array.from(new Map(bands.flatMap((band) => band.subjects).map((subject) => [subject.id, subject])).values());
+    const headers = ["Section", "Class", "Admission No.", "Student", ...allSubjects.flatMap((subject) => [subject.name, subject.name + " Position"]), "Total", "Average %", "Grade", "Overall Position"];
     const rows: (string | number)[][] = [headers];
-    for (const klass of band.classes) {
+    for (const band of bands) for (const klass of band.classes) {
       const metrics = klass.students.map((student) => {
         const values = klass.subjects.flatMap((subject) => {
           const score = klass.scores[`${student.id}:${subject.id}`];
-          return score ? [{ subjectId: subject.id, score: score.score, maxScore: score.maxScore, value: score.maxScore > 0 ? score.score / score.maxScore * 100 : 0 }] : [];
+          return score && score.maxScore > 0 ? [{ subjectId: subject.id, score: score.score, maxScore: score.maxScore, value: score.score / score.maxScore * 100 }] : [];
         });
         const total = values.reduce((sum, v) => sum + v.score, 0);
         const maxTotal = values.reduce((sum, v) => sum + v.maxScore, 0);
-        const average = maxTotal ? total / maxTotal * 100 : null;
-        return { student, values, average, total };
+        return { student, values, average: maxTotal ? total / maxTotal * 100 : null, total };
       });
       const overallRanks = rank(metrics.filter((m) => m.average !== null).map((m) => ({ id: m.student.id, value: m.average! })));
       const subjectRanks: Record<string, Record<string, number>> = {};
       for (const subject of klass.subjects) {
         subjectRanks[subject.id] = rank(metrics.flatMap((m) => {
           const score = klass.scores[`${m.student.id}:${subject.id}`];
-          return score ? [{ id: m.student.id, value: score.score / score.maxScore * 100 }] : [];
+          return score && score.maxScore > 0 ? [{ id: m.student.id, value: score.score / score.maxScore * 100 }] : [];
         }));
       }
       for (const m of metrics) {
-        const row: (string | number)[] = [klass.name, m.student.admissionNo, m.student.name];
-        for (const subject of band.subjects) {
+        const row: (string | number)[] = [band.label, klass.name, m.student.admissionNo, m.student.name];
+        for (const subject of allSubjects) {
           const score = klass.scores[`${m.student.id}:${subject.id}`];
           row.push(score ? fmt(score.score) : "", score && subjectRanks[subject.id]?.[m.student.id] ? subjectRanks[subject.id][m.student.id] : "");
         }
@@ -141,11 +118,11 @@ export function SchoolBroadsheetClient({
         rows.push(row);
       }
     }
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `glory-schools-${activeBand.toLowerCase()}-broadsheet.csv`;
+    link.download = "glory-schools-2026-2027-comprehensive-broadsheet.csv";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -167,77 +144,49 @@ export function SchoolBroadsheetClient({
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end">
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold uppercase tracking-wide text-slate-600">Examination session</label>
-          <select value={sessionKey} onChange={(e) => setSessionKey(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
-            {sessions.map((item) => <option key={item.key} value={item.key}>{item.label} · {item.examCount} register{item.examCount === 1 ? "" : "s"} · {item.resultCount} scores</option>)}
-          </select>
+      {data && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Selected academic session · automatic</p><p className="text-sm font-bold text-indigo-950">{data.exam.academicYear}{data.exam.term ? ` · ${data.exam.term}` : ""}</p></div>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800">{data.exam.examCount} exam register{data.exam.examCount === 1 ? "" : "s"} combined</span>
         </div>
-        <button onClick={load} disabled={!sessionKey || isPending} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50">
-          <RefreshCw className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`} /> {isPending ? "Refreshing…" : "Load results"}
-        </button>
-      </section>
+      )}
 
       {message && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{message}</p>}
 
-      {data && band && (
+      {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Metric icon={<Users className="h-5 w-5" />} label="Students" value={totals.students} />
-            <Metric icon={<BookOpen className="h-5 w-5" />} label="Subjects in this section" value={totals.subjects} />
+            <Metric icon={<Users className="h-5 w-5" />} label="Students across the school" value={totals.students} />
+            <Metric icon={<BookOpen className="h-5 w-5" />} label="Subjects across the school" value={totals.subjects} />
             <Metric icon={<BarChart3 className="h-5 w-5" />} label="Scores recorded" value={totals.entered} />
-          </div>
-
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="School sections">
-            {tabs.map((tab) => (
-              <button key={tab.id} role="tab" aria-selected={activeBand === tab.id} onClick={() => { setActiveBand(tab.id); setQuery(""); }} className={`rounded-xl border px-4 py-3 text-left transition ${activeBand === tab.id ? "border-indigo-700 bg-indigo-700 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50"}`}>
-                <span className="block text-[10px] font-bold tracking-wider opacity-75">{tab.short}</span>
-                <span className="text-sm font-semibold">{tab.label}</span>
-              </button>
-            ))}
           </div>
 
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/80 p-4 lg:flex-row lg:items-center lg:justify-between">
-              <div><h2 className="text-lg font-bold text-slate-900">{band.label}</h2><p className="text-xs text-slate-500">{data.exam.name} · {data.exam.academicYear} · {data.exam.examCount} exam registers combined · {band.classes.length} classes · {band.subjects.length} subjects</p></div>
+              <div><h2 className="text-lg font-bold text-slate-900">All-school results · every class together</h2><p className="text-xs text-slate-500">{data.exam.academicYear} · {data.exam.term ?? "All terms"} · {data.exam.examCount} exam registers combined · {totals.students} students · {totals.subjects} subjects</p></div>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <label className="relative min-w-56 flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search student or admission no." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500" />
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search any student or admission no." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500" />
                 </label>
-                <button onClick={exportCsv} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"><FileSpreadsheet className="h-4 w-4" /> Export CSV</button>
-                <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"><Printer className="h-4 w-4" /> Print</button>
+                <button onClick={exportCsv} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"><FileSpreadsheet className="h-4 w-4" /> Export all</button>
+                <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"><Printer className="h-4 w-4" /> Print all</button>
               </div>
             </div>
 
-            <div className="space-y-6 p-2 sm:p-5">
-              {activeBand === "PRIMARY" ? (
-                <div className="space-y-8">
-                  {primaryClasses.length > 0 && (
-                    <section className="space-y-4">
-                      <div className="border-b border-slate-200 pb-2">
-                        <h3 className="text-base font-bold text-slate-900">Primary 1–5</h3>
-                        <p className="text-xs text-slate-500">Primary-school subjects and scores</p>
-                      </div>
-                      <div className="space-y-6">{primaryClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={primarySubjects} query={query} />)}</div>
-                    </section>
-                  )}
-                  {earlyYearsClasses.length > 0 && (
-                    <section className="space-y-4">
-                      <div className="border-b border-slate-200 pb-2">
-                        <h3 className="text-base font-bold text-slate-900">Early Years</h3>
-                        <p className="text-xs text-slate-500">Nursery 2 · Nursery 1 · KG2 · KG1 · Creche</p>
-                      </div>
-                      <div className="space-y-6">{earlyYearsClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={earlyYearsSubjects} query={query} />)}</div>
-                    </section>
-                  )}
-                </div>
-              ) : visibleClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query={query} />)}
-              {visibleClasses.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No class or student matches this search.</p>}
+            <div className="space-y-8 p-2 sm:p-5">
+              {visibleBands.map((band) => (
+                <section key={band.label} className="space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-2">
+                    <div><h3 className="text-base font-bold text-slate-900">{band.label}</h3><p className="text-xs text-slate-500">{band.classes.reduce((sum, klass) => sum + klass.students.length, 0)} students displayed · {band.classes.length} classes · {band.subjects.length} subjects</p></div>
+                  </div>
+                  <div className="space-y-6">{band.classes.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query="" />)}</div>
+                  {band.classes.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">No matching students in this section.</p>}
+                </section>
+              ))}
             </div>
           </section>
-          <p className="text-xs leading-5 text-slate-500 print:hidden">Blank cells mean no score has been recorded, or the subject is not offered by that class. Positions are calculated within each class. Tied scores share the same position. This view reads saved examination records and does not edit them.</p>
+          <p className="text-xs leading-5 text-slate-500 print:hidden">All sections are displayed together: Senior Secondary, Junior Secondary, Primary and Early Years. Blank cells mean no score has been recorded, or the subject is not offered by that class. Positions are calculated within each class. This view reads saved examination records and does not edit them.</p>
         </>
       )}
       {!data && sessions.length === 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No examination session exists yet. Create an examination before opening the broadsheet.</p>}
