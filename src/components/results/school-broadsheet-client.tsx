@@ -41,7 +41,7 @@ export function SchoolBroadsheetClient({
   sessions: { key: string; academicYearId: string; termId: string | null; label: string; resultCount: number; examCount: number }[];
   initialData: Data | null;
 }) {
-  const [data, setData] = useState<Data | null>(initialData);
+  const data = initialData;
   const [query, setQuery] = useState("");
 
   const bands = useMemo(() => data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [], [data]);
