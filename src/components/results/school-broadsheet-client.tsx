@@ -44,7 +44,7 @@ export function SchoolBroadsheetClient({
   const [data, setData] = useState<Data | null>(initialData);
   const [query, setQuery] = useState("");
 
-  const bands = data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [];
+  const bands = useMemo(() => data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [], [data]);
   const visibleBands = useMemo(() => {
     const term = query.trim().toLowerCase();
     return bands.map((band) => ({
@@ -56,13 +56,13 @@ export function SchoolBroadsheetClient({
         )
       ),
     }));
-  }, [data, query]);
+  }, [bands, query]);
 
   const totals = useMemo(() => ({
     students: bands.reduce((sum, band) => sum + band.classes.reduce((n, klass) => n + klass.students.length, 0), 0),
     subjects: new Set(bands.flatMap((band) => band.subjects.map((subject) => subject.id))).size,
     entered: bands.reduce((sum, band) => sum + band.classes.reduce((n, klass) => n + Object.keys(klass.scores).length, 0), 0),
-  }), [data]);
+  }), [bands]);
 
   function exportCsv() {
     if (!data) return;
