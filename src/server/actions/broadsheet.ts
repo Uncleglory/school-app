@@ -7,8 +7,7 @@ export type BroadsheetBand = "SENIOR" | "JUNIOR" | "PRIMARY";
 
 function classOrder(name: string, band: BroadsheetBand): number {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (band === "SENIOR") return Number(value.match(/\d+/)?.[0] ?? 99);
-  if (band === "JUNIOR") return Number(value.match(/\d+/)?.[0] ?? 99);
+  if (band === "SENIOR" || band === "JUNIOR") return Number(value.match(/\d+/)?.[0] ?? 99);
   if (value.startsWith("primary") || value.startsWith("pry") || value.startsWith("basic")) {
     return Number(value.match(/\d+/)?.[0] ?? 1);
   }
@@ -40,25 +39,29 @@ function bandForClass(name: string): BroadsheetBand {
 }
 
 /**
- * Read-only school-wide broadsheet source. Existing ExamResult rows are only
- * read; this action never creates, updates, or deletes student/result records.
+ * Read-only school-wide broadsheet source. It combines every exam register
+ * belonging to the selected academic year and term, so class-specific exam
+ * registers still appear together in one school-wide view.
  */
-export async function getSchoolBroadsheet(examId: string) {
+export async function getSchoolBroadsheet(academicYearId: string, termId: string | null) {
   const session = await auth();
   if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
     throw new Error("Only school administrators can view the full-school broadsheet");
   }
-  if (!examId) throw new Error("Choose an examination first");
+  if (!academicYearId) throw new Error("Choose an academic year first");
 
-  const [exam, classes, allSubjects] = await Promise.all([
-    db.exam.findUnique({
-      where: { id: examId },
+  const [exams, classes, allSubjects] = await Promise.all([
+    db.exam.findMany({
+      where: { academicYearId, termId: termId ?? null },
       select: {
         id: true,
         name: true,
-        academicYear: { select: { name: true } },
+        startDate: true,
         term: { select: { name: true } },
+        academicYear: { select: { name: true } },
+        _count: { select: { results: true } },
       },
+      orderBy: { startDate: "desc" },
     }),
     db.class.findMany({
       include: {
@@ -69,10 +72,11 @@ export async function getSchoolBroadsheet(examId: string) {
     db.subject.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
-  if (!exam) throw new Error("The selected examination could not be found");
+  if (!exams.length) throw new Error("No examination registers exist for this academic session");
 
   const includedClasses = classes.filter((item) => isIncludedClass(item.name));
   const classIds = includedClasses.map((item) => item.id);
+  const examIds = exams.map((item) => item.id);
   const [students, results] = await Promise.all([
     db.student.findMany({
       where: { status: "ACTIVE", classId: { in: classIds } },
@@ -87,8 +91,15 @@ export async function getSchoolBroadsheet(examId: string) {
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { otherName: "asc" }],
     }),
     db.examResult.findMany({
-      where: { examId, student: { classId: { in: classIds }, status: "ACTIVE" } },
-      select: { studentId: true, subjectId: true, score: true, maxScore: true },
+      where: { examId: { in: examIds }, student: { classId: { in: classIds }, status: "ACTIVE" } },
+      select: {
+        examId: true,
+        studentId: true,
+        subjectId: true,
+        score: true,
+        maxScore: true,
+        exam: { select: { startDate: true } },
+      },
     }),
   ]);
 
@@ -100,12 +111,20 @@ export async function getSchoolBroadsheet(examId: string) {
     studentsByClass.set(student.classId, rows);
   }
 
-  const resultMap: Record<string, { score: number; maxScore: number }> = {};
+  const resultMap: Record<string, { score: number; maxScore: number; startedAt: number }> = {};
   for (const result of results) {
-    resultMap[`${result.studentId}:${result.subjectId}`] = {
-      score: Number(result.score),
-      maxScore: Number(result.maxScore),
-    };
+    const key = `${result.studentId}:${result.subjectId}`;
+    const startedAt = result.exam.startDate.getTime();
+    const previous = resultMap[key];
+    // If the same learner/subject appears in more than one register in the
+    // term, use the latest exam register rather than double-counting it.
+    if (!previous || startedAt >= previous.startedAt) {
+      resultMap[key] = {
+        score: Number(result.score),
+        maxScore: Number(result.maxScore),
+        startedAt,
+      };
+    }
   }
 
   const grouped: Record<BroadsheetBand, {
@@ -129,7 +148,10 @@ export async function getSchoolBroadsheet(examId: string) {
     for (const student of enrolled) {
       for (const subject of classSubjects) {
         const result = resultMap[`${student.id}:${subject.id}`];
-        if (result) scores[`${student.id}:${subject.id}`] = result;
+        if (result) scores[`${student.id}:${subject.id}`] = {
+          score: result.score,
+          maxScore: result.maxScore,
+        };
       }
     }
 
@@ -156,12 +178,23 @@ export async function getSchoolBroadsheet(examId: string) {
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   };
 
+  const firstExam = exams[0];
+  const examCount = exams.length;
+  const resultRows = exams.reduce((sum, item) => sum + item._count.results, 0);
+  const sessionKey = `${academicYearId}::${termId ?? "none"}`;
+
   return {
     exam: {
-      id: exam.id,
-      name: exam.name,
-      academicYear: exam.academicYear.name,
-      term: exam.term?.name ?? null,
+      id: sessionKey,
+      sessionKey,
+      academicYearId,
+      termId,
+      name: firstExam.term?.name ?? firstExam.name,
+      academicYear: firstExam.academicYear.name,
+      term: firstExam.term?.name ?? null,
+      examCount,
+      examNames: exams.map((item) => item.name),
+      resultRows,
     },
     bands: {
       SENIOR: { label: "Senior Secondary", classes: grouped.SENIOR, subjects: union(grouped.SENIOR) },
