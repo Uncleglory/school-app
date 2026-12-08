@@ -1,9 +1,19 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BarChart3, FileText, GraduationCap, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, BarChart3, FileText, GraduationCap, ShieldCheck, Table2 } from "lucide-react";
 
 const workspaces = [
+  {
+    title: "Comprehensive Broadsheet",
+    description: "View every class, every offered subject, individual scores, subject positions, overall rankings and class analysis in one school-wide register.",
+    href: "/dashboard/academic-results/broadsheet",
+    eyebrow: "WHOLE-SCHOOL RESULTS OVERVIEW",
+    icon: Table2,
+    tone: "from-[#172b52] to-[#315b91]",
+    roles: ["ADMIN", "MANAGER"],
+    features: ["Senior, Junior, Primary and Early Years sections", "Subject scores and positions side by side", "Live averages, rankings, analysis and CSV export"],
+  },
   {
     title: "Class Results",
     description: "Enter and update students' scores, review class performance and print class result sheets.",
@@ -57,7 +67,7 @@ export default async function AcademicResultsWorkspacePage() {
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-300">Glory Schools · Academics</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Academic Results</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
-            Access class score entry, student report cards and school performance reports from one organised workspace.
+            Access the school-wide broadsheet, class score entry, student report cards and school performance reports from one organised workspace.
           </p>
         </div>
       </section>
@@ -100,7 +110,7 @@ export default async function AcademicResultsWorkspacePage() {
         })}
       </section>
       <p className="text-xs leading-5 text-muted-foreground">
-        Each section keeps its existing access rules and functionality. Student results, report cards, reports and financial records are not modified by this workspace.
+        The school-wide broadsheet is read-only. Existing result-entry, report-card, report and financial workflows remain unchanged.
       </p>
     </div>
   );
