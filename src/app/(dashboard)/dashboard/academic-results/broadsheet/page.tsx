@@ -43,9 +43,11 @@ export default async function SchoolBroadsheetPage() {
     }
   }
 
-  const sessions = Array.from(sessionMap.values()).sort((a, b) =>
-    b.resultCount - a.resultCount || b.year.localeCompare(a.year)
-  );
+  const sessions = Array.from(sessionMap.values()).sort((a, b) => {
+    const aTarget = a.year.includes("2026/2027") ? 1 : 0;
+    const bTarget = b.year.includes("2026/2027") ? 1 : 0;
+    return bTarget - aTarget || b.resultCount - a.resultCount || b.year.localeCompare(a.year);
+  });
   const defaultSession = sessions[0];
   const initialData = defaultSession
     ? await getSchoolBroadsheet(defaultSession.academicYearId, defaultSession.termId)
