@@ -17,6 +17,17 @@ const tabs: { id: BandKey; label: string; short: string }[] = [
   { id: "PRIMARY", label: "Primary & Early Years", short: "PRIMARY + LOWER" },
 ];
 
+function isPrimaryClassName(name: string) {
+  const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return /^(?:primary|pry|basic)[1-5]/.test(value);
+}
+
+function subjectsForClasses(classes: ClassRow[]) {
+  const subjects = new Map<string, Subject>();
+  for (const klass of classes) for (const subject of klass.subjects) subjects.set(subject.id, subject);
+  return Array.from(subjects.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 function rank(values: { id: string; value: number }[]) {
   const sorted = [...values].sort((a, b) => b.value - a.value);
   const out: Record<string, number> = {};
@@ -72,6 +83,11 @@ export function SchoolBroadsheetClient({
       ),
     })).filter((klass) => klass.students.length || klass.name.toLowerCase().includes(term));
   }, [band, query]);
+
+  const primaryClasses = visibleClasses.filter((klass) => isPrimaryClassName(klass.name));
+  const earlyYearsClasses = visibleClasses.filter((klass) => !isPrimaryClassName(klass.name));
+  const primarySubjects = band ? subjectsForClasses(band.classes.filter((klass) => isPrimaryClassName(klass.name))) : [];
+  const earlyYearsSubjects = band ? subjectsForClasses(band.classes.filter((klass) => !isPrimaryClassName(klass.name))) : [];
 
   const totals = useMemo(() => {
     const classes = band?.classes ?? [];
@@ -186,7 +202,28 @@ export function SchoolBroadsheetClient({
             </div>
 
             <div className="space-y-6 p-4 sm:p-5">
-              {visibleClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query={query} />)}
+              {activeBand === "PRIMARY" ? (
+                <div className="space-y-8">
+                  {primaryClasses.length > 0 && (
+                    <section className="space-y-4">
+                      <div className="border-b border-slate-200 pb-2">
+                        <h3 className="text-base font-bold text-slate-900">Primary 1–5</h3>
+                        <p className="text-xs text-slate-500">Primary-school subjects and scores</p>
+                      </div>
+                      <div className="space-y-6">{primaryClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={primarySubjects} query={query} />)}</div>
+                    </section>
+                  )}
+                  {earlyYearsClasses.length > 0 && (
+                    <section className="space-y-4">
+                      <div className="border-b border-slate-200 pb-2">
+                        <h3 className="text-base font-bold text-slate-900">Early Years</h3>
+                        <p className="text-xs text-slate-500">Nursery 2 · Nursery 1 · KG2 · KG1 · Creche</p>
+                      </div>
+                      <div className="space-y-6">{earlyYearsClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={earlyYearsSubjects} query={query} />)}</div>
+                    </section>
+                  )}
+                </div>
+              ) : visibleClasses.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query={query} />)}
               {visibleClasses.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No class or student matches this search.</p>}
             </div>
           </section>
