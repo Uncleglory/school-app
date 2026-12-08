@@ -80,11 +80,13 @@ export async function getSchoolBroadsheet(examId: string) {
     };
   }
 
-  const grouped = {
-    SENIOR: [] as any[],
-    JUNIOR: [] as any[],
-    PRIMARY: [] as any[],
-  };
+  const grouped: Record<BroadsheetBand, {
+    id: string;
+    name: string;
+    students: { id: string; name: string; admissionNo: string }[];
+    subjects: { id: string; name: string }[];
+    scores: Record<string, { score: number; maxScore: number }>;
+  }[]> = { SENIOR: [], JUNIOR: [], PRIMARY: [] };
 
   for (const klass of classes) {
     const band = bandForClass(klass.name);
@@ -95,6 +97,13 @@ export async function getSchoolBroadsheet(examId: string) {
     const classSubjects = (offered.length ? offered : allSubjects)
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name));
+    const scores: Record<string, { score: number; maxScore: number }> = {};
+    for (const student of enrolled) {
+      for (const subject of classSubjects) {
+        const result = resultMap[`${student.id}:${subject.id}`];
+        if (result) scores[`${student.id}:${subject.id}`] = result;
+      }
+    }
 
     grouped[band].push({
       id: klass.id,
@@ -105,18 +114,11 @@ export async function getSchoolBroadsheet(examId: string) {
         admissionNo: student.admissionNo,
       })),
       subjects: classSubjects,
-      scores: Object.fromEntries(
-        enrolled.flatMap((student) =>
-          classSubjects.flatMap((subject) => {
-            const result = resultMap[`${student.id}:${subject.id}`];
-            return result ? [[subject.id, result]] : [];
-          }).map(([subjectId, result]) => [`${student.id}:${subjectId}`, result])
-        )
-      ),
+      scores,
     });
   }
 
-  const union = (rows: any[]) => {
+  const union = (rows: typeof grouped.SENIOR) => {
     const map = new Map<string, { id: string; name: string }>();
     for (const klass of rows) for (const subject of klass.subjects) map.set(subject.id, subject);
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
