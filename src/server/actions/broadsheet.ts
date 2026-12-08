@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 
-export type BroadsheetBand = "SENIOR" | "JUNIOR" | "PRIMARY";
+export type BroadsheetBand = "SENIOR" | "JUNIOR" | "PRIMARY" | "EARLY_YEARS";
 
 function classOrder(name: string, band: BroadsheetBand): number {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -35,6 +35,7 @@ function bandForClass(name: string): BroadsheetBand {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (value.startsWith("ss") || value.includes("senior")) return "SENIOR";
   if (value.startsWith("jss") || value.includes("junior")) return "JUNIOR";
+  if (/^(?:nursery|nosh|kg|kindergarten|creche)/.test(value)) return "EARLY_YEARS";
   return "PRIMARY";
 }
 
@@ -134,7 +135,7 @@ export async function getSchoolBroadsheet(academicYearId: string, termId: string
     students: { id: string; name: string; admissionNo: string }[];
     subjects: { id: string; name: string }[];
     scores: Record<string, { score: number; maxScore: number }>;
-  }[]> = { SENIOR: [], JUNIOR: [], PRIMARY: [] };
+  }[]> = { SENIOR: [], JUNIOR: [], PRIMARY: [], EARLY_YEARS: [] };
 
   for (const klass of includedClasses) {
     const band = bandForClass(klass.name);
@@ -169,7 +170,7 @@ export async function getSchoolBroadsheet(academicYearId: string, termId: string
     });
   }
 
-  for (const band of ["SENIOR", "JUNIOR", "PRIMARY"] as const) {
+  for (const band of ["SENIOR", "JUNIOR", "PRIMARY", "EARLY_YEARS"] as const) {
     grouped[band].sort((a, b) => classOrder(a.name, band) - classOrder(b.name, band) || a.name.localeCompare(b.name));
   }
 
@@ -200,7 +201,8 @@ export async function getSchoolBroadsheet(academicYearId: string, termId: string
     bands: {
       SENIOR: { label: "Senior Secondary", classes: grouped.SENIOR, subjects: union(grouped.SENIOR) },
       JUNIOR: { label: "Junior Secondary", classes: grouped.JUNIOR, subjects: union(grouped.JUNIOR) },
-      PRIMARY: { label: "Primary & Early Years", classes: grouped.PRIMARY, subjects: union(grouped.PRIMARY) },
+      PRIMARY: { label: "Primary", classes: grouped.PRIMARY, subjects: union(grouped.PRIMARY) },
+      EARLY_YEARS: { label: "Lower Classes · Early Years", classes: grouped.EARLY_YEARS, subjects: union(grouped.EARLY_YEARS) },
     },
   };
 }
