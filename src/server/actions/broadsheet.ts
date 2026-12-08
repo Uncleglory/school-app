@@ -22,6 +22,16 @@ function classOrder(name: string, band: BroadsheetBand): number {
   return 50;
 }
 
+function isIncludedClass(name: string): boolean {
+  const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return /^(?:sss|ss)[123]/.test(value) ||
+    /^jss[123]/.test(value) ||
+    /^(?:primary|pry|basic)[1-5]/.test(value) ||
+    /^(?:nursery|nosh)[12]$/.test(value) ||
+    /^(?:kg|kindergarten)[12]$/.test(value) ||
+    value === "creche";
+}
+
 function bandForClass(name: string): BroadsheetBand {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (value.startsWith("ss") || value.includes("senior")) return "SENIOR";
@@ -61,7 +71,7 @@ export async function getSchoolBroadsheet(examId: string) {
 
   if (!exam) throw new Error("The selected examination could not be found");
 
-  const classIds = classes.map((item) => item.id);
+  const includedClasses = classes.filter((item) => isIncludedClass(item.name));\n  const classIds = includedClasses.map((item) => item.id);
   const [students, results] = await Promise.all([
     db.student.findMany({
       where: { status: "ACTIVE", classId: { in: classIds } },
@@ -105,7 +115,7 @@ export async function getSchoolBroadsheet(examId: string) {
     scores: Record<string, { score: number; maxScore: number }>;
   }[]> = { SENIOR: [], JUNIOR: [], PRIMARY: [] };
 
-  for (const klass of classes) {
+  for (const klass of includedClasses) {
     const band = bandForClass(klass.name);
     const enrolled = studentsByClass.get(klass.id) ?? [];
     const offered = klass.subjects.map((item) => item.subject);
