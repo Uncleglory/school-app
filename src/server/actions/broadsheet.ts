@@ -25,8 +25,8 @@ function isIncludedClass(name: string): boolean {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   return /^(?:sss|ss)[123]/.test(value) ||
     /^jss[123]/.test(value) ||
-    /^(?:primary|pry|basic)[1-5]/.test(value) ||
-    /^(?:nursery|nosh)[12]$/.test(value) ||
+    /^(?:primary|pry|basic)[1-6]/.test(value) ||
+    /^(?:nursery|nosh)[123]$/.test(value) ||
     /^(?:kg|kindergarten)[12]$/.test(value) ||
     value === "creche";
 }
