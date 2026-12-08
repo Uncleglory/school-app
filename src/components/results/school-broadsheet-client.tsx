@@ -39,7 +39,7 @@ function rank(values: { id: string; value: number }[]) {
   return out;
 }
 
-function fmt(value: number) {
+function gradeForPercent(value: number) {\n  if (value >= 90) return "A1";\n  if (value >= 80) return "B2";\n  if (value >= 60) return "B3";\n  if (value >= 50) return "Credit";\n  if (value >= 40) return "Pass";\n  return "F9";\n}\n\nfunction fmt(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
@@ -81,7 +81,7 @@ export function SchoolBroadsheetClient({
         student.name.toLowerCase().includes(term) ||
         student.admissionNo.toLowerCase().includes(term)
       ),
-    })).filter((klass) => klass.students.length || klass.name.toLowerCase().includes(term));
+    })).filter((klass) => klass.students.length > 0);
   }, [band, query]);
 
   const primaryClasses = visibleClasses.filter((klass) => isPrimaryClassName(klass.name));
@@ -100,7 +100,7 @@ export function SchoolBroadsheetClient({
 
   function exportCsv() {
     if (!band || !data) return;
-    const headers = ["Class", "Admission No.", "Student", ...band.subjects.flatMap((s) => [s.name, s.name + " Position"]), "Total", "Average %", "Overall Position"];
+    const headers = ["Class", "Admission No.", "Student", ...band.subjects.flatMap((s) => [s.name, s.name + " Position"]), "Total", "Average %", "Grade", "Overall Position"];
     const rows: (string | number)[][] = [headers];
     for (const klass of band.classes) {
       const metrics = klass.students.map((student) => {
@@ -127,7 +127,7 @@ export function SchoolBroadsheetClient({
           const score = klass.scores[`${m.student.id}:${subject.id}`];
           row.push(score ? fmt(score.score) : "", score && subjectRanks[subject.id]?.[m.student.id] ? subjectRanks[subject.id][m.student.id] : "");
         }
-        row.push(m.values.length ? fmt(m.total) : "", m.average === null ? "" : fmt(m.average), m.average === null ? "" : overallRanks[m.student.id] ?? "");
+        row.push(m.values.length ? fmt(m.total) : "", m.average === null ? "" : fmt(m.average), m.average === null ? "" : gradeForPercent(m.average), m.average === null ? "" : overallRanks[m.student.id] ?? "");
         rows.push(row);
       }
     }
