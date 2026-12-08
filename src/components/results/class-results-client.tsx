@@ -25,7 +25,7 @@ interface Grid {
   className: string;
   students: { id: string; name: string; admissionNo: string }[];
   subjects: { id: string; name: string }[];
-  scores: Record<string, number>;
+  scores: Record<string, { score: number; maxScore: number; remark: string | null; isProtected: boolean }>;
 }
 
 export function ClassResultsClient({
@@ -49,7 +49,7 @@ export function ClassResultsClient({
       try {
         const data = await getClassResultsGrid(examId, classId);
         const initial: Record<string, string> = {};
-        for (const [key, score] of Object.entries(data.scores)) initial[key] = String(score);
+        for (const [key, cell] of Object.entries(data.scores)) initial[key] = String(cell.score);
         setGrid(data);
         setValues(initial);
       } catch (err: any) {
@@ -64,12 +64,12 @@ export function ClassResultsClient({
     setMessage("");
     const entries: { studentId: string; subjectId: string; score: number }[] = [];
     for (const [key, raw] of Object.entries(values)) {
-      if (raw.trim() === "") continue;
+      if (raw.trim() === "" || grid.scores[key]?.isProtected) continue;
       const [studentId, subjectId] = key.split(":");
       entries.push({ studentId, subjectId, score: Number(raw) });
     }
     if (entries.length === 0) {
-      setMessage("Type at least one score before saving.");
+      setMessage("There are no editable scores to save. Protected CA/component records have been preserved.");
       return;
     }
     startTransition(async () => {
@@ -182,7 +182,7 @@ export function ClassResultsClient({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">Active score sheet</p>
               <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">{grid.className}</h2>
-              <p className="text-sm text-muted-foreground">{grid.exam.name} · Scores are entered out of 100</p>
+              <p className="text-sm text-muted-foreground">{grid.exam.name} · Scores show the earned mark and maximum mark</p>
             </div>
             <div className="flex flex-wrap gap-2 print:hidden">
               <Button onClick={handleSave} disabled={isPending} className="bg-emerald-700 hover:bg-emerald-800"><Save className="mr-2 h-4 w-4" />{isPending ? "Saving..." : "Save scores"}</Button>
@@ -242,7 +242,7 @@ export function ClassResultsClient({
 
           <Card className="overflow-hidden border-slate-200 shadow-sm">
             <div className="flex flex-col gap-1 border-b bg-slate-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div><h3 className="font-semibold text-slate-900">Class score register</h3><p className="text-xs text-muted-foreground">Enter a score from 0 to 100. Leave a cell empty if the student did not write that subject.</p></div>
+              <div><h3 className="font-semibold text-slate-900">Class score register</h3><p className="text-xs text-muted-foreground">Enter scores out of 100. Existing CA-only or component-based marks are shown and protected from bulk editing.</p></div>
               <span className="text-xs font-medium text-slate-500">{grid.students.length} student{grid.students.length === 1 ? "" : "s"} · {grid.subjects.length} subject{grid.subjects.length === 1 ? "" : "s"}</span>
             </div>
             {grid.students.length === 0 ? <p className="p-6 text-sm text-muted-foreground">There are no active students in this class.</p> : (
@@ -265,7 +265,12 @@ export function ClassResultsClient({
                         <td className="sticky left-9 bg-white px-3 py-2.5"><p className="whitespace-nowrap font-semibold text-slate-900">{s.name}</p><p className="text-xs text-muted-foreground">{s.admissionNo}</p></td>
                         {grid.subjects.map((sub) => {
                           const key = `${s.id}:${sub.id}`;
-                          return <td key={sub.id} className="px-1.5 py-2 text-center"><input type="number" min={0} max={100} step="0.01" value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} aria-label={`${s.name} - ${sub.name} score`} className="h-9 w-20 rounded-lg border border-slate-200 bg-white px-1 text-center text-sm tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 print:border-0" /></td>;
+                          const cell = grid.scores[key];
+                          return <td key={sub.id} className="px-1.5 py-2 text-center">
+                            <input type="number" min={0} max={cell?.maxScore ?? 100} step="0.01" disabled={!!cell?.isProtected} value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} aria-label={`${s.name} - ${sub.name} score${cell?.isProtected ? `, protected mark out of ${cell.maxScore}` : ""}`} className={`h-9 w-20 rounded-lg border border-slate-200 px-1 text-center text-sm tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 print:border-0 ${cell?.isProtected ? "cursor-not-allowed bg-slate-100 text-slate-600" : "bg-white"}`} />
+                            {cell && <p className="mt-1 text-[10px] leading-tight text-slate-500">{cell.score} / {cell.maxScore}{cell.isProtected ? " · protected" : ""}</p>}
+                            {cell?.remark && <p className="max-w-28 text-[10px] leading-tight text-amber-700">{cell.remark}</p>}
+                          </td>;
                         })}
                         <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-slate-900">{sum && sum.count ? Math.round(sum.total * 100) / 100 : "—"}</td>
                         <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{sum && sum.count ? Math.round(sum.avg * 10) / 10 : "—"}</td>
@@ -280,7 +285,7 @@ export function ClassResultsClient({
               </>
             )}
             <div className="flex flex-col gap-2 border-t bg-slate-50/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-              <span>Changes are not saved until you select “Save scores”.</span>
+              <span>Protected CA/component marks cannot be changed in this bulk register.</span>
               <span>Current entry: {enteredCount} of {possibleCount} score cells</span>
             </div>
           </Card>
