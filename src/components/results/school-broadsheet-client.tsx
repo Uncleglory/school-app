@@ -39,7 +39,16 @@ function rank(values: { id: string; value: number }[]) {
   return out;
 }
 
-function gradeForPercent(value: number) {\n  if (value >= 90) return "A1";\n  if (value >= 80) return "B2";\n  if (value >= 60) return "B3";\n  if (value >= 50) return "Credit";\n  if (value >= 40) return "Pass";\n  return "F9";\n}\n\nfunction fmt(value: number) {
+function gradeForPercent(value: number) {
+  if (value >= 90) return "A1";
+  if (value >= 80) return "B2";
+  if (value >= 60) return "B3";
+  if (value >= 50) return "Credit";
+  if (value >= 40) return "Pass";
+  return "F9";
+}
+
+function fmt(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
