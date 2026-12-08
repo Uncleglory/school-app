@@ -44,7 +44,7 @@ export function SchoolBroadsheetClient({
   const data = initialData;
   const [query, setQuery] = useState("");
 
-  const bands = useMemo(() => data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [], [data]);
+  const bands = useMemo(() => data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY, data.bands.EARLY_YEARS] : [], [data]);
   const visibleBands = useMemo(() => {
     const term = query.trim().toLowerCase();
     return bands.map((band) => ({
@@ -163,7 +163,7 @@ export function SchoolBroadsheetClient({
               ))}
             </div>
           </section>
-          <p className="text-xs leading-5 text-slate-500 print:hidden">All sections are displayed together: Senior Secondary, Junior Secondary, Primary and Early Years. Blank cells mean no score has been recorded, or the subject is not offered by that class. Positions are calculated within each class. This view reads saved examination records and does not edit them.</p>
+          <p className="text-xs leading-5 text-slate-500 print:hidden">All sections flow continuously in this order: Senior Secondary, Junior Secondary, Primary, then Lower Classes (Early Years). Blank cells mean no score has been recorded, or the subject is not offered by that class. Positions are calculated within each class. This view reads saved examination records and does not edit them.</p>
         </>
       )}
       {!data && sessions.length === 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No examination session exists yet. Create an examination before opening the broadsheet.</p>}
