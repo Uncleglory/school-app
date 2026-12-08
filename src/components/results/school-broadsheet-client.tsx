@@ -60,18 +60,18 @@ export function SchoolBroadsheetClient({
   initialData: Data | null;
 }) {
   const [data, setData] = useState<Data | null>(initialData);
-  const [examId, setExamId] = useState(initialData?.exam.id ?? exams[0]?.id ?? "");
+  const [sessionKey, setSessionKey] = useState(initialData?.exam.sessionKey ?? sessions[0]?.key ?? "");
   const [activeBand, setActiveBand] = useState<BandKey>("SENIOR");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
 
   function load() {
-    if (!examId) return;
+    if (!sessionKey) return;
     setMessage("");
     startTransition(async () => {
       try {
-        const next = await getSchoolBroadsheet(examId);
+        const [academicYearId, rawTermId] = sessionKey.split("::");\n        const next = await getSchoolBroadsheet(academicYearId, rawTermId === "none" ? null : rawTermId);
         setData(next);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "Could not load the school broadsheet.");
@@ -169,11 +169,11 @@ export function SchoolBroadsheetClient({
       <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end">
         <div className="space-y-1.5">
           <label className="text-xs font-bold uppercase tracking-wide text-slate-600">Examination session</label>
-          <select value={examId} onChange={(e) => setExamId(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
-            {exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.name}{exam.term ? ` · ${exam.term}` : ""}{exam.year ? ` · ${exam.year}` : ""}</option>)}
+          <select value={sessionKey} onChange={(e) => setSessionKey(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+            {sessions.map((item) => <option key={item.key} value={item.key}>{item.label} · {item.examCount} register{item.examCount === 1 ? "" : "s"} · {item.resultCount} scores</option>)}
           </select>
         </div>
-        <button onClick={load} disabled={!examId || isPending} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50">
+        <button onClick={load} disabled={!sessionKey || isPending} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`} /> {isPending ? "Refreshing…" : "Load results"}
         </button>
       </section>
@@ -199,7 +199,7 @@ export function SchoolBroadsheetClient({
 
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/80 p-4 lg:flex-row lg:items-center lg:justify-between">
-              <div><h2 className="text-lg font-bold text-slate-900">{band.label}</h2><p className="text-xs text-slate-500">{data.exam.name} · {data.exam.academicYear}{data.exam.term ? ` · ${data.exam.term}` : ""} · {band.classes.length} classes · {band.subjects.length} subjects</p></div>
+              <div><h2 className="text-lg font-bold text-slate-900">{band.label}</h2><p className="text-xs text-slate-500">{data.exam.name} · {data.exam.academicYear} · {data.exam.examCount} exam registers combined · {band.classes.length} classes · {band.subjects.length} subjects</p></div>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <label className="relative min-w-56 flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -239,7 +239,7 @@ export function SchoolBroadsheetClient({
           <p className="text-xs leading-5 text-slate-500 print:hidden">Blank cells mean no score has been recorded, or the subject is not offered by that class. Positions are calculated within each class. Tied scores share the same position. This view reads saved examination records and does not edit them.</p>
         </>
       )}
-      {!data && exams.length === 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No examination session exists yet. Create an examination before opening the broadsheet.</p>}
+      {!data && sessions.length === 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No examination session exists yet. Create an examination before opening the broadsheet.</p>}
     </div>
   );
 }
