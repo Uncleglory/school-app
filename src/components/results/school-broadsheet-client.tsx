@@ -53,10 +53,10 @@ function fmt(value: number) {
 }
 
 export function SchoolBroadsheetClient({
-  exams,
+  sessions,
   initialData,
 }: {
-  exams: { id: string; name: string; term: string | null; year: string | null }[];
+  sessions: { key: string; academicYearId: string; termId: string | null; label: string; resultCount: number; examCount: number }[];
   initialData: Data | null;
 }) {
   const [data, setData] = useState<Data | null>(initialData);
