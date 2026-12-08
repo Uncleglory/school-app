@@ -7,16 +7,16 @@ export type BroadsheetBand = "SENIOR" | "JUNIOR" | "PRIMARY";
 
 function classOrder(name: string, band: BroadsheetBand): number {
   const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (band === "SENIOR") return Number(value.match(/\\d+/)?.[0] ?? 99);
-  if (band === "JUNIOR") return Number(value.match(/\\d+/)?.[0] ?? 99);
+  if (band === "SENIOR") return Number(value.match(/\d+/)?.[0] ?? 99);
+  if (band === "JUNIOR") return Number(value.match(/\d+/)?.[0] ?? 99);
   if (value.startsWith("primary") || value.startsWith("pry") || value.startsWith("basic")) {
-    return Number(value.match(/\\d+/)?.[0] ?? 1);
+    return Number(value.match(/\d+/)?.[0] ?? 1);
   }
   if (value.startsWith("nursery") || value.startsWith("nosh")) {
-    return 10 + (10 - Number(value.match(/\\d+/)?.[0] ?? 1));
+    return 10 + (10 - Number(value.match(/\d+/)?.[0] ?? 1));
   }
   if (value.startsWith("kg") || value.startsWith("kindergarten")) {
-    return 20 + (10 - Number(value.match(/\\d+/)?.[0] ?? 1));
+    return 20 + (10 - Number(value.match(/\d+/)?.[0] ?? 1));
   }
   if (value.startsWith("creche")) return 40;
   return 50;
