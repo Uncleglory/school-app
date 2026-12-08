@@ -317,8 +317,8 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
                 <tr className="bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500">
                   {subjects.map((subject) => <Fragment key={subject.id}><th className="min-w-16 border-b border-r border-slate-200 px-2 py-2">Score</th><th className="min-w-14 border-b border-r border-slate-200 px-2 py-2">Pos.</th></Fragment>)}
                   <th className="min-w-16 border-b border-slate-200 px-2 py-2">Total</th>
-                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Average</th>
-                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Percent</th>
+                  <th className="min-w-20 border-b border-slate-200 px-2 py-2">Average %</th>
+                  <th className="min-w-16 border-b border-slate-200 px-2 py-2">Grade</th>
                   <th className="min-w-16 border-b border-slate-200 px-2 py-2">Position</th>
                 </tr>
               </thead>
