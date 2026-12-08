@@ -211,7 +211,7 @@ export function SchoolBroadsheetClient({
               </div>
             </div>
 
-            <div className="space-y-6 p-4 sm:p-5">
+            <div className="space-y-6 p-2 sm:p-5">
               {activeBand === "PRIMARY" ? (
                 <div className="space-y-8">
                   {primaryClasses.length > 0 && (
@@ -290,15 +290,15 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
             <span><b className="text-slate-900">{visible.length}</b> students displayed</span>
             <span><b className="text-slate-900">{klass.subjects.length}</b> subjects</span>
             <span>Position is ranked within this class</span>
-            <span className="ml-auto">Scroll sideways for more subjects; student names stay visible</span>
+            <span className="ml-auto">Swipe the table sideways and up/down; names and headings stay in view</span>
           </div>
-          <div className="max-w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-max border-collapse text-[11px] leading-tight">
+          <div className="max-h-[72vh] max-w-full overflow-auto overscroll-contain print:max-h-none print:overflow-visible">
+            <table className="w-full min-w-max border-collapse text-[11px] leading-tight max-md:text-[10px]">
               <thead className="sticky top-0 z-30">
                 <tr className="bg-indigo-900 text-white">
-                  <th rowSpan={2} className="sticky left-0 z-40 w-9 min-w-9 border-b border-r border-indigo-700 bg-indigo-900 px-1 py-2 text-center">No.</th>
-                  <th rowSpan={2} className="sticky left-9 z-40 min-w-40 border-b border-r border-indigo-700 bg-indigo-900 px-2 py-2 text-left">Student name</th>
-                  {subjects.map((subject) => <th key={subject.id} rowSpan={2} title={subject.name} className="w-12 min-w-12 max-w-12 border-b border-r border-indigo-700 px-1 py-2 text-center"><span className="block max-w-14 whitespace-normal break-words text-[9px] font-semibold leading-tight">{subject.name}</span></th>)}
+                  <th rowSpan={2} className="sticky left-0 z-40 hidden w-9 min-w-9 border-b border-r border-indigo-700 bg-indigo-900 px-1 py-2 text-center sm:table-cell">No.</th>
+                  <th rowSpan={2} className="sticky left-0 z-40 w-[6.5rem] min-w-[6.5rem] border-b border-r border-indigo-700 bg-indigo-900 px-1.5 py-2 text-left sm:left-9 sm:min-w-40 sm:px-2">Student name</th>
+                  {subjects.map((subject) => <th key={subject.id} rowSpan={2} title={subject.name} className="w-9 min-w-9 border-b border-r border-indigo-700 px-0.5 py-2 text-center md:w-12 md:min-w-12 md:max-w-12 md:px-1"><span className="block whitespace-nowrap text-[10px] font-semibold leading-tight max-md:mx-auto max-md:h-24 max-md:rotate-180 max-md:[writing-mode:vertical-rl] md:max-w-14 md:whitespace-normal md:break-words md:text-[9px]">{subject.name}</span></th>)}
                   <th colSpan={4} className="border-b border-indigo-700 px-2 py-2 text-center">OVERALL</th>
                 </tr>
                 <tr className="bg-indigo-50 text-[9px] font-bold uppercase tracking-wide text-slate-600">
@@ -311,11 +311,11 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
               <tbody>
                 {visible.map((row, index) => (
                   <tr key={row.student.id} className="border-b border-slate-100 odd:bg-white even:bg-slate-50 hover:bg-blue-50">
-                    <td className="sticky left-0 z-20 border-r border-slate-200 bg-inherit px-1 py-2 text-center tabular-nums text-slate-500">{index + 1}</td>
-                    <td className="sticky left-9 z-20 border-r border-slate-200 bg-inherit px-2 py-2"><span className="block min-w-36 whitespace-nowrap font-semibold text-slate-900">{row.student.name}</span><span className="block text-[9px] text-slate-500">{row.student.admissionNo}</span></td>
+                    <td className="sticky left-0 z-20 hidden border-r border-slate-200 bg-inherit px-1 py-2 text-center tabular-nums text-slate-500 sm:table-cell">{index + 1}</td>
+                    <td className="sticky left-0 z-20 w-[6.5rem] min-w-[6.5rem] border-r border-slate-200 bg-inherit px-1.5 py-1.5 sm:left-9 sm:min-w-40 sm:px-2 sm:py-2"><span className="block whitespace-normal break-words font-semibold leading-tight text-slate-900 sm:min-w-36 sm:whitespace-nowrap"><span className="text-slate-400 sm:hidden">{index + 1}. </span>{row.student.name}</span><span className="hidden text-[9px] text-slate-500 sm:block">{row.student.admissionNo}</span></td>
                     {subjects.map((subject) => {
                       const score = klass.scores[`${row.student.id}:${subject.id}`];
-                      return <td key={subject.id} title={score ? `${subject.name}: ${fmt(score.score)} / ${fmt(score.maxScore)}` : `${subject.name}: no score`} className="w-12 min-w-12 border-r border-slate-100 px-1 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td>;
+                      return <td key={subject.id} title={score ? `${subject.name}: ${fmt(score.score)} / ${fmt(score.maxScore)}` : `${subject.name}: no score`} className="w-9 min-w-9 border-r border-slate-100 px-0.5 py-1.5 text-center tabular-nums md:w-12 md:min-w-12 md:px-1 md:py-2">{score ? fmt(score.score) : "—"}</td>;
                     })}
                     <td className="border-r border-slate-100 px-1 py-2 text-center font-semibold tabular-nums">{row.subjectScores.length ? fmt(row.total) : "—"}</td>
                     <td className="border-r border-slate-100 px-1 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average) + "%"}</td>
