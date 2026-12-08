@@ -71,7 +71,8 @@ export function SchoolBroadsheetClient({
     setMessage("");
     startTransition(async () => {
       try {
-        const [academicYearId, rawTermId] = sessionKey.split("::");\n        const next = await getSchoolBroadsheet(academicYearId, rawTermId === "none" ? null : rawTermId);
+        const [academicYearId, rawTermId] = sessionKey.split("::");
+        const next = await getSchoolBroadsheet(academicYearId, rawTermId === "none" ? null : rawTermId);
         setData(next);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "Could not load the school broadsheet.");
