@@ -100,6 +100,7 @@ export async function getSchoolBroadsheet(academicYearId: string, termId: string
         maxScore: true,
         exam: { select: { startDate: true } },
       },
+      orderBy: { exam: { startDate: "asc" } },
     }),
   ]);
 
