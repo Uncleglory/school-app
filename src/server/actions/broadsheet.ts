@@ -71,7 +71,8 @@ export async function getSchoolBroadsheet(examId: string) {
 
   if (!exam) throw new Error("The selected examination could not be found");
 
-  const includedClasses = classes.filter((item) => isIncludedClass(item.name));\n  const classIds = includedClasses.map((item) => item.id);
+  const includedClasses = classes.filter((item) => isIncludedClass(item.name));
+  const classIds = includedClasses.map((item) => item.id);
   const [students, results] = await Promise.all([
     db.student.findMany({
       where: { status: "ACTIVE", classId: { in: classIds } },
@@ -145,7 +146,11 @@ export async function getSchoolBroadsheet(examId: string) {
     });
   }
 
-  for (const band of ["SENIOR", "JUNIOR", "PRIMARY"] as const) {\n    grouped[band].sort((a, b) => classOrder(a.name, band) - classOrder(b.name, band) || a.name.localeCompare(b.name));\n  }\n\n  const union = (rows: typeof grouped.SENIOR) => {
+  for (const band of ["SENIOR", "JUNIOR", "PRIMARY"] as const) {
+    grouped[band].sort((a, b) => classOrder(a.name, band) - classOrder(b.name, band) || a.name.localeCompare(b.name));
+  }
+
+  const union = (rows: typeof grouped.SENIOR) => {
     const map = new Map<string, { id: string; name: string }>();
     for (const klass of rows) for (const subject of klass.subjects) map.set(subject.id, subject);
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
