@@ -1,32 +1,14 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { getSchoolBroadsheet } from "@/server/actions/broadsheet";
-import { BarChart3, FileSpreadsheet, Printer, Search, Users, BookOpen, Trophy, RefreshCw } from "lucide-react";
+import { BarChart3, FileSpreadsheet, Printer, Search, Users, BookOpen, Trophy } from "lucide-react";
 
 type Score = { score: number; maxScore: number };
 type Subject = { id: string; name: string };
 type Student = { id: string; name: string; admissionNo: string };
 type ClassRow = { id: string; name: string; students: Student[]; subjects: Subject[]; scores: Record<string, Score> };
-type BandKey = "SENIOR" | "JUNIOR" | "PRIMARY";
 type Data = Awaited<ReturnType<typeof getSchoolBroadsheet>>;
-
-const tabs: { id: BandKey; label: string; short: string }[] = [
-  { id: "SENIOR", label: "Senior Secondary", short: "SSS" },
-  { id: "JUNIOR", label: "Junior Secondary", short: "JSS" },
-  { id: "PRIMARY", label: "Primary & Early Years", short: "PRIMARY + LOWER" },
-];
-
-function isPrimaryClassName(name: string) {
-  const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return /^(?:primary|pry|basic)[1-5]/.test(value);
-}
-
-function subjectsForClasses(classes: ClassRow[]) {
-  const subjects = new Map<string, Subject>();
-  for (const klass of classes) for (const subject of klass.subjects) subjects.set(subject.id, subject);
-  return Array.from(subjects.values()).sort((a, b) => a.name.localeCompare(b.name));
-}
 
 function rank(values: { id: string; value: number }[]) {
   const sorted = [...values].sort((a, b) => b.value - a.value);
@@ -61,21 +43,18 @@ export function SchoolBroadsheetClient({
 }) {
   const [data, setData] = useState<Data | null>(initialData);
   const [query, setQuery] = useState("");
-  const [message, setMessage] = useState("");
-  const [isPending, startTransition] = useTransition();
 
   const bands = data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY] : [];
   const visibleBands = useMemo(() => {
     const term = query.trim().toLowerCase();
     return bands.map((band) => ({
       ...band,
-      classes: band.classes.map((klass) => ({
-        ...klass,
-        students: !term ? klass.students : klass.students.filter((student) =>
+      classes: !term ? band.classes : band.classes.filter((klass) =>
+        klass.students.some((student) =>
           student.name.toLowerCase().includes(term) ||
           student.admissionNo.toLowerCase().includes(term)
-        ),
-      })).filter((klass) => klass.students.length > 0),
+        )
+      ),
     }));
   }, [data, query]);
 
@@ -151,8 +130,6 @@ export function SchoolBroadsheetClient({
         </div>
       )}
 
-      {message && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{message}</p>}
-
       {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -180,7 +157,7 @@ export function SchoolBroadsheetClient({
                   <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-2">
                     <div><h3 className="text-base font-bold text-slate-900">{band.label}</h3><p className="text-xs text-slate-500">{band.classes.reduce((sum, klass) => sum + klass.students.length, 0)} students displayed · {band.classes.length} classes · {band.subjects.length} subjects</p></div>
                   </div>
-                  <div className="space-y-6">{band.classes.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query="" />)}</div>
+                  <div className="space-y-6">{band.classes.map((klass) => <ClassBroadsheet key={klass.id} klass={klass} groupSubjects={band.subjects} query={query} />)}</div>
                   {band.classes.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">No matching students in this section.</p>}
                 </section>
               ))}
