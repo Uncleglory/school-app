@@ -384,7 +384,10 @@ export async function getClassResultsGrid(examId: string, classId: string) {
     }),
     db.examResult.findMany({
       where: { examId, student: { classId } },
-      select: { studentId: true, subjectId: true, score: true },
+      select: {
+        studentId: true, subjectId: true, score: true, maxScore: true, remark: true,
+        caScore: true, objectiveScore: true, theoryScore: true, objectiveMax: true, theoryMax: true,
+      },
     }),
   ]);
 
@@ -400,10 +403,18 @@ export async function getClassResultsGrid(examId: string, classId: string) {
   }
   subjects.sort((a, b) => a.name.localeCompare(b.name));
 
-  const scores: Record<string, number> = {};
+  const scores: Record<string, { score: number; maxScore: number; remark: string | null; isProtected: boolean }> = {};
   for (const r of existing) {
     if (teacherAssignments && !teacherHasSubjectAssignment(teacherAssignments, classId, r.subjectId)) continue;
-    scores[`${r.studentId}:${r.subjectId}`] = Number(r.score);
+    const maxScore = Number(r.maxScore);
+    const hasBreakdown = r.caScore !== null || r.objectiveScore !== null || r.theoryScore !== null ||
+      r.objectiveMax !== null || r.theoryMax !== null;
+    scores[`${r.studentId}:${r.subjectId}`] = {
+      score: Number(r.score),
+      maxScore,
+      remark: r.remark,
+      isProtected: maxScore !== 100 || hasBreakdown,
+    };
   }
 
   return {
@@ -433,6 +444,32 @@ export async function saveClassScores(data: {
   );
   if (entries.length !== data.entries.length) {
     throw new Error("Every score must be a number from 0 to 100");
+  }
+
+  // Never let the class-wide /100 editor silently convert CA-only or
+  // component-based records into plain totals. Those records need the
+  // dedicated component-aware entry flow.
+  if (entries.length) {
+    const studentIds = Array.from(new Set(entries.map((entry) => entry.studentId)));
+    const subjectIds = Array.from(new Set(entries.map((entry) => entry.subjectId)));
+    const existingProtected = await db.examResult.findMany({
+      where: {
+        examId: data.examId,
+        studentId: { in: studentIds },
+        subjectId: { in: subjectIds },
+      },
+      select: {
+        studentId: true, subjectId: true, maxScore: true,
+        caScore: true, objectiveScore: true, theoryScore: true, objectiveMax: true, theoryMax: true,
+      },
+    });
+    const protectedKeys = new Set(existingProtected.filter((row) =>
+      Number(row.maxScore) !== 100 || row.caScore !== null || row.objectiveScore !== null ||
+      row.theoryScore !== null || row.objectiveMax !== null || row.theoryMax !== null
+    ).map((row) => `${row.studentId}:${row.subjectId}`));
+    if (entries.some((entry) => protectedKeys.has(`${entry.studentId}:${entry.subjectId}`))) {
+      throw new Error("This class register cannot overwrite CA-only or component-based marks. Use the dedicated marks-entry screen.");
+    }
   }
 
   if (session.user.role === "TEACHER") {
