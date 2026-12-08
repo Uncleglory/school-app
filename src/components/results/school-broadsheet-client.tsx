@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { getSchoolBroadsheet } from "@/server/actions/broadsheet";
-import { BarChart3, Download, FileSpreadsheet, Printer, Search, Users, BookOpen, Trophy, RefreshCw } from "lucide-react";
+import { BarChart3, FileSpreadsheet, Printer, Search, Users, BookOpen, Trophy, RefreshCw } from "lucide-react";
 
 type Score = { score: number; maxScore: number };
 type Subject = { id: string; name: string };
@@ -267,7 +267,7 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
                   <th colSpan={4} className="border-b border-slate-200 px-3 py-2 text-center">Overall performance</th>
                 </tr>
                 <tr className="bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500">
-                  {subjects.map((subject) => <><th key={subject.id + "-score"} className="min-w-16 border-b border-r border-slate-200 px-2 py-2">Score</th><th key={subject.id + "-position"} className="min-w-14 border-b border-r border-slate-200 px-2 py-2">Pos.</th></>)}
+                  {subjects.map((subject) => <Fragment key={subject.id}><th className="min-w-16 border-b border-r border-slate-200 px-2 py-2">Score</th><th className="min-w-14 border-b border-r border-slate-200 px-2 py-2">Pos.</th></Fragment>)}
                   <th className="min-w-16 border-b border-slate-200 px-2 py-2">Total</th>
                   <th className="min-w-16 border-b border-slate-200 px-2 py-2">Average</th>
                   <th className="min-w-16 border-b border-slate-200 px-2 py-2">Percent</th>
@@ -281,7 +281,7 @@ function ClassBroadsheet({ klass, groupSubjects, query }: { klass: ClassRow; gro
                     <td className="sticky left-10 z-10 border-r border-slate-100 bg-inherit px-3 py-2"><p className="whitespace-nowrap font-semibold text-slate-900">{row.student.name}</p><p className="text-[10px] text-slate-500">{row.student.admissionNo}</p></td>
                     {subjects.map((subject) => {
                       const score = klass.scores[`${row.student.id}:${subject.id}`];
-                      return <><td key={subject.id + "-s-" + row.student.id} className="border-r border-slate-100 px-2 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td><td key={subject.id + "-p-" + row.student.id} className="border-r border-slate-100 px-2 py-2 text-center font-semibold text-indigo-700">{score ? subjectPositions[subject.id]?.[row.student.id] ?? "—" : "—"}</td></>;
+                      return <Fragment key={subject.id}><td className="border-r border-slate-100 px-2 py-2 text-center tabular-nums">{score ? fmt(score.score) : "—"}</td><td className="border-r border-slate-100 px-2 py-2 text-center font-semibold text-indigo-700">{score ? subjectPositions[subject.id]?.[row.student.id] ?? "—" : "—"}</td></Fragment>;
                     })}
                     <td className="px-2 py-2 text-center font-semibold tabular-nums">{row.subjectScores.length ? fmt(row.total) : "—"}</td>
                     <td className="px-2 py-2 text-center tabular-nums">{row.average === null ? "—" : fmt(row.average)}</td>
