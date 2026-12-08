@@ -18,6 +18,10 @@ interface ExamOption {
   name: string;
   term: string | null;
   year: string | null;
+  primaryExamId: string | null;
+  secondaryExamId: string | null;
+  lowerExamId: string | null;
+  resultCount: number;
 }
 
 interface Grid {
@@ -47,7 +51,19 @@ export function ClassResultsClient({
     setMessage("");
     startTransition(async () => {
       try {
-        const data = await getClassResultsGrid(examId, classId);
+        const selectedExam = exams.find((exam) => exam.id === examId);
+        const selectedClass = classes.find((klass) => klass.id === classId);
+        if (!selectedExam || !selectedClass) throw new Error("Choose an examination session and class.");
+        const className = selectedClass.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const isPrimary = /^(primary|pry|basic)/.test(className);
+        const isSecondary = /^(jss|js|sss|ss)/.test(className);
+        const classExamId = isPrimary
+          ? selectedExam.primaryExamId
+          : isSecondary
+            ? selectedExam.secondaryExamId
+            : selectedExam.lowerExamId;
+        if (!classExamId) throw new Error(`No examination register is configured for ${selectedClass.name} in this session.`);
+        const data = await getClassResultsGrid(classExamId, classId);
         const initial: Record<string, string> = {};
         for (const [key, score] of Object.entries(data.scores)) initial[key] = String(score);
         setGrid(data);
@@ -157,7 +173,7 @@ export function ClassResultsClient({
             <Label>Examination</Label>
             <select value={examId} onChange={(e) => setExamId(e.target.value)} className="flex h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
               <option value="">Choose an examination</option>
-              {exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}{ex.term ? ` · ${ex.term}` : ""}{ex.year ? ` · ${ex.year}` : ""}</option>)}
+              {exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}{ex.year ? ` · ${ex.year}` : ""} · ${ex.resultCount} saved scores</option>)}
             </select>
           </div>
           <div className="space-y-1.5">
