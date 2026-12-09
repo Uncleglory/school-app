@@ -101,7 +101,7 @@ export async function markStudentAttendance(data: {
 
     // 1. Alert all Admins
     const admins = await db.user.findMany({
-      where: { role: "ADMIN", isActive: true },
+      where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
       select: { id: true, email: true },
     });
 
@@ -291,7 +291,7 @@ export async function markStaffAttendance(data: {
     const statusLabel = data.status === "ABSENT" ? "absent" : "late";
 
     const admins = await db.user.findMany({
-      where: { role: "ADMIN", isActive: true },
+      where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
       select: { id: true },
     });
 
@@ -419,7 +419,7 @@ export async function signInAsMyself() {
 
   const admins = await db.user.findMany({
     where: {
-      role: "ADMIN",
+      role: { in: ["ADMIN", "MANAGER"] },
       isActive: true,
     },
     select: {

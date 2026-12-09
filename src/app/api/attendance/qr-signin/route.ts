@@ -51,7 +51,7 @@ async function notifyAdmins(
 ) {
   // App notifications for all active administrators
   const admins = await db.user.findMany({
-    where: { role: "ADMIN", isActive: true },
+    where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
     select: { id: true },
   });
 

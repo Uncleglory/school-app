@@ -86,7 +86,7 @@ export async function digestRecipients() {
     .map((e) => e.trim())
     .filter((e) => e.includes("@"));
   if (fromEnv.length) return fromEnv;
-  const admins = await db.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { email: true } });
+  const admins = await db.user.findMany({ where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true }, select: { email: true } });
   return admins.map((a) => a.email).filter((e) => e.includes("@") && !e.endsWith(".local"));
 }
 

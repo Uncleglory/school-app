@@ -368,7 +368,7 @@ export async function recordPayment(data: {
   }
 
   const admins = await db.user.findMany({
-    where: { role: "ADMIN", isActive: true },
+    where: { role: { in: ["ADMIN", "MANAGER"] }, isActive: true },
     select: { id: true, email: true, phone: true },
   });
   for (const admin of admins) {
