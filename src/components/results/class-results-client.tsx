@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   getClassResultsGrid,
@@ -43,6 +43,7 @@ export function ClassResultsClient({
   const [classId, setClassId] = useState("");
   const [grid, setGrid] = useState<Grid | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [savedValues, setSavedValues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [studentQuery, setStudentQuery] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -68,6 +69,7 @@ export function ClassResultsClient({
         for (const [key, score] of Object.entries(data.scores)) initial[key] = String(score);
         setGrid(data);
         setValues(initial);
+        setSavedValues(initial);
       } catch (err: any) {
         setGrid(null);
         setMessage(err?.message || "Could not load this class.");
@@ -91,6 +93,7 @@ export function ClassResultsClient({
     startTransition(async () => {
       try {
         const res = await saveClassScores({ examId: grid.exam.id, entries });
+        setSavedValues({ ...values });
         setMessage(`Saved ${res.saved} scores.`);
       } catch (err: any) {
         setMessage(err?.message || "Could not save. Please try again.");
@@ -121,6 +124,21 @@ export function ClassResultsClient({
     });
     return out;
   }, [grid, values]);
+
+  const hasUnsavedChanges = useMemo(
+    () => Object.keys(values).some((key) => values[key] !== savedValues[key]),
+    [values, savedValues]
+  );
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeave);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+  }, [hasUnsavedChanges]);
 
   const enteredCount = useMemo(() => Object.values(values).filter((v) => v.trim() !== "").length, [values]);
   const possibleCount = grid ? grid.students.length * grid.subjects.length : 0;
@@ -270,18 +288,22 @@ export function ClassResultsClient({
                 </label>
                 <p className="mt-1.5 text-xs text-muted-foreground">Showing {visibleStudents.length} of {grid.students.length} students. Search only filters the register; it does not change saved scores.</p>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-max text-sm">
-                  <thead><tr className="border-b bg-slate-100/80 text-left text-xs uppercase tracking-wide text-slate-600"><th className="sticky left-0 z-10 bg-slate-100 px-3 py-3">#</th><th className="sticky left-9 z-10 min-w-56 bg-slate-100 px-3 py-3">Student</th>{grid.subjects.map((sub) => <th key={sub.id} className="min-w-24 px-2 py-3 text-center">{sub.name}</th>)}<th className="min-w-20 px-2 py-3 text-center">Total</th><th className="min-w-20 px-2 py-3 text-center">Average</th><th className="min-w-16 px-2 py-3 text-center">Position</th><th className="px-3 py-3 print:hidden"></th></tr></thead>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-900">
+                <span className="font-semibold">Compact result grid · student names stay fixed while subjects glide sideways</span>
+                <span className="text-indigo-700">Swipe horizontally to see more subjects</span>
+              </div>
+              <div className="max-h-[72vh] overflow-auto overscroll-contain touch-pan-x">
+                <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
+                  <thead><tr className="text-left text-[10px] font-bold uppercase tracking-wide text-slate-600"><th className="sticky left-0 top-0 z-40 w-8 min-w-8 border-b border-slate-200 bg-slate-100 px-1.5 py-2 text-center">#</th><th className="sticky left-8 top-0 z-40 w-40 min-w-40 border-b border-slate-200 bg-slate-100 px-2 py-2">Student</th>{grid.subjects.map((sub) => <th key={sub.id} title={sub.name} className="sticky top-0 z-30 w-16 min-w-16 max-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center"><span className="block truncate">{sub.name}</span></th>)}<th className="sticky top-0 z-30 min-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Total</th><th className="sticky top-0 z-30 min-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Avg.</th><th className="sticky top-0 z-30 min-w-14 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Pos.</th><th className="sticky top-0 z-30 border-b border-slate-200 bg-slate-100 px-2 py-2 print:hidden"></th></tr></thead>
                   <tbody>
                     {visibleStudents.map((s, i) => {
                       const sum = summary[s.id];
                       return <tr key={s.id} className="border-b border-slate-100 transition-colors hover:bg-indigo-50/30 last:border-0">
-                        <td className="sticky left-0 bg-white px-3 py-2.5 text-xs text-slate-500">{i + 1}</td>
-                        <td className="sticky left-9 bg-white px-3 py-2.5"><p className="whitespace-nowrap font-semibold text-slate-900">{s.name}</p><p className="text-xs text-muted-foreground">{s.admissionNo}</p></td>
-                        {grid.subjects.map((sub) => {
+                        <td className="sticky left-0 z-20 w-8 min-w-8 border-b border-slate-100 bg-white px-1.5 py-1.5 text-center text-[10px] text-slate-500">{i + 1}</td>
+                        <td className="sticky left-8 z-20 w-40 min-w-40 border-b border-slate-100 bg-white px-2 py-1.5"><p className="truncate font-semibold text-slate-900" title={s.name}>{s.name}</p><p className="truncate text-[10px] text-muted-foreground">{s.admissionNo}</p></td>
+                        {grid.subjects.map((sub, subjectIndex) => {
                           const key = `${s.id}:${sub.id}`;
-                          return <td key={sub.id} className="px-1.5 py-2 text-center"><input type="number" min={0} max={100} step="0.01" value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} aria-label={`${s.name} - ${sub.name} score`} className="h-9 w-20 rounded-lg border border-slate-200 bg-white px-1 text-center text-sm tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 print:border-0" /></td>;
+                          return <td key={sub.id} className="border-b border-slate-100 px-1 py-1 text-center"><input data-score-cell={`${i}:${subjectIndex}`} type="number" min={0} max={100} step="0.01" inputMode="decimal" value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const nextRow = event.shiftKey ? i - 1 : i + 1; const next = event.currentTarget.closest("table")?.querySelector<HTMLInputElement>(`[data-score-cell="${nextRow}:${subjectIndex}"]`); next?.focus(); next?.select(); } }} aria-label={`${s.name} - ${sub.name} score`} className="h-8 w-14 rounded-md border border-slate-200 bg-white px-0.5 text-center text-xs tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 print:border-0" /></td>;
                         })}
                         <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-slate-900">{sum && sum.count ? Math.round(sum.total * 100) / 100 : "—"}</td>
                         <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{sum && sum.count ? Math.round(sum.avg * 10) / 10 : "—"}</td>
@@ -296,7 +318,7 @@ export function ClassResultsClient({
               </>
             )}
             <div className="flex flex-col gap-2 border-t bg-slate-50/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-              <span>Changes are not saved until you select “Save scores”.</span>
+              <span>{hasUnsavedChanges ? "You have unsaved changes." : "All changes saved."}</span>
               <span>Current entry: {enteredCount} of {possibleCount} score cells</span>
             </div>
           </Card>
