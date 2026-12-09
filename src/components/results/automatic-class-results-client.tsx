@@ -147,10 +147,10 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
         const result = await saveClassScores({ examId: entry.grid!.exam.id, entries: entriesToSave });
         setEntries((current) => current.map((item) => {
           if (item.classId !== classId) return item;
-          const savedValues = { ...item.values };
-          for (const [key, saved] of Object.entries(item.savedValues)) {
-            if ((item.values[key] ?? "").trim() === "" && saved.trim() !== "") savedValues[key] = saved;
-          }
+          // Only acknowledge the exact values sent in this request. If the user
+          // edits a cell while saving, its newer value remains visibly unsaved.
+          const savedValues = { ...item.savedValues };
+          for (const [key, raw] of changed) savedValues[key] = raw;
           return { ...item, savedValues };
         }));
         setMessage(`${entry.className}: saved ${result.saved} score(s).`);
