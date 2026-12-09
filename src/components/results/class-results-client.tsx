@@ -93,7 +93,15 @@ export function ClassResultsClient({
     startTransition(async () => {
       try {
         const res = await saveClassScores({ examId: grid.exam.id, entries });
-        setSavedValues({ ...values });
+        setSavedValues((previous) => {
+          const next = { ...values };
+          // The save action intentionally skips blank cells; keep the previous
+          // saved value as the comparison baseline if an existing mark was cleared.
+          for (const [key, saved] of Object.entries(previous)) {
+            if ((values[key] ?? "").trim() === "" && saved.trim() !== "") next[key] = saved;
+          }
+          return next;
+        });
         setMessage(`Saved ${res.saved} scores.`);
       } catch (err: any) {
         setMessage(err?.message || "Could not save. Please try again.");
@@ -318,7 +326,7 @@ export function ClassResultsClient({
               </>
             )}
             <div className="flex flex-col gap-2 border-t bg-slate-50/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-              <span>{hasUnsavedChanges ? "You have unsaved changes." : "All changes saved."}</span>
+              <span>{hasUnsavedChanges ? "Unsaved changes. Emptying a saved cell does not delete its stored mark." : "All changes saved."}</span>
               <span>Current entry: {enteredCount} of {possibleCount} score cells</span>
             </div>
           </Card>
