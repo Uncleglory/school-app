@@ -145,7 +145,14 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
     startTransition(async () => {
       try {
         const result = await saveClassScores({ examId: entry.grid!.exam.id, entries: entriesToSave });
-        setEntries((current) => current.map((item) => item.classId === classId ? { ...item, savedValues: { ...item.values } } : item));
+        setEntries((current) => current.map((item) => {
+          if (item.classId !== classId) return item;
+          const savedValues = { ...item.values };
+          for (const [key, saved] of Object.entries(item.savedValues)) {
+            if ((item.values[key] ?? "").trim() === "" && saved.trim() !== "") savedValues[key] = saved;
+          }
+          return { ...item, savedValues };
+        }));
         setMessage(`${entry.className}: saved ${result.saved} score(s).`);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : `Could not save ${entry.className}.`);
@@ -187,7 +194,7 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
       {!activeExam && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">There is no examination session yet. Create the current examination first.</p>}
       {activeExam && <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><GraduationCap className="h-5 w-5 text-indigo-700" /> {orderedClasses.length} classes · Senior → Junior → Primary → Lower</div>
-        <label className="relative block w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a student across all classes" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-500" /></label>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><label className="relative block w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a student across all classes" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-500" /></label><div className="print:hidden"><PrintButton /></div></div>
       </div>}
       {loading && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">Loading every class register for the current examination session…</div>}
       {message && <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 print:hidden">{message}</p>}
