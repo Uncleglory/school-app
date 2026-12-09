@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getClassResultsGrid, saveClassScores } from "@/server/actions/exams";
 import { PrintButton } from "@/components/print/print-button";
 import { analyseBySubject } from "@/lib/result-analysis";
-import { BookOpenCheck, Save, Search, BarChart3, GraduationCap, ChevronDown } from "lucide-react";
+import { BookOpenCheck, Save, Search, BarChart3, GraduationCap } from "lucide-react";
 
 interface ExamOption {
   id: string;
