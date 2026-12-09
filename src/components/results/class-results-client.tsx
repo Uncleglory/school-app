@@ -292,7 +292,7 @@ export function ClassResultsClient({
                 <span className="font-semibold">Compact result grid · student names stay fixed while subjects glide sideways</span>
                 <span className="text-indigo-700">Swipe horizontally to see more subjects</span>
               </div>
-              <div className="max-h-[72vh] overflow-auto overscroll-contain touch-pan-x">
+              <div className="max-h-[72vh] overflow-auto overscroll-contain">
                 <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
                   <thead><tr className="text-left text-[10px] font-bold uppercase tracking-wide text-slate-600"><th className="sticky left-0 top-0 z-40 w-8 min-w-8 border-b border-slate-200 bg-slate-100 px-1.5 py-2 text-center">#</th><th className="sticky left-8 top-0 z-40 w-40 min-w-40 border-b border-slate-200 bg-slate-100 px-2 py-2">Student</th>{grid.subjects.map((sub) => <th key={sub.id} title={sub.name} className="sticky top-0 z-30 w-16 min-w-16 max-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center"><span className="block truncate">{sub.name}</span></th>)}<th className="sticky top-0 z-30 min-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Total</th><th className="sticky top-0 z-30 min-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Avg.</th><th className="sticky top-0 z-30 min-w-14 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center">Pos.</th><th className="sticky top-0 z-30 border-b border-slate-200 bg-slate-100 px-2 py-2 print:hidden"></th></tr></thead>
                   <tbody>
