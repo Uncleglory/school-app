@@ -43,6 +43,7 @@ export const PRINT_CSS = `
 .rc-sign { display: flex; gap: 8mm; font-size: 8.5pt; margin-top: auto; padding-top: 3mm; }
 .rc-sign > div { flex: 1; text-align: center; }
 .rc-sign .sg { border-bottom: 1px solid #000; height: 9mm; }
+.rc-stamp { display: block; width: 34mm; height: 22mm; object-fit: contain; margin: 0 auto 1mm; }
 .rc-foot { text-align: center; font-size: 7.5pt; color: #333; }
 .rc-screen-card { width: 210mm; max-width: 100%; height: 297mm; padding: 6mm; box-sizing: border-box; border: 1px solid #ccc; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); transform-origin: top left; }
 @media print {
@@ -57,6 +58,9 @@ export const PRINT_CSS = `
   .rc-print-root .rc-page:last-child { break-after: auto; page-break-after: auto; }
 }
 `;
+
+const REPORT_CARD_DATE = "10 December 2026";
+const DEFAULT_NEXT_TERM = "4 January 2027";
 
 type School = ReportCardData["school"];
 
@@ -188,7 +192,7 @@ export function Card({
 
         <div className="rc-sign">
           <div><div className="sg" />Form Teacher{data.formTeacher ? `: ${data.formTeacher}` : ""}</div>
-          <div><div className="sg" />Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}</div>
+          <div><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" />Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}<br /><b>Date issued: {REPORT_CARD_DATE}</b></div>
           <div><div className="sg" />Next term begins:<br /><b>{nextTerm || "........................"}</b></div>
         </div>
         <div className="rc-foot">{school.name} · {school.address}</div>
@@ -214,7 +218,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
     });
     return w;
   });
-  const [nextTerm, setNextTerm] = useState(data.publication?.nextTerm ?? "");
+  const [nextTerm, setNextTerm] = useState(data.publication?.nextTerm || DEFAULT_NEXT_TERM);
   const [pubBusy, setPubBusy] = useState(false);
   const [pubMsg, setPubMsg] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
