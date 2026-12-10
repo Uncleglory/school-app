@@ -123,9 +123,10 @@ export function Card({
               {exams.filter((e) => e.weight > 0).map((e) => (
                 <th key={e.id}>{e.name}<br />({fmt(e.weight)})</th>
               ))}
-              <th>Total</th>
+              <th>Total Score</th>
+              <th>%</th>
               <th>Grade</th>
-              <th>Class Avg</th>
+              <th>Class Avg (%)</th>
               <th>Remark</th>
             </tr>
           </thead>
@@ -134,9 +135,10 @@ export function Card({
               <tr key={r.subjectId}>
                 <td className="s">{r.subjectName}</td>
                 {exams.filter((e) => e.weight > 0).map((e) => (
-                  <td key={e.id}>{r.cells[e.id] == null ? "-" : fmt(r.cells[e.id] as number)}</td>
+                  <td key={e.id}>{r.rawCells[e.id] == null ? "-" : `${fmt(r.rawCells[e.id]!.score)} / ${fmt(r.rawCells[e.id]!.max)}`}</td>
                 ))}
-                <td><b>{fmt(r.total)}</b></td>
+                <td><b>{fmt(r.total)} / {fmt(r.outOf)}</b></td>
+                <td>{fmt(r.pct)}%</td>
                 <td><b>{r.grade}</b></td>
                 <td>{fmt(r.classAvg)}</td>
                 <td>{r.remark}</td>
@@ -151,7 +153,7 @@ export function Card({
                 <td colSpan={exams.filter((e) => e.weight > 0).length}>
                   {fmt(card.overallTotal)} out of {fmt(card.overallOutOf)}
                 </td>
-                <td colSpan={4}>Average {fmt(card.average)}% · Grade {gradeFor(card.average)}</td>
+                <td colSpan={5}>Average {fmt(card.average)}% · Grade {gradeFor(card.average)}</td>
               </tr>
             )}
           </tbody>
