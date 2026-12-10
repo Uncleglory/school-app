@@ -145,7 +145,7 @@ export function Card({
               </tr>
             ))}
             {card.rows.length === 0 && (
-              <tr><td colSpan={exams.filter((e) => e.weight > 0).length + 5}>No scores recorded yet.</td></tr>
+              <tr><td colSpan={exams.filter((e) => e.weight > 0).length + 6}>No scores recorded yet.</td></tr>
             )}
             {card.rows.length > 0 && (
               <tr className="tot">
