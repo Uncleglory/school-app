@@ -197,7 +197,7 @@ export function Card({
   );
 }
 
-export function ReportCardsClient({ data }: { data: ReportCardData }) {
+function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCardData; hideFilters?: boolean }) {
   const termKey = data.term?.id ?? "none";
   const examIds = data.exams.map((e) => e.id).join(",");
 
@@ -373,7 +373,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
       <style>{PRINT_CSS}</style>
 
       <div className="rc-screen space-y-5">
-        <form method="get" className="grid max-w-3xl gap-3 rounded-lg border p-4 sm:grid-cols-2">
+        {!hideFilters && <form method="get" className="grid max-w-3xl gap-3 rounded-lg border p-4 sm:grid-cols-2">
           <label className="text-sm">
             <span className="mb-1 block font-medium">Term</span>
             <select name="termId" defaultValue={data.term?.id ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
@@ -401,7 +401,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
           <div className="sm:col-span-2">
             <Button type="submit">Show this class</Button>
           </div>
-        </form>
+        </form>}
 
         {data.exams.length === 0 ? (
           <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -559,5 +559,62 @@ export function ReportCardsClient({ data }: { data: ReportCardData }) {
         ))}
       </div>
     </>
+  );
+}
+
+
+/**
+ * One continuous school-wide workspace. The outer filter changes the term and
+ * attendance window for every class; each class keeps its own review,
+ * publication, parent-notification and printing controls.
+ */
+export function ReportCardsClient({ data }: { data: ReportCardData[] }) {
+  const first = data[0];
+  if (!first) {
+    return <p className="rounded-lg border p-5 text-sm text-muted-foreground">No classes have been created yet.</p>;
+  }
+
+  return (
+    <div className="space-y-7">
+      <form method="get" className="grid max-w-4xl gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
+        <label className="text-sm">
+          <span className="mb-1 block font-medium">Term for all classes</span>
+          <select name="termId" defaultValue={first.term?.id ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            {first.terms.map((term) => (
+              <option key={term.id} value={term.id}>{term.name} - {term.sessionName}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium">Attendance counted from</span>
+          <input type="date" name="from" defaultValue={first.from} className="h-10 w-full rounded-md border bg-background px-3 text-sm" />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium">Attendance counted to</span>
+          <input type="date" name="to" defaultValue={first.to} className="h-10 w-full rounded-md border bg-background px-3 text-sm" />
+        </label>
+        <p className="text-xs text-muted-foreground sm:col-span-3">
+          All classes below use this same term and attendance period. Scroll down from Creche to SS3; you do not need to open or close individual classes.
+        </p>
+        <div className="sm:col-span-3">
+          <Button type="submit">Apply to all classes</Button>
+        </div>
+      </form>
+
+      {data.map((classData, index) => (
+        <section key={classData.classId || index} className="space-y-4 border-b pb-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-amber-500 pl-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">{classData.className || "Unassigned class"}</h2>
+              <p className="text-xs text-muted-foreground">
+                {classData.students.length} students · {classData.students.filter((student) => Object.keys(student.scores).length > 0).length} with recorded scores
+              </p>
+            </div>
+            <span className="rounded-full border px-3 py-1 text-xs font-medium">{index + 1} of {data.length} classes</span>
+          </div>
+          <ReportCardsClassClient data={classData} hideFilters />
+        </section>
+      ))}
+    </div>
   );
 }
