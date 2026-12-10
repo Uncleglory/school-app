@@ -16,12 +16,23 @@ export default async function ReportCardsPage({
   if (!["ADMIN", "MANAGER"].includes(session.user.role)) redirect("/dashboard");
 
   const sp = await searchParams;
-  const data = await getReportCardData({
+  // Load the selected term once to get the ordered class list, then load every
+  // class for the same term and attendance window. Publication remains class-specific.
+  const overview = await getReportCardData({
     termId: sp.termId,
-    classId: sp.classId,
     from: sp.from,
     to: sp.to,
   });
+  const data = await Promise.all(
+    overview.classes.map((schoolClass) =>
+      getReportCardData({
+        termId: overview.term?.id ?? sp.termId,
+        classId: schoolClass.id,
+        from: overview.from,
+        to: overview.to,
+      }),
+    ),
+  );
 
   return (
     <div className="space-y-6">
