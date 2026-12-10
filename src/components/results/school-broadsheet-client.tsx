@@ -56,13 +56,9 @@ export function SchoolBroadsheetClient({
     };
   }, [printTarget]);
 
-  const printBands = printTarget && printTarget !== "all"
-    ? visibleBands.map((band) => ({ ...band, classes: band.classes.filter((klass) => klass.id === printTarget) })).filter((band) => band.classes.length > 0)
-    : visibleBands;
-
   const bands = useMemo(() => data ? [data.bands.SENIOR, data.bands.JUNIOR, data.bands.PRIMARY, data.bands.EARLY_YEARS] : [], [data]);
   const visibleBands = useMemo(() => {
-    const term = query.trim().toLowerCase();
+    const term = printTarget ? "" : query.trim().toLowerCase();
     return bands.map((band) => ({
       ...band,
       classes: !term ? band.classes : band.classes.filter((klass) =>
@@ -72,7 +68,11 @@ export function SchoolBroadsheetClient({
         )
       ),
     }));
-  }, [bands, query]);
+  }, [bands, query, printTarget]);
+
+  const printBands = printTarget && printTarget !== "all"
+    ? visibleBands.map((band) => ({ ...band, classes: band.classes.filter((klass) => klass.id === printTarget) })).filter((band) => band.classes.length > 0)
+    : visibleBands;
 
   const totals = useMemo(() => ({
     students: bands.reduce((sum, band) => sum + band.classes.reduce((n, klass) => n + klass.students.length, 0), 0),
