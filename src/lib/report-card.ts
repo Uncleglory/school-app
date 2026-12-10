@@ -56,6 +56,7 @@ export type SubjectRow = {
   subjectName: string;
   // examId -> points earned out of that exam's weight (null = no score)
   cells: Record<string, number | null>;
+  rawCells: Record<string, RawScore | null>;
   total: number;
   outOf: number;
   pct: number;
@@ -79,25 +80,28 @@ export type CardData = {
 function subjectTotal(
   byExam: Record<string, RawScore> | undefined,
   exams: ExamCol[],
-): { total: number; outOf: number; cells: Record<string, number | null> } | null {
+): { total: number; outOf: number; cells: Record<string, number | null>; rawCells: Record<string, RawScore | null> } | null {
   let total = 0;
   let outOf = 0;
   let any = false;
   const cells: Record<string, number | null> = {};
+  const rawCells: Record<string, RawScore | null> = {};
   for (const e of exams) {
     const s = byExam?.[e.id];
     if (!s || e.weight <= 0 || s.max <= 0) {
       cells[e.id] = null;
+      rawCells[e.id] = null;
       continue;
     }
     any = true;
     const points = (s.score / s.max) * e.weight;
     cells[e.id] = points;
+    rawCells[e.id] = { score: s.score, max: s.max };
     total += points;
     outOf += e.weight;
   }
   if (!any) return null;
-  return { total, outOf, cells };
+  return { total, outOf, cells, rawCells };
 }
 
 export function buildCards(
@@ -117,6 +121,7 @@ export function buildCards(
         subjectId: sub.id,
         subjectName: sub.name,
         cells: t.cells,
+        rawCells: t.rawCells,
         total: t.total,
         outOf: t.outOf,
         pct,
