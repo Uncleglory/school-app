@@ -157,6 +157,7 @@ export function SchoolBroadsheetClient({
           <div className="hidden print:block print:mb-4 print:text-center">
             <h1 className="text-xl font-extrabold tracking-wide text-slate-950">GLORY SCHOOLS</h1>
             <p className="mt-1 text-xs font-semibold tracking-wider text-slate-700">COMPREHENSIVE ACADEMIC BROADSHEET</p>
+            <p className="mt-1 text-[10px] text-slate-600">Oba Olaosebikan Street, Okuku, Osun State, Nigeria</p>
             <p className="mt-1 text-xs text-slate-600">{data.exam.academicYear} · {data.exam.term ?? "All terms"}</p>
           </div>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm print:border-0 print:shadow-none">
@@ -233,7 +234,7 @@ function ClassBroadsheet({ klass, groupSubjects, query, onPrint }: { klass: Clas
       </div>
       {klass.students.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 print:hidden">
             <span><b className="text-slate-900">{visible.length}</b> students displayed</span>
             <span><b className="text-slate-900">{klass.subjects.length}</b> subjects</span>
             <span>Position is ranked within this class</span>
