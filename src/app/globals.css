@@ -72,8 +72,155 @@
     overflow: visible !important;
   }
 
+  /* Print only the report itself, not the dashboard shell or clipped viewport. */
+  body:has(.broadsheet-print-root[data-print-target]) * {
+    visibility: hidden !important;
+  }
+
+  body:has(.broadsheet-print-root[data-print-target]) .broadsheet-print-root,
+  body:has(.broadsheet-print-root[data-print-target]) .broadsheet-print-root * {
+    visibility: visible !important;
+  }
+
+  body:has(.broadsheet-print-root[data-print-target]) .broadsheet-print-root {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class {
+    overflow: visible !important;
+    break-inside: auto;
+    page-break-inside: auto;
+    margin: 0 0 8mm !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class > div,
+  .broadsheet-print-root .broadsheet-class table,
+  .broadsheet-print-root .broadsheet-class thead,
+  .broadsheet-print-root .broadsheet-class tbody {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+    font-size: 8px !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class th,
+  .broadsheet-print-root .broadsheet-class td {
+    position: static !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    padding: 3px 4px !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class thead {
+    display: table-header-group;
+  }
+
+  .broadsheet-print-root .broadsheet-class tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .broadsheet-print-root .broadsheet-class details:not([open]) > :not(summary) {
+    display: block !important;
+  }
+
+  .broadsheet-print-root .broadsheet-class details > summary {
+    display: none !important;
+  }
+
+  /* The editable Academic Results register prints as a clean report too. */
+  body:has(.automatic-results-print-root[data-print-target]) * {
+    visibility: hidden !important;
+  }
+
+  body:has(.automatic-results-print-root[data-print-target]) .automatic-results-print-root,
+  body:has(.automatic-results-print-root[data-print-target]) .automatic-results-print-root * {
+    visibility: visible !important;
+  }
+
+  body:has(.automatic-results-print-root[data-print-target]) .automatic-results-print-root {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .automatic-results-print-root .overflow-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .automatic-results-print-root .automatic-result-class {
+    overflow: visible !important;
+    break-inside: auto;
+    page-break-inside: auto;
+    margin: 0 0 8mm !important;
+  }
+
+  .automatic-results-print-root table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+    font-size: 8px !important;
+  }
+
+  .automatic-results-print-root th,
+  .automatic-results-print-root td {
+    position: static !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    padding: 3px 4px !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .automatic-results-print-root .automatic-result-class thead {
+    display: table-header-group;
+  }
+
+  .automatic-results-print-root .automatic-result-class tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .automatic-results-print-root input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #111827 !important;
+    font-size: 8px !important;
+    appearance: none !important;
+  }
+
+  .automatic-results-print-root .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
   @page {
-    margin: 1.5cm;
-    size: A4;
+    margin: 10mm;
+    size: A3 landscape;
   }
 }

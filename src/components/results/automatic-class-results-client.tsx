@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { getClassResultsGrid, saveClassScores } from "@/server/actions/exams";
-import { PrintButton } from "@/components/print/print-button";
 import { analyseBySubject } from "@/lib/result-analysis";
-import { BookOpenCheck, Save, Search, BarChart3, GraduationCap } from "lucide-react";
+import { BookOpenCheck, Save, Search, BarChart3, GraduationCap, Printer } from "lucide-react";
 
 interface ExamOption {
   id: string;
@@ -83,7 +82,19 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
+  const [printTarget, setPrintTarget] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!printTarget) return;
+    const finishPrint = () => setPrintTarget(null);
+    window.addEventListener("afterprint", finishPrint);
+    const timer = window.setTimeout(() => window.print(), 250);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", finishPrint);
+    };
+  }, [printTarget]);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,22 +172,24 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
   }
 
   const visibleEntries = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return entries;
-    return entries.map((entry) => entry.grid ? {
+    const term = printTarget ? "" : query.trim().toLowerCase();
+    const filtered = !term ? entries : entries.map((entry) => entry.grid ? {
       ...entry,
       grid: { ...entry.grid, students: entry.grid.students.filter((student) => student.name.toLowerCase().includes(term) || student.admissionNo.toLowerCase().includes(term)) },
     } : entry);
-  }, [entries, query]);
+    return printTarget && printTarget !== "all"
+      ? filtered.filter((entry) => entry.classId === printTarget)
+      : filtered;
+  }, [entries, query, printTarget]);
 
-  const analysis = useMemo(() => entries.filter((entry) => entry.grid).map((entry) => ({
+  const analysis = useMemo(() => entries.filter((entry) => entry.grid && (!printTarget || printTarget === "all" || entry.classId === printTarget)).map((entry) => ({
     className: entry.className,
     result: analyseBySubject(entry.grid!.subjects, entry.grid!.students, entry.values),
-  })), [entries]);
+  })), [entries, printTarget]);
 
   return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-5 text-white shadow-lg sm:p-7">
+    <div className="space-y-6 automatic-results-print-root" data-print-target={printTarget ?? "all"}>
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-5 text-white shadow-lg sm:p-7 print:hidden">
         <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[24px] border-white/5" />
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -194,9 +207,10 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
       {!activeExam && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">There is no examination session yet. Create the current examination first.</p>}
       {activeExam && <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><GraduationCap className="h-5 w-5 text-indigo-700" /> {orderedClasses.length} classes · Senior → Junior → Primary → Lower</div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><label className="relative block w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a student across all classes" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-500" /></label><div className="print:hidden"><PrintButton /></div></div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><label className="relative block w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a student across all classes" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-500" /></label><button type="button" onClick={() => setPrintTarget("all")} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white hover:bg-indigo-800"><Printer className="h-4 w-4" /> Print all classes</button></div>
       </div>}
-      {loading && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">Loading every class register for the current examination session…</div>}
+      {activeExam && !loading && <div className="hidden print:block print:mb-4 print:text-center"><h1 className="text-xl font-extrabold tracking-wide text-slate-950">GLORY SCHOOLS</h1><p className="mt-1 text-xs font-semibold tracking-wider text-slate-700">ACADEMIC RESULTS REGISTER</p><p className="mt-1 text-[10px] text-slate-600">Oba Olaosebikan Street, Okuku, Osun State, Nigeria</p><p className="mt-1 text-xs text-slate-600">{activeExam.year ?? ""}{activeExam.year && activeExam.term ? " · " : ""}{activeExam.term ?? activeExam.name}</p></div>}
+      {loading && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 print:hidden">Loading every class register for the current examination session…</div>}
       {message && <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 print:hidden">{message}</p>}
 
       {!loading && entries.length > 0 && (
@@ -220,19 +234,19 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
                     const values = source.values;
                     const summary = scoreSummary(grid, values);
                     const studentRows = entry.grid!.students;
-                    return <section key={entry.classId} id={`class-${entry.classId}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 px-4 py-3 text-white">
+                    return <section key={entry.classId} id={`class-${entry.classId}`} className="automatic-result-class overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm print:overflow-visible print:rounded-none print:shadow-none">
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 px-4 py-3 text-white print:bg-white print:text-slate-950 print:border-b print:border-slate-500">
                         <div><h3 className="font-bold">{grid.className}</h3><p className="text-[11px] text-slate-300">{grid.students.length} students · {grid.subjects.length} subjects · {grid.exam.name}</p></div>
-                        <div className="flex gap-2 print:hidden"><button onClick={() => saveEntry(entry.classId)} disabled={isPending || !Object.keys(values).some((key) => values[key].trim() !== "" && values[key] !== source.savedValues[key])} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"><Save className="h-3.5 w-3.5"/>{isPending ? "Saving…" : "Save class scores"}</button></div>
+                        <div className="flex gap-2 print:hidden"><button type="button" onClick={() => setPrintTarget(entry.classId)} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20"><Printer className="h-3.5 w-3.5" /> Print {grid.className}</button><button onClick={() => saveEntry(entry.classId)} disabled={isPending || !Object.keys(values).some((key) => values[key].trim() !== "" && values[key] !== source.savedValues[key])} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"><Save className="h-3.5 w-3.5"/>{isPending ? "Saving…" : "Save class scores"}</button></div>
                       </div>
-                      <div className="flex items-center justify-between gap-2 border-b bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-900"><span className="font-semibold">Extra-compact score grid · names stay fixed</span><span>Swipe sideways to see subjects</span></div>
+                      <div className="flex items-center justify-between gap-2 border-b bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-900 print:hidden"><span className="font-semibold">Extra-compact score grid · names stay fixed</span><span>Swipe sideways to see subjects</span></div>
                       {grid.students.length === 0 ? <p className="p-5 text-sm text-slate-500">No active students in this class.</p> : <div className="max-h-[68vh] overflow-auto overscroll-contain">
                         <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
                           <thead><tr className="text-[10px] font-bold uppercase tracking-wide text-slate-600"><th className="sticky left-0 top-0 z-40 w-6 min-w-6 border-b bg-slate-100 px-1 py-1.5 text-center">#</th><th className="sticky left-8 top-0 z-40 w-32 min-w-32 border-b bg-slate-100 px-1.5 py-1.5 text-left">Student</th>{grid.subjects.map((subject) => <th key={subject.id} title={subject.name} className="sticky top-0 z-30 w-12 min-w-12 max-w-12 border-b bg-slate-100 px-0.5 py-1.5 text-center"><span className="block truncate">{subject.name}</span></th>)}<th className="sticky top-0 z-30 min-w-12 border-b bg-slate-100 px-0.5 py-1.5 text-center">Total</th><th className="sticky top-0 z-30 min-w-16 border-b bg-slate-100 px-1 py-2 text-center">Avg.</th><th className="sticky top-0 z-30 min-w-10 border-b bg-slate-100 px-0.5 py-1.5 text-center">Pos.</th><th className="sticky top-0 z-30 border-b bg-slate-100 px-2 py-2 print:hidden"></th></tr></thead>
                           <tbody>{studentRows.map((student, index) => { const row = summary.rows.find((item) => item.student.id === student.id); return <tr key={student.id} className="border-b border-slate-100 hover:bg-indigo-50/30"><td className="sticky left-0 z-20 w-6 min-w-6 border-b bg-white px-1 py-1 text-center text-[10px] text-slate-500">{index + 1}</td><td className="sticky left-6 z-20 w-32 min-w-32 border-b bg-white px-1.5 py-1"><p title={student.name} className="truncate text-[11px] font-semibold leading-tight text-slate-900">{student.name}</p><p title={student.admissionNo} className="truncate text-[9px] leading-tight text-slate-500">{student.admissionNo}</p></td>{grid.subjects.map((subject, subjectIndex) => { const key = `${student.id}:${subject.id}`; return <td key={subject.id} className="border-b px-0.5 py-0.5 text-center"><input data-score-cell={`${index}:${subjectIndex}`} type="number" min={0} max={100} step="0.01" inputMode="decimal" value={values[key] ?? ""} onChange={(event) => updateScore(entry.classId, key, event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const nextRow = event.shiftKey ? index - 1 : index + 1; const next = event.currentTarget.closest("table")?.querySelector<HTMLInputElement>(`[data-score-cell="${nextRow}:${subjectIndex}"]`); next?.focus(); next?.select(); } }} aria-label={`${student.name} - ${subject.name} score`} className="h-7 w-10 rounded border border-slate-200 px-0 text-center text-[11px] tabular-nums outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/></td>; })}<td className="px-2 py-2 text-center font-semibold tabular-nums">{row?.count ? Math.round(row.total * 100) / 100 : "—"}</td><td className="px-2 py-2 text-center tabular-nums">{row?.count ? Math.round(row.average * 10) / 10 : "—"}</td><td className="px-2 py-2 text-center"><span className="rounded-full bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-800">{row?.count ? summary.positions[student.id] : "—"}</span></td><td className="whitespace-nowrap px-3 py-2 text-right print:hidden"><Link href={`/dashboard/exams/report-card?studentId=${student.id}&examId=${grid.exam.id}`} className="text-xs font-semibold text-indigo-700 hover:underline">Report card</Link></td></tr>; })}</tbody>
                         </table>
                       </div>}
-                      <div className="flex flex-wrap justify-between gap-2 border-t bg-slate-50 px-4 py-2 text-[11px] text-slate-600"><span>{Object.values(values).filter((value) => value.trim() !== "").length} of {grid.students.length * grid.subjects.length} score cells entered</span><span>{Object.keys(values).some((key) => values[key] !== source.savedValues[key]) ? "Unsaved changes" : "All changes saved"}</span></div>
+                      <div className="flex flex-wrap justify-between gap-2 border-t bg-slate-50 px-4 py-2 text-[11px] text-slate-600 print:hidden"><span>{Object.values(values).filter((value) => value.trim() !== "").length} of {grid.students.length * grid.subjects.length} score cells entered</span><span>{Object.keys(values).some((key) => values[key] !== source.savedValues[key]) ? "Unsaved changes" : "All changes saved"}</span></div>
                     </section>;
                   })}
                 </div>
@@ -241,7 +255,7 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
           </div>
 
           <section className="space-y-4 border-t-4 border-amber-300 pt-6" id="academic-analysis">
-            <div className="flex items-center gap-3"><BarChart3 className="h-6 w-6 text-indigo-700"/><div><h2 className="text-xl font-bold text-slate-950">Academic Analysis</h2><p className="text-sm text-slate-500">School-wide and class-by-class analysis appears after all student score registers.</p></div></div>
+            <div className="flex items-center gap-3 print:hidden"><BarChart3 className="h-6 w-6 text-indigo-700"/><div><h2 className="text-xl font-bold text-slate-950">Academic Analysis</h2><p className="text-sm text-slate-500">School-wide and class-by-class analysis appears after all student score registers.</p></div></div>
             {analysis.map(({ className, result }) => <div key={className} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 className="mb-3 font-bold text-slate-900">{className}</h3>
               <div className="mb-3 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-indigo-50 p-3"><p className="text-[10px] uppercase text-indigo-700">Scores entered</p><p className="text-xl font-bold text-indigo-950">{result.overall.entered}</p></div><div className="rounded-lg bg-sky-50 p-3"><p className="text-[10px] uppercase text-sky-700">Class average</p><p className="text-xl font-bold text-sky-950">{result.overall.average ?? "—"}</p></div><div className="rounded-lg bg-emerald-50 p-3"><p className="text-[10px] uppercase text-emerald-700">Pass and above</p><p className="text-xl font-bold text-emerald-950">{result.overall.passAndAbovePercent}%</p></div></div>
