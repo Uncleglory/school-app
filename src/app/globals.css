@@ -61,7 +61,7 @@
 
   aside,
   header,
-  .print\\:hidden,
+  .print\:hidden,
   nav {
     display: none !important;
   }
