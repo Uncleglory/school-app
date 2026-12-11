@@ -136,7 +136,7 @@ export async function loadReportCardData(opts: {
     select: { id: true, name: true, type: true },
   });
 
-  const [students, results, attendance, klass, pub] = await Promise.all([
+  const [students, results, attendance, klass, pub, cardEdits] = await Promise.all([
     db.student.findMany({
       where: { classId: cls.id, status: "ACTIVE" },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
