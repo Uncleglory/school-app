@@ -7,7 +7,6 @@ import type { ReportCardEditData } from "@/lib/report-card-data";
 import {
   buildCards,
   fmt,
-  gradeFor,
   ordinal,
   overallComment,
   type CardData,
