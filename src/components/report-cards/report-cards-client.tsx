@@ -55,8 +55,15 @@ export const PRINT_CSS = `
   [data-dashboard-shell], [data-dashboard-shell] > div { display: block !important; min-height: 0 !important; }
   [data-dashboard-shell] main { overflow: visible !important; padding: 0 !important; }
   .rc-screen, .rc-screen-only { display: none !important; }
+  /* The workspace contains every class on screen. Hide its global controls and
+     class headings, but let each class's own print root remain available. */
+  .rc-workspace > form { display: none !important; }
+  .rc-workspace > section { display: contents !important; }
+  .rc-workspace > section > div:first-child { display: none !important; }
+  .rc-workspace > section > .rc-screen { display: none !important; }
+  .rc-workspace > section > .rc-print-root { display: block !important; }
   .rc-print-root { display: block !important; }
-  .rc-print-root .rc-page { width: 198mm; height: 285mm; break-after: page; page-break-after: always; overflow: hidden; }
+  .rc-print-root .rc-page { width: 198mm; height: 285mm; box-sizing: border-box; break-after: page; page-break-after: always; overflow: hidden; }
   .rc-print-root .rc-page:last-child { break-after: auto; page-break-after: auto; }
 }
 `;
@@ -580,7 +587,7 @@ export function ReportCardsClient({ data }: { data: ReportCardData[] }) {
   }
 
   return (
-    <div className="space-y-7">
+    <div className="rc-workspace space-y-7">
       <form method="get" className="grid max-w-4xl gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
         <label className="text-sm">
           <span className="mb-1 block font-medium">Term for all classes</span>
