@@ -679,6 +679,64 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
                     </label>
                   </div>
                 </div>
+                <div className="space-y-3 rounded-lg border p-3">
+                  <h4 className="font-semibold">Student and class details (this report card only)</h4>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {([
+                      ["studentName", "Student name", preview.student.name, "text"],
+                      ["admissionNo", "Admission number", preview.student.admissionNo, "text"],
+                      ["className", "Class displayed", data.className, "text"],
+                      ["position", "Position in class", preview.position ?? 0, "number"],
+                      ["classSize", "Class size", preview.classSize, "number"],
+                      ["average", "Average (%)", preview.average, "number"],
+                      ["overallTotal", "Overall total", preview.overallTotal, "number"],
+                      ["overallOutOf", "Overall out of", preview.overallOutOf, "number"],
+                      ["grade", "Overall grade", preview.grade, "text"],
+                    ] as const).map(([key, label, fallback, type]) => (
+                      <label key={key} className="text-sm">
+                        <span className="mb-1 block font-medium">{label}</span>
+                        <input type={type} value={String((editDraft.cardOverrides as Record<string, unknown>)[key] ?? fallback)}
+                          onChange={(e) => setEditDraft((v) => ({ ...v, cardOverrides: { ...(v.cardOverrides as Record<string, unknown>), [key]: type === "number" ? Number(e.target.value) : e.target.value } }))}
+                          className="h-10 w-full rounded-md border bg-background px-3" />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-3 rounded-lg border p-3">
+                  <h4 className="font-semibold">Subject rows (report card only)</h4>
+                  <p className="text-xs text-muted-foreground">Change the displayed subject details, totals, percentages, grades and remarks without changing the Academic Results register.</p>
+                  {preview.rows.map((row) => {
+                    const all = editDraft.cardOverrides as Record<string, unknown>;
+                    const subjects = (all.subjects && typeof all.subjects === "object" ? all.subjects : {}) as Record<string, Record<string, unknown>>;
+                    const current = subjects[row.subjectId] ?? {};
+                    const fields = [
+                      ["subjectName", "Subject", row.subjectName, "text"],
+                      ["total", "Total score", row.total, "number"],
+                      ["outOf", "Out of", row.outOf, "number"],
+                      ["pct", "Percentage", row.pct, "number"],
+                      ["grade", "Grade", row.grade, "text"],
+                      ["classAvg", "Class average", row.classAvg, "number"],
+                      ["remark", "Remark", row.remark, "text"],
+                    ] as const;
+                    return <div key={row.subjectId} className="rounded-md bg-muted/40 p-3">
+                      <p className="mb-2 text-sm font-semibold">{row.subjectName}</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {fields.map(([key, label, fallback, type]) => (
+                          <label key={key} className="text-xs">
+                            <span className="mb-1 block font-medium">{label}</span>
+                            <input type={type} value={String(current[key] ?? fallback)}
+                              onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...(oldSubjects[row.subjectId] ?? {}), [key]: type === "number" ? Number(e.target.value) : e.target.value } } } };
+                              })}
+                              className="h-9 w-full rounded-md border bg-background px-2" />
+                          </label>
+                        ))}
+                      </div>
+                    </div>;
+                  })}
+                </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="button" onClick={saveEdit} disabled={editBusy}>{editBusy ? "Saving..." : "Save report card"}</Button>
                   <Button type="button" variant="outline" onClick={() => { setEditingStudentId(null); setEditMessage(""); }}>Cancel</Button>
