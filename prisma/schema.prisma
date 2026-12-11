@@ -702,6 +702,7 @@ model ReportCardEdit {
   nextTerm           String?
   present            Int?
   absent             Int?
+  cardOverrides      Json?
   updatedAt          DateTime @updatedAt
 
   @@unique([termId, studentId])
