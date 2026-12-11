@@ -26,7 +26,7 @@ export type ReportCardEditData = {
   nextTerm: string | null;
   present: number | null;
   absent: number | null;
-  cardOverrides: Record<string, unknown> | null;
+  cardOverrides?: Record<string, unknown> | null;
 };
 
 export type ReportCardData = {
