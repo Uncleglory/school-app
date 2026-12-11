@@ -2,9 +2,9 @@ name: Validate school app
 
 on:
   pull_request:
-    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, preview/glory-schools]
+    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, preview/glory-schools, feature/individual-report-card-edit-print]
   push:
-    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, feat/notification-sms-budget-cap, preview/glory-schools]
+    branches: [main, feat/notification-categories, feat/notification-preferences, feat/termii-sms-provider, feat/notification-delivery-controls, feat/notification-sms-budget-cap, preview/glory-schools, feature/individual-report-card-edit-print]
 
 jobs:
   validate:
