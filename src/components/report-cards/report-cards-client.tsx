@@ -94,6 +94,18 @@ export function Card({
   const present = savedEdit.present ?? s.present;
   const absent = savedEdit.absent ?? s.absent;
   const printedNextTerm = savedEdit.nextTerm?.trim() || nextTerm;
+  const overrides = savedEdit.cardOverrides ?? {};
+  const ov = (key: string, fallback: unknown) => Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] : fallback;
+  const studentName = String(ov("studentName", s.name));
+  const admissionNo = String(ov("admissionNo", s.admissionNo));
+  const printedClass = String(ov("className", data.className));
+  const position = ov("position", card.position) as number | null;
+  const classSize = Number(ov("classSize", card.classSize));
+  const average = Number(ov("average", card.average));
+  const overallTotal = Number(ov("overallTotal", card.overallTotal));
+  const overallOutOf = Number(ov("overallOutOf", card.overallOutOf));
+  const overallGrade = String(ov("grade", card.grade));
+  const subjectOverrides = (overrides.subjects && typeof overrides.subjects === "object" ? overrides.subjects : {}) as Record<string, Record<string, unknown>>;
   const period = data.term ? `${data.term.name} · ${data.term.sessionName} session` : "";
   return (
     <div className="rc-page">
@@ -113,19 +125,19 @@ export function Card({
         <div className="rc-info">
           <table>
             <tbody>
-              <tr><td className="l">Name</td><td colSpan={3}><b>{s.name}</b></td></tr>
+              <tr><td className="l">Name</td><td colSpan={3}><b>{studentName}</b></td></tr>
               <tr>
-                <td className="l">Admission No</td><td>{s.admissionNo}</td>
-                <td className="l">Class</td><td>{data.className}</td>
+                <td className="l">Admission No</td><td>{admissionNo}</td>
+                <td className="l">Class</td><td>{printedClass}</td>
               </tr>
               <tr>
                 <td className="l">Term / Session</td><td colSpan={3}>{period}</td>
               </tr>
               <tr>
                 <td className="l">Position in class</td>
-                <td><b>{card.position ? `${ordinal(card.position)} of ${card.classSize}` : "-"}</b></td>
+                <td><b>{position ? `${ordinal(position)} of ${classSize}` : "-"}</b></td>
                 <td className="l">Average</td>
-                <td><b>{card.hasScores ? `${fmt(card.average)}% (${card.grade})` : "-"}</b></td>
+                <td><b>{card.hasScores ? `${fmt(average)}% (${overallGrade})` : "-"}</b></td>
               </tr>
             </tbody>
           </table>
@@ -152,19 +164,23 @@ export function Card({
             </tr>
           </thead>
           <tbody>
-            {card.rows.map((r) => (
+            {card.rows.map((r) => {
+              const editRow = subjectOverrides[r.subjectId] ?? {};
+              const val = (key: string, fallback: unknown) => Object.prototype.hasOwnProperty.call(editRow, key) ? editRow[key] : fallback;
+              return (
               <tr key={r.subjectId}>
-                <td className="s">{r.subjectName}</td>
+                <td className="s">{String(val("subjectName", r.subjectName))}</td>
                 {exams.filter((e) => e.weight > 0).map((e) => (
                   <td key={e.id}>{r.rawCells[e.id] == null ? "-" : `${fmt(r.rawCells[e.id]!.score)} / ${fmt(r.rawCells[e.id]!.max)}`}</td>
                 ))}
-                <td><b>{fmt(r.total)} / {fmt(r.outOf)}</b></td>
-                <td>{fmt(r.pct)}%</td>
-                <td><b>{r.grade}</b></td>
-                <td>{fmt(r.classAvg)}</td>
-                <td>{r.remark}</td>
+                <td><b>{fmt(Number(val("total", r.total)))} / {fmt(Number(val("outOf", r.outOf)))}</b></td>
+                <td>{fmt(Number(val("pct", r.pct)))}%</td>
+                <td><b>{String(val("grade", r.grade))}</b></td>
+                <td>{fmt(Number(val("classAvg", r.classAvg)))}</td>
+                <td>{String(val("remark", r.remark))}</td>
               </tr>
-            ))}
+            );
+            })}
             {card.rows.length === 0 && (
               <tr><td colSpan={exams.filter((e) => e.weight > 0).length + 6}>No scores recorded yet.</td></tr>
             )}
@@ -172,9 +188,9 @@ export function Card({
               <tr className="tot">
                 <td className="s">OVERALL</td>
                 <td colSpan={exams.filter((e) => e.weight > 0).length}>
-                  {fmt(card.overallTotal)} out of {fmt(card.overallOutOf)}
+                  {fmt(overallTotal)} out of {fmt(overallOutOf)}
                 </td>
-                <td colSpan={5}>Average {fmt(card.average)}% · Grade {gradeFor(card.average)}</td>
+                <td colSpan={5}>Average {fmt(average)}% · Grade {overallGrade}</td>
               </tr>
             )}
           </tbody>
