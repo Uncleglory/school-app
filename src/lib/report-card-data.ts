@@ -19,7 +19,17 @@ function parseDay(value: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export type ReportCardEditData = {
+  overallRemark: string | null;
+  formTeacherComment: string | null;
+  headTeacherRemark: string | null;
+  nextTerm: string | null;
+  present: number | null;
+  absent: number | null;
+};
+
 export type ReportCardData = {
+  cardEdits: Record<string, ReportCardEditData>;
   terms: { id: string; name: string; sessionName: string }[];
   term: { id: string; name: string; sessionName: string } | null;
   classes: { id: string; name: string }[];
@@ -95,6 +105,7 @@ export async function loadReportCardData(opts: {
     schoolDays: 0,
     formTeacher: "",
     publication: null as ReportCardData["publication"],
+    cardEdits: {} as Record<string, ReportCardEditData>,
   };
 
   const schoolInfo = {
@@ -125,7 +136,7 @@ export async function loadReportCardData(opts: {
     select: { id: true, name: true, type: true },
   });
 
-  const [students, results, attendance, klass, pub] = await Promise.all([
+  const [students, results, attendance, klass, pub, cardEdits] = await Promise.all([
     db.student.findMany({
       where: { classId: cls.id, status: "ACTIVE" },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -167,6 +178,18 @@ export async function loadReportCardData(opts: {
     }),
     db.reportCardPublication.findUnique({
       where: { termId_classId: { termId: term.id, classId: cls.id } },
+    }),
+    db.reportCardEdit.findMany({
+      where: { termId: term.id, student: { classId: cls.id } },
+      select: {
+        studentId: true,
+        overallRemark: true,
+        formTeacherComment: true,
+        headTeacherRemark: true,
+        nextTerm: true,
+        present: true,
+        absent: true,
+      },
     }),
   ]);
 
@@ -222,5 +245,6 @@ export async function loadReportCardData(opts: {
           nextTerm: "",
         }
       : null,
+    cardEdits: Object.fromEntries(cardEdits.map(({ studentId, ...edit }) => [studentId, edit])),
   };
 }

@@ -169,6 +169,7 @@ model Term {
   feeStructures          FeeStructure[]
   exams                  Exam[]
   reportCardPublications ReportCardPublication[]
+  reportCardEdits        ReportCardEdit[]
 
   @@unique([academicYearId, name])
 }
@@ -266,6 +267,7 @@ model Student {
   invoices     Invoice[]
   examResults  ExamResult[]
   examRegistrations ExamRegistration[]
+  reportCardEdits    ReportCardEdit[]
 }
 
 model Parent {
@@ -686,6 +688,24 @@ model ReportCardPublication {
   isPublished    Boolean  @default(true)
 
   @@unique([termId, classId])
+}
+
+model ReportCardEdit {
+  id                 String   @id @default(cuid())
+  termId             String
+  term               Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  studentId          String
+  student            Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  overallRemark      String?
+  formTeacherComment String?
+  headTeacherRemark  String?
+  nextTerm           String?
+  present            Int?
+  absent             Int?
+  updatedAt          DateTime @updatedAt
+
+  @@unique([termId, studentId])
+  @@index([studentId])
 }
 
 // ───────── SYSTEM ─────────

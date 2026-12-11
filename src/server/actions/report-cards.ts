@@ -26,6 +26,63 @@ export async function getReportCardData(opts: {
   return loadReportCardData(opts);
 }
 
+/** Save editable, student-specific report-card remarks and attendance adjustments. */
+export async function saveReportCardEdit(data: {
+  termId: string;
+  classId: string;
+  studentId: string;
+  overallRemark: string;
+  formTeacherComment: string;
+  headTeacherRemark: string;
+  nextTerm: string;
+  present: number;
+  absent: number;
+}) {
+  const session = await requireStaff();
+  const student = await db.student.findUnique({
+    where: { id: data.studentId },
+    select: { id: true, classId: true },
+  });
+  const term = await db.term.findUnique({ where: { id: data.termId }, select: { id: true } });
+  if (!student || student.classId !== data.classId || !term) {
+    throw new Error("This student does not belong to the selected class and term.");
+  }
+
+  const present = Number(data.present);
+  const absent = Number(data.absent);
+  if (!Number.isInteger(present) || present < 0 || present > 400 ||
+      !Number.isInteger(absent) || absent < 0 || absent > 400) {
+    throw new Error("Attendance must be a whole number between 0 and 400.");
+  }
+
+  const values = {
+    overallRemark: data.overallRemark.trim().slice(0, 500) || null,
+    formTeacherComment: data.formTeacherComment.trim().slice(0, 500) || null,
+    headTeacherRemark: data.headTeacherRemark.trim().slice(0, 500) || null,
+    nextTerm: data.nextTerm.trim().slice(0, 80) || null,
+    present,
+    absent,
+  };
+
+  await db.reportCardEdit.upsert({
+    where: { termId_studentId: { termId: data.termId, studentId: data.studentId } },
+    create: { termId: data.termId, studentId: data.studentId, ...values },
+    update: values,
+  });
+  await db.auditLog.create({
+    data: {
+      actorId: session.user.id,
+      action: "UPDATE_REPORT_CARD",
+      entity: "ReportCardEdit",
+      entityId: data.studentId,
+      meta: { termId: data.termId, classId: data.classId },
+    },
+  });
+  revalidatePath("/dashboard/report-cards");
+  revalidatePath("/dashboard/my-children");
+  return { ok: true, edit: values };
+}
+
 /** Release this class's report cards for the term to their parents (or update what was released). */
 export async function publishReportCards(data: {
   termId: string;
