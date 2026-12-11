@@ -249,6 +249,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
     nextTerm: DEFAULT_NEXT_TERM,
     present: 0,
     absent: 0,
+    cardOverrides: {} as Record<string, unknown>,
   });
 
   // Remember the weights for this term on this device
@@ -409,6 +410,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
       nextTerm: saved?.nextTerm ?? nextTerm,
       present: saved?.present ?? card.student.present,
       absent: saved?.absent ?? card.student.absent,
+      cardOverrides: saved?.cardOverrides ?? {},
     });
   }
 
@@ -422,7 +424,13 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
         termId: data.term.id,
         classId: data.classId,
         studentId,
-        ...editDraft,
+        overallRemark: editDraft.overallRemark,
+        formTeacherComment: editDraft.formTeacherComment,
+        headTeacherRemark: editDraft.headTeacherRemark,
+        nextTerm: editDraft.nextTerm,
+        present: editDraft.present,
+        absent: editDraft.absent,
+        cardOverrides: editDraft.cardOverrides,
       });
       setCardEdits((current) => ({ ...current, [studentId]: saved.edit }));
       setEditMessage("Saved. This student's report card will use the updated details when previewed or printed.");
