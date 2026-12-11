@@ -7,7 +7,6 @@ import type { ReportCardEditData } from "@/lib/report-card-data";
 import {
   buildCards,
   fmt,
-  gradeFor,
   ordinal,
   overallComment,
   type CardData,
@@ -94,6 +93,27 @@ export function Card({
   const present = savedEdit.present ?? s.present;
   const absent = savedEdit.absent ?? s.absent;
   const printedNextTerm = savedEdit.nextTerm?.trim() || nextTerm;
+  const overrides = savedEdit.cardOverrides ?? {};
+  const ov = (key: string, fallback: unknown) => Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] : fallback;
+  const studentName = String(ov("studentName", s.name));
+  const admissionNo = String(ov("admissionNo", s.admissionNo));
+  const printedClass = String(ov("className", data.className));
+  const printedSchoolName = String(ov("schoolName", school.name));
+  const printedAddress = String(ov("schoolAddress", school.address));
+  const printedPhone = String(ov("schoolPhone", school.phone));
+  const printedMotto = String(ov("schoolMotto", school.motto));
+  const printedFormTeacher = String(ov("formTeacher", data.formTeacher));
+  const printedProprietor = String(ov("proprietorName", school.principal));
+  const printedStampDate = String(ov("proprietorDate", "10/12/2026"));
+  const printedSchoolDays = Number(ov("schoolDays", data.schoolDays));
+  const printedPhotoUrl = String(ov("photoUrl", s.photoUrl ?? ""));
+  const position = ov("position", card.position) as number | null;
+  const classSize = Number(ov("classSize", card.classSize));
+  const average = Number(ov("average", card.average));
+  const overallTotal = Number(ov("overallTotal", card.overallTotal));
+  const overallOutOf = Number(ov("overallOutOf", card.overallOutOf));
+  const overallGrade = String(ov("grade", card.grade));
+  const subjectOverrides = (overrides.subjects && typeof overrides.subjects === "object" ? overrides.subjects : {}) as Record<string, Record<string, unknown>>;
   const period = data.term ? `${data.term.name} · ${data.term.sessionName} session` : "";
   return (
     <div className="rc-page">
@@ -104,34 +124,34 @@ export function Card({
             <img className="rc-logo" src={school.logoUrl} alt="" />
           ) : null}
           <div className="rc-school">
-            <h2>{school.name}</h2>
-            <p>{school.address}</p>
-            <p>{school.phone}{school.motto ? ` · Motto: ${school.motto}` : ""}</p>
+            <h2>{printedSchoolName}</h2>
+            <p>{printedAddress}</p>
+            <p>{printedPhone}{printedMotto ? ` · Motto: ${printedMotto}` : ""}</p>
           </div>
         </div>
         <div className="rc-title">Termly Report Card</div>
         <div className="rc-info">
           <table>
             <tbody>
-              <tr><td className="l">Name</td><td colSpan={3}><b>{s.name}</b></td></tr>
+              <tr><td className="l">Name</td><td colSpan={3}><b>{studentName}</b></td></tr>
               <tr>
-                <td className="l">Admission No</td><td>{s.admissionNo}</td>
-                <td className="l">Class</td><td>{data.className}</td>
+                <td className="l">Admission No</td><td>{admissionNo}</td>
+                <td className="l">Class</td><td>{printedClass}</td>
               </tr>
               <tr>
                 <td className="l">Term / Session</td><td colSpan={3}>{period}</td>
               </tr>
               <tr>
                 <td className="l">Position in class</td>
-                <td><b>{card.position ? `${ordinal(card.position)} of ${card.classSize}` : "-"}</b></td>
+                <td><b>{position ? `${ordinal(position)} of ${classSize}` : "-"}</b></td>
                 <td className="l">Average</td>
-                <td><b>{card.hasScores ? `${fmt(card.average)}% (${card.grade})` : "-"}</b></td>
+                <td><b>{card.hasScores ? `${fmt(average)}% (${overallGrade})` : "-"}</b></td>
               </tr>
             </tbody>
           </table>
-          {s.photoUrl ? (
+          {printedPhotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="rc-photo" src={s.photoUrl} alt="" />
+            <img className="rc-photo" src={printedPhotoUrl} alt="" />
           ) : (
             <div className="rc-photo">Photo</div>
           )}
@@ -152,19 +172,25 @@ export function Card({
             </tr>
           </thead>
           <tbody>
-            {card.rows.map((r) => (
+            {card.rows.map((r) => {
+              const editRow = subjectOverrides[r.subjectId] ?? {};
+              const val = (key: string, fallback: unknown) => Object.prototype.hasOwnProperty.call(editRow, key) ? editRow[key] : fallback;
+              return (
               <tr key={r.subjectId}>
-                <td className="s">{r.subjectName}</td>
-                {exams.filter((e) => e.weight > 0).map((e) => (
-                  <td key={e.id}>{r.rawCells[e.id] == null ? "-" : `${fmt(r.rawCells[e.id]!.score)} / ${fmt(r.rawCells[e.id]!.max)}`}</td>
-                ))}
-                <td><b>{fmt(r.total)} / {fmt(r.outOf)}</b></td>
-                <td>{fmt(r.pct)}%</td>
-                <td><b>{r.grade}</b></td>
-                <td>{fmt(r.classAvg)}</td>
-                <td>{r.remark}</td>
+                <td className="s">{String(val("subjectName", r.subjectName))}</td>
+                {exams.filter((e) => e.weight > 0).map((e) => {
+                  const scores = (editRow.examScores && typeof editRow.examScores === "object" ? editRow.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                  const raw = scores[e.id] ?? r.rawCells[e.id];
+                  return <td key={e.id}>{raw == null ? "-" : `${fmt(raw.score ?? 0)} / ${fmt(raw.max ?? 0)}`}</td>;
+                })}
+                <td><b>{fmt(Number(val("total", r.total)))} / {fmt(Number(val("outOf", r.outOf)))}</b></td>
+                <td>{fmt(Number(val("pct", r.pct)))}%</td>
+                <td><b>{String(val("grade", r.grade))}</b></td>
+                <td>{fmt(Number(val("classAvg", r.classAvg)))}</td>
+                <td>{String(val("remark", r.remark))}</td>
               </tr>
-            ))}
+            );
+            })}
             {card.rows.length === 0 && (
               <tr><td colSpan={exams.filter((e) => e.weight > 0).length + 6}>No scores recorded yet.</td></tr>
             )}
@@ -172,9 +198,9 @@ export function Card({
               <tr className="tot">
                 <td className="s">OVERALL</td>
                 <td colSpan={exams.filter((e) => e.weight > 0).length}>
-                  {fmt(card.overallTotal)} out of {fmt(card.overallOutOf)}
+                  {fmt(overallTotal)} out of {fmt(overallOutOf)}
                 </td>
-                <td colSpan={5}>Average {fmt(card.average)}% · Grade {gradeFor(card.average)}</td>
+                <td colSpan={5}>Average {fmt(average)}% · Grade {overallGrade}</td>
               </tr>
             )}
           </tbody>
@@ -183,7 +209,7 @@ export function Card({
         <div className="rc-two">
           <div>
             <h4>Attendance</h4>
-            <p>Times school opened: <b>{data.schoolDays}</b></p>
+            <p>Times school opened: <b>{printedSchoolDays}</b></p>
             <p>Times present: <b>{present}</b></p>
             <p>Times absent: <b>{absent}</b></p>
           </div>
@@ -204,11 +230,11 @@ export function Card({
         </div>
 
         <div className="rc-sign">
-          <div><div className="sg" />Form Teacher{data.formTeacher ? `: ${data.formTeacher}` : ""}</div>
-          <div><div className="rc-stamp-wrap"><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" /><span className="rc-stamp-date">10/12/2026</span></div>Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}</div>
+          <div><div className="sg" />Form Teacher{printedFormTeacher ? `: ${printedFormTeacher}` : ""}</div>
+          <div><div className="rc-stamp-wrap"><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" /><span className="rc-stamp-date">{printedStampDate}</span></div>Proprietor{printedProprietor ? `: ${printedProprietor}` : ""}</div>
           <div><b>Next term begins: {printedNextTerm || "........................"}</b><div className="sg" /></div>
         </div>
-        <div className="rc-foot">{school.name} · {school.address}</div>
+        <div className="rc-foot">{printedSchoolName} · {printedAddress}</div>
       </div>
     </div>
   );
@@ -249,6 +275,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
     nextTerm: DEFAULT_NEXT_TERM,
     present: 0,
     absent: 0,
+    cardOverrides: {} as Record<string, unknown>,
   });
 
   // Remember the weights for this term on this device
@@ -409,6 +436,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
       nextTerm: saved?.nextTerm ?? nextTerm,
       present: saved?.present ?? card.student.present,
       absent: saved?.absent ?? card.student.absent,
+      cardOverrides: saved?.cardOverrides ?? {},
     });
   }
 
@@ -422,7 +450,13 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
         termId: data.term.id,
         classId: data.classId,
         studentId,
-        ...editDraft,
+        overallRemark: editDraft.overallRemark,
+        formTeacherComment: editDraft.formTeacherComment,
+        headTeacherRemark: editDraft.headTeacherRemark,
+        nextTerm: editDraft.nextTerm,
+        present: editDraft.present,
+        absent: editDraft.absent,
+        cardOverrides: editDraft.cardOverrides,
       });
       setCardEdits((current) => ({ ...current, [studentId]: saved.edit }));
       setEditMessage("Saved. This student's report card will use the updated details when previewed or printed.");
@@ -654,6 +688,100 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
                       <input type="number" min={0} max={400} value={editDraft.absent} onChange={(e) => setEditDraft((v) => ({ ...v, absent: Number(e.target.value) }))} className="h-10 w-full rounded-md border bg-background px-3" />
                     </label>
                   </div>
+                </div>
+                <div className="space-y-3 rounded-lg border p-3">
+                  <h4 className="font-semibold">Student and class details (this report card only)</h4>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {([
+                      ["studentName", "Student name", preview.student.name, "text"],
+                      ["admissionNo", "Admission number", preview.student.admissionNo, "text"],
+                      ["className", "Class displayed", data.className, "text"],
+                      ["position", "Position in class", preview.position ?? 0, "number"],
+                      ["classSize", "Class size", preview.classSize, "number"],
+                      ["average", "Average (%)", preview.average, "number"],
+                      ["overallTotal", "Overall total", preview.overallTotal, "number"],
+                      ["overallOutOf", "Overall out of", preview.overallOutOf, "number"],
+                      ["grade", "Overall grade", preview.grade, "text"],
+                      ["schoolName", "School name", data.school.name, "text"],
+                      ["schoolAddress", "School address", data.school.address, "text"],
+                      ["schoolPhone", "School phone", data.school.phone, "text"],
+                      ["schoolMotto", "School motto", data.school.motto, "text"],
+                      ["formTeacher", "Form teacher name", data.formTeacher, "text"],
+                      ["proprietorName", "Proprietor name", data.school.principal, "text"],
+                      ["proprietorDate", "Stamp date", "10/12/2026", "text"],
+                      ["schoolDays", "Times school opened", data.schoolDays, "number"],
+                      ["photoUrl", "Student photo URL", preview.student.photoUrl ?? "", "text"],
+                    ] as const).map(([key, label, fallback, type]) => (
+                      <label key={key} className="text-sm">
+                        <span className="mb-1 block font-medium">{label}</span>
+                        <input type={type} value={String((editDraft.cardOverrides as Record<string, unknown>)[key] ?? fallback)}
+                          onChange={(e) => setEditDraft((v) => ({ ...v, cardOverrides: { ...(v.cardOverrides as Record<string, unknown>), [key]: type === "number" ? Number(e.target.value) : e.target.value } }))}
+                          className="h-10 w-full rounded-md border bg-background px-3" />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-3 rounded-lg border p-3">
+                  <h4 className="font-semibold">Subject rows (report card only)</h4>
+                  <p className="text-xs text-muted-foreground">Change the displayed subject details, totals, percentages, grades and remarks without changing the Academic Results register.</p>
+                  {preview.rows.map((row) => {
+                    const all = editDraft.cardOverrides as Record<string, unknown>;
+                    const subjects = (all.subjects && typeof all.subjects === "object" ? all.subjects : {}) as Record<string, Record<string, unknown>>;
+                    const current = subjects[row.subjectId] ?? {};
+                    const fields = [
+                      ["subjectName", "Subject", row.subjectName, "text"],
+                      ["total", "Total score", row.total, "number"],
+                      ["outOf", "Out of", row.outOf, "number"],
+                      ["pct", "Percentage", row.pct, "number"],
+                      ["grade", "Grade", row.grade, "text"],
+                      ["classAvg", "Class average", row.classAvg, "number"],
+                      ["remark", "Remark", row.remark, "text"],
+                    ] as const;
+                    return <div key={row.subjectId} className="rounded-md bg-muted/40 p-3">
+                      <p className="mb-2 text-sm font-semibold">{row.subjectName}</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {fields.map(([key, label, fallback, type]) => (
+                          <label key={key} className="text-xs">
+                            <span className="mb-1 block font-medium">{label}</span>
+                            <input type={type} value={String(current[key] ?? fallback)}
+                              onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...(oldSubjects[row.subjectId] ?? {}), [key]: type === "number" ? Number(e.target.value) : e.target.value } } } };
+                              })}
+                              className="h-9 w-full rounded-md border bg-background px-2" />
+                          </label>
+                        ))}
+                      </div>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {exams.filter((exam) => exam.weight > 0).map((exam) => {
+                          const examScores = (current.examScores && typeof current.examScores === "object" ? current.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                          const raw = examScores[exam.id] ?? row.rawCells[exam.id];
+                          return <div key={exam.id} className="grid grid-cols-2 gap-2 rounded border p-2">
+                            <span className="col-span-2 text-xs font-semibold">{exam.name}</span>
+                            <label className="text-xs">Score
+                              <input type="number" value={raw?.score ?? ""} onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                const subject = oldSubjects[row.subjectId] ?? {};
+                                const oldScores = (subject.examScores && typeof subject.examScores === "object" ? subject.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...subject, examScores: { ...oldScores, [exam.id]: { ...(oldScores[exam.id] ?? raw ?? {}), score: Number(e.target.value) } } } } } };
+                              })} className="mt-1 h-9 w-full rounded-md border bg-background px-2" />
+                            </label>
+                            <label className="text-xs">Maximum
+                              <input type="number" value={raw?.max ?? ""} onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                const subject = oldSubjects[row.subjectId] ?? {};
+                                const oldScores = (subject.examScores && typeof subject.examScores === "object" ? subject.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...subject, examScores: { ...oldScores, [exam.id]: { ...(oldScores[exam.id] ?? raw ?? {}), max: Number(e.target.value) } } } } } };
+                              })} className="mt-1 h-9 w-full rounded-md border bg-background px-2" />
+                            </label>
+                          </div>;
+                        })}
+                      </div>
+                    </div>;
+                  })}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="button" onClick={saveEdit} disabled={editBusy}>{editBusy ? "Saving..." : "Save report card"}</Button>

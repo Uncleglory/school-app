@@ -1,0 +1,1 @@
+ALTER TABLE "ReportCardEdit" ADD COLUMN "cardOverrides" JSONB;

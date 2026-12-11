@@ -26,6 +26,7 @@ export type ReportCardEditData = {
   nextTerm: string | null;
   present: number | null;
   absent: number | null;
+  cardOverrides?: Record<string, unknown> | null;
 };
 
 export type ReportCardData = {
@@ -189,6 +190,7 @@ export async function loadReportCardData(opts: {
         nextTerm: true,
         present: true,
         absent: true,
+        cardOverrides: true,
       },
     }),
   ]);
@@ -245,6 +247,6 @@ export async function loadReportCardData(opts: {
           nextTerm: "",
         }
       : null,
-    cardEdits: Object.fromEntries(cardEdits.map(({ studentId, ...edit }) => [studentId, edit])),
+    cardEdits: Object.fromEntries(cardEdits.map(({ studentId, ...edit }) => [studentId, { ...edit, cardOverrides: (edit.cardOverrides as Record<string, unknown> | null) ?? null }])),
   };
 }

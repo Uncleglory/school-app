@@ -37,6 +37,7 @@ export async function saveReportCardEdit(data: {
   nextTerm: string;
   present: number;
   absent: number;
+  cardOverrides?: Record<string, unknown>;
 }) {
   const session = await requireStaff();
   const student = await db.student.findUnique({
@@ -62,6 +63,7 @@ export async function saveReportCardEdit(data: {
     nextTerm: data.nextTerm.trim().slice(0, 80) || null,
     present,
     absent,
+    ...(data.cardOverrides ? { cardOverrides: data.cardOverrides as any } : {}),
   };
 
   await db.reportCardEdit.upsert({
@@ -75,7 +77,7 @@ export async function saveReportCardEdit(data: {
       action: "UPDATE_REPORT_CARD",
       entity: "ReportCardEdit",
       entityId: data.studentId,
-      meta: { termId: data.termId, classId: data.classId },
+      meta: { termId: data.termId, classId: data.classId, editedCardOverrides: Boolean(data.cardOverrides) },
     },
   });
   revalidatePath("/dashboard/report-cards");
