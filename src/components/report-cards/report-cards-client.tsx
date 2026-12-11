@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { previewReportCardSms, sendReportCardSms } from "@/server/actions/messaging";
-import { publishReportCards, unpublishReportCards, type ReportCardData } from "@/server/actions/report-cards";
+import { publishReportCards, unpublishReportCards, saveReportCardEdit, type ReportCardData } from "@/server/actions/report-cards";
+import type { ReportCardEditData } from "@/lib/report-card-data";
 import {
   buildCards,
   fmt,
@@ -77,14 +78,22 @@ export function Card({
   exams,
   data,
   nextTerm,
+  edit,
 }: {
   card: CardData;
   exams: ExamCol[];
   data: ReportCardData;
   nextTerm: string;
+  edit?: ReportCardEditData;
 }) {
   const s = card.student;
   const school: School = data.school;
+  const savedEdit: ReportCardEditData = edit ?? data.cardEdits[s.id] ?? {
+    overallRemark: null, formTeacherComment: null, headTeacherRemark: null, nextTerm: null, present: null, absent: null,
+  };
+  const present = savedEdit.present ?? s.present;
+  const absent = savedEdit.absent ?? s.absent;
+  const printedNextTerm = savedEdit.nextTerm?.trim() || nextTerm;
   const period = data.term ? `${data.term.name} · ${data.term.sessionName} session` : "";
   return (
     <div className="rc-page">
@@ -175,8 +184,8 @@ export function Card({
           <div>
             <h4>Attendance</h4>
             <p>Times school opened: <b>{data.schoolDays}</b></p>
-            <p>Times present: <b>{s.present}</b></p>
-            <p>Times absent: <b>{s.absent}</b></p>
+            <p>Times present: <b>{present}</b></p>
+            <p>Times absent: <b>{absent}</b></p>
           </div>
           <div>
             <h4>Grading key</h4>
@@ -188,15 +197,16 @@ export function Card({
 
         <div className="rc-lines">
           <p style={{ margin: "0 0 1mm" }}>
-            <b>Overall remark:</b> {card.hasScores ? overallComment(card.average) : "-"}
+            <b>Overall remark:</b> {savedEdit.overallRemark?.trim() || (card.hasScores ? overallComment(card.average) : "-")}
           </p>
-          <p style={{ margin: "0" }}><b>Form teacher&apos;s comment:</b></p>
+          <p style={{ margin: "0" }}><b>Form teacher&apos;s comment:</b> {savedEdit.formTeacherComment || "—"}</p>
+          <p style={{ margin: "1mm 0 0" }}><b>Head teacher&apos;s remark:</b> {savedEdit.headTeacherRemark || "—"}</p>
         </div>
 
         <div className="rc-sign">
           <div><div className="sg" />Form Teacher{data.formTeacher ? `: ${data.formTeacher}` : ""}</div>
           <div><div className="rc-stamp-wrap"><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" /><span className="rc-stamp-date">10/12/2026</span></div>Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}</div>
-          <div><b>Next term begins: {nextTerm || "........................"}</b><div className="sg" /></div>
+          <div><b>Next term begins: {printedNextTerm || "........................"}</b><div className="sg" /></div>
         </div>
         <div className="rc-foot">{school.name} · {school.address}</div>
       </div>
@@ -228,6 +238,18 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
   const [printSet, setPrintSet] = useState<CardData[] | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState("");
+  const [cardEdits, setCardEdits] = useState<Record<string, ReportCardEditData>>(data.cardEdits ?? {});
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editMessage, setEditMessage] = useState("");
+  const [editDraft, setEditDraft] = useState({
+    overallRemark: "",
+    formTeacherComment: "",
+    headTeacherRemark: "",
+    nextTerm: DEFAULT_NEXT_TERM,
+    present: 0,
+    absent: 0,
+  });
 
   // Remember the weights for this term on this device
   useEffect(() => {
@@ -373,6 +395,41 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
       else next.add(id);
       return next;
     });
+  }
+
+  function openEditor(card: CardData) {
+    const saved = cardEdits[card.student.id];
+    setPreviewId(card.student.id);
+    setEditingStudentId(card.student.id);
+    setEditMessage("");
+    setEditDraft({
+      overallRemark: saved?.overallRemark ?? (card.hasScores ? overallComment(card.average) : ""),
+      formTeacherComment: saved?.formTeacherComment ?? "",
+      headTeacherRemark: saved?.headTeacherRemark ?? "",
+      nextTerm: saved?.nextTerm ?? nextTerm,
+      present: saved?.present ?? card.student.present,
+      absent: saved?.absent ?? card.student.absent,
+    });
+  }
+
+  async function saveEdit() {
+    if (!editingStudentId || !data.term) return;
+    setEditBusy(true);
+    setEditMessage("");
+    try {
+      const saved = await saveReportCardEdit({
+        termId: data.term.id,
+        classId: data.classId,
+        studentId: editingStudentId,
+        ...editDraft,
+      });
+      setCardEdits((current) => ({ ...current, [editingStudentId]: saved.edit }));
+      setEditMessage("Saved. This student's report card will use the updated details when previewed or printed.");
+    } catch (error) {
+      setEditMessage(error instanceof Error ? error.message : "Could not save this report card.");
+    } finally {
+      setEditBusy(false);
+    }
   }
 
   return (
@@ -535,9 +592,13 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
                       <td className="p-2">{c.hasScores ? `${fmt(c.average)}%` : "-"}</td>
                       <td className="p-2">{c.position ? `${ordinal(c.position)} / ${c.classSize}` : "-"}</td>
                       <td className="p-2 text-right">
-                        <button type="button" className="text-sm underline" onClick={() => setPreviewId(previewId === c.student.id ? null : c.student.id)}>
-                          {previewId === c.student.id ? "Hide" : "Preview"}
-                        </button>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button type="button" className="text-sm font-medium text-blue-700 underline" onClick={() => setPreviewId(previewId === c.student.id ? null : c.student.id)}>
+                            {previewId === c.student.id ? "Hide" : "Preview"}
+                          </button>
+                          <button type="button" className="text-sm font-medium text-amber-700 underline" onClick={() => openEditor(c)}>Edit</button>
+                          <button type="button" className="text-sm font-medium text-green-700 underline" onClick={() => setPrintSet([c])}>Print</button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -549,11 +610,58 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
         )}
 
         {preview && (
-          <div className="overflow-x-auto pb-4">
-            <div className="rc-screen-card">
-              <Card card={preview} exams={exams} data={data} nextTerm={nextTerm} />
+          <>
+            <div className="overflow-x-auto pb-4">
+              <div className="rc-screen-card">
+                <Card card={preview} exams={exams} data={{ ...data, cardEdits }} nextTerm={nextTerm} edit={cardEdits[preview.student.id]} />
+              </div>
             </div>
-          </div>
+            <div className="rc-screen flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setPrintSet([preview])}>Print this result</Button>
+              <Button type="button" variant="outline" onClick={() => openEditor(preview)}>Edit report card</Button>
+            </div>
+            {editingStudentId === preview.student.id && (
+              <div className="rc-screen mt-4 max-w-3xl space-y-4 rounded-xl border bg-white p-4 shadow-sm">
+                <div>
+                  <h3 className="font-semibold">Edit report card — {preview.student.name}</h3>
+                  <p className="text-xs text-muted-foreground">These saved fields apply only to this student and term. Subject marks remain linked to Academic Results.</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm sm:col-span-2">
+                    <span className="mb-1 block font-medium">Overall remark</span>
+                    <textarea rows={2} value={editDraft.overallRemark} onChange={(e) => setEditDraft((v) => ({ ...v, overallRemark: e.target.value }))} className="w-full rounded-md border bg-background p-2" maxLength={500} />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium">Form teacher&apos;s comment</span>
+                    <textarea rows={3} value={editDraft.formTeacherComment} onChange={(e) => setEditDraft((v) => ({ ...v, formTeacherComment: e.target.value }))} className="w-full rounded-md border bg-background p-2" maxLength={500} />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium">Head teacher&apos;s remark</span>
+                    <textarea rows={3} value={editDraft.headTeacherRemark} onChange={(e) => setEditDraft((v) => ({ ...v, headTeacherRemark: e.target.value }))} className="w-full rounded-md border bg-background p-2" maxLength={500} />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium">Next term begins</span>
+                    <input type="text" value={editDraft.nextTerm} onChange={(e) => setEditDraft((v) => ({ ...v, nextTerm: e.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" maxLength={80} />
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="text-sm">
+                      <span className="mb-1 block font-medium">Times present</span>
+                      <input type="number" min={0} max={400} value={editDraft.present} onChange={(e) => setEditDraft((v) => ({ ...v, present: Number(e.target.value) }))} className="h-10 w-full rounded-md border bg-background px-3" />
+                    </label>
+                    <label className="text-sm">
+                      <span className="mb-1 block font-medium">Times absent</span>
+                      <input type="number" min={0} max={400} value={editDraft.absent} onChange={(e) => setEditDraft((v) => ({ ...v, absent: Number(e.target.value) }))} className="h-10 w-full rounded-md border bg-background px-3" />
+                    </label>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="button" onClick={saveEdit} disabled={editBusy}>{editBusy ? "Saving..." : "Save report card"}</Button>
+                  <Button type="button" variant="outline" onClick={() => { setEditingStudentId(null); setEditMessage(""); }}>Cancel</Button>
+                  {editMessage && <p className="text-sm text-muted-foreground">{editMessage}</p>}
+                </div>
+              </div>
+            )}
+          </>
         )}
         {cards.length === 0 && data.classId && (
           <p className="text-sm text-muted-foreground">There are no active students in this class.</p>
@@ -562,7 +670,7 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
 
       <div className="rc-print-root">
         {(printSet ?? []).map((c) => (
-          <Card key={c.student.id} card={c} exams={exams} data={data} nextTerm={nextTerm} />
+          <Card key={c.student.id} card={c} exams={exams} data={{ ...data, cardEdits }} nextTerm={nextTerm} edit={cardEdits[c.student.id]} />
         ))}
       </div>
     </>
