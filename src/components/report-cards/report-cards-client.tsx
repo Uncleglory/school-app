@@ -170,9 +170,11 @@ export function Card({
               return (
               <tr key={r.subjectId}>
                 <td className="s">{String(val("subjectName", r.subjectName))}</td>
-                {exams.filter((e) => e.weight > 0).map((e) => (
-                  <td key={e.id}>{r.rawCells[e.id] == null ? "-" : `${fmt(r.rawCells[e.id]!.score)} / ${fmt(r.rawCells[e.id]!.max)}`}</td>
-                ))}
+                {exams.filter((e) => e.weight > 0).map((e) => {
+                  const scores = (editRow.examScores && typeof editRow.examScores === "object" ? editRow.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                  const raw = scores[e.id] ?? r.rawCells[e.id];
+                  return <td key={e.id}>{raw == null ? "-" : `${fmt(raw.score ?? 0)} / ${fmt(raw.max ?? 0)}`}</td>;
+                })}
                 <td><b>{fmt(Number(val("total", r.total)))} / {fmt(Number(val("outOf", r.outOf)))}</b></td>
                 <td>{fmt(Number(val("pct", r.pct)))}%</td>
                 <td><b>{String(val("grade", r.grade))}</b></td>
@@ -733,6 +735,33 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
                               className="h-9 w-full rounded-md border bg-background px-2" />
                           </label>
                         ))}
+                      </div>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {exams.filter((exam) => exam.weight > 0).map((exam) => {
+                          const examScores = (current.examScores && typeof current.examScores === "object" ? current.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                          const raw = examScores[exam.id] ?? row.rawCells[exam.id];
+                          return <div key={exam.id} className="grid grid-cols-2 gap-2 rounded border p-2">
+                            <span className="col-span-2 text-xs font-semibold">{exam.name}</span>
+                            <label className="text-xs">Score
+                              <input type="number" value={raw?.score ?? ""} onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                const subject = oldSubjects[row.subjectId] ?? {};
+                                const oldScores = (subject.examScores && typeof subject.examScores === "object" ? subject.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...subject, examScores: { ...oldScores, [exam.id]: { ...(oldScores[exam.id] ?? raw ?? {}), score: Number(e.target.value) } } } } } };
+                              })} className="mt-1 h-9 w-full rounded-md border bg-background px-2" />
+                            </label>
+                            <label className="text-xs">Maximum
+                              <input type="number" value={raw?.max ?? ""} onChange={(e) => setEditDraft((v) => {
+                                const root = v.cardOverrides as Record<string, unknown>;
+                                const oldSubjects = (root.subjects && typeof root.subjects === "object" ? root.subjects : {}) as Record<string, Record<string, unknown>>;
+                                const subject = oldSubjects[row.subjectId] ?? {};
+                                const oldScores = (subject.examScores && typeof subject.examScores === "object" ? subject.examScores : {}) as Record<string, { score?: number; max?: number }>;
+                                return { ...v, cardOverrides: { ...root, subjects: { ...oldSubjects, [row.subjectId]: { ...subject, examScores: { ...oldScores, [exam.id]: { ...(oldScores[exam.id] ?? raw ?? {}), max: Number(e.target.value) } } } } } };
+                              })} className="mt-1 h-9 w-full rounded-md border bg-background px-2" />
+                            </label>
+                          </div>;
+                        })}
                       </div>
                     </div>;
                   })}
