@@ -413,17 +413,18 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
   }
 
   async function saveEdit() {
-    if (!editingStudentId || !data.term) return;
+    const studentId = editingStudentId;
+    if (!studentId || !data.term) return;
     setEditBusy(true);
     setEditMessage("");
     try {
       const saved = await saveReportCardEdit({
         termId: data.term.id,
         classId: data.classId,
-        studentId: editingStudentId,
+        studentId,
         ...editDraft,
       });
-      setCardEdits((current) => ({ ...current, [editingStudentId]: saved.edit }));
+      setCardEdits((current) => ({ ...current, [studentId]: saved.edit }));
       setEditMessage("Saved. This student's report card will use the updated details when previewed or printed.");
     } catch (error) {
       setEditMessage(error instanceof Error ? error.message : "Could not save this report card.");
