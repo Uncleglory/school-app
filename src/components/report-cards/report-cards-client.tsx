@@ -99,6 +99,15 @@ export function Card({
   const studentName = String(ov("studentName", s.name));
   const admissionNo = String(ov("admissionNo", s.admissionNo));
   const printedClass = String(ov("className", data.className));
+  const printedSchoolName = String(ov("schoolName", school.name));
+  const printedAddress = String(ov("schoolAddress", school.address));
+  const printedPhone = String(ov("schoolPhone", school.phone));
+  const printedMotto = String(ov("schoolMotto", school.motto));
+  const printedFormTeacher = String(ov("formTeacher", data.formTeacher));
+  const printedProprietor = String(ov("proprietorName", school.principal));
+  const printedStampDate = String(ov("proprietorDate", "10/12/2026"));
+  const printedSchoolDays = Number(ov("schoolDays", data.schoolDays));
+  const printedPhotoUrl = String(ov("photoUrl", s.photoUrl ?? ""));
   const position = ov("position", card.position) as number | null;
   const classSize = Number(ov("classSize", card.classSize));
   const average = Number(ov("average", card.average));
@@ -116,9 +125,9 @@ export function Card({
             <img className="rc-logo" src={school.logoUrl} alt="" />
           ) : null}
           <div className="rc-school">
-            <h2>{school.name}</h2>
-            <p>{school.address}</p>
-            <p>{school.phone}{school.motto ? ` · Motto: ${school.motto}` : ""}</p>
+            <h2>{printedSchoolName}</h2>
+            <p>{printedAddress}</p>
+            <p>{printedPhone}{printedMotto ? ` · Motto: ${printedMotto}` : ""}</p>
           </div>
         </div>
         <div className="rc-title">Termly Report Card</div>
@@ -141,9 +150,9 @@ export function Card({
               </tr>
             </tbody>
           </table>
-          {s.photoUrl ? (
+          {printedPhotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="rc-photo" src={s.photoUrl} alt="" />
+            <img className="rc-photo" src={printedPhotoUrl} alt="" />
           ) : (
             <div className="rc-photo">Photo</div>
           )}
@@ -201,7 +210,7 @@ export function Card({
         <div className="rc-two">
           <div>
             <h4>Attendance</h4>
-            <p>Times school opened: <b>{data.schoolDays}</b></p>
+            <p>Times school opened: <b>{printedSchoolDays}</b></p>
             <p>Times present: <b>{present}</b></p>
             <p>Times absent: <b>{absent}</b></p>
           </div>
@@ -222,11 +231,11 @@ export function Card({
         </div>
 
         <div className="rc-sign">
-          <div><div className="sg" />Form Teacher{data.formTeacher ? `: ${data.formTeacher}` : ""}</div>
-          <div><div className="rc-stamp-wrap"><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" /><span className="rc-stamp-date">10/12/2026</span></div>Proprietor{data.school.principal ? `: ${data.school.principal}` : ""}</div>
+          <div><div className="sg" />Form Teacher{printedFormTeacher ? `: ${printedFormTeacher}` : ""}</div>
+          <div><div className="rc-stamp-wrap"><img className="rc-stamp" src="/images/proprietor-stamp.jpg" alt="Proprietor stamp and signature" /><span className="rc-stamp-date">{printedStampDate}</span></div>Proprietor{printedProprietor ? `: ${printedProprietor}` : ""}</div>
           <div><b>Next term begins: {printedNextTerm || "........................"}</b><div className="sg" /></div>
         </div>
-        <div className="rc-foot">{school.name} · {school.address}</div>
+        <div className="rc-foot">{printedSchoolName} · {printedAddress}</div>
       </div>
     </div>
   );
@@ -694,6 +703,15 @@ function ReportCardsClassClient({ data, hideFilters = false }: { data: ReportCar
                       ["overallTotal", "Overall total", preview.overallTotal, "number"],
                       ["overallOutOf", "Overall out of", preview.overallOutOf, "number"],
                       ["grade", "Overall grade", preview.grade, "text"],
+                      ["schoolName", "School name", data.school.name, "text"],
+                      ["schoolAddress", "School address", data.school.address, "text"],
+                      ["schoolPhone", "School phone", data.school.phone, "text"],
+                      ["schoolMotto", "School motto", data.school.motto, "text"],
+                      ["formTeacher", "Form teacher name", data.formTeacher, "text"],
+                      ["proprietorName", "Proprietor name", data.school.principal, "text"],
+                      ["proprietorDate", "Stamp date", "10/12/2026", "text"],
+                      ["schoolDays", "Times school opened", data.schoolDays, "number"],
+                      ["photoUrl", "Student photo URL", preview.student.photoUrl ?? "", "text"],
                     ] as const).map(([key, label, fallback, type]) => (
                       <label key={key} className="text-sm">
                         <span className="mb-1 block font-medium">{label}</span>
