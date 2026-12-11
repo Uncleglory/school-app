@@ -191,11 +191,6 @@ export function Card({
             <b>Overall remark:</b> {card.hasScores ? overallComment(card.average) : "-"}
           </p>
           <p style={{ margin: "0" }}><b>Form teacher&apos;s comment:</b></p>
-          <div className="ln" />
-          <div className="ln" />
-          <p style={{ margin: "1mm 0 0" }}><b>Proprietor&apos;s comment:</b></p>
-          <div className="ln" />
-          <div className="ln" />
         </div>
 
         <div className="rc-sign">
