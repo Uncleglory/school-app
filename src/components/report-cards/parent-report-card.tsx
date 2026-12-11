@@ -51,13 +51,13 @@ export function ParentReportCard({
       {open && (
         <div className="rc-screen overflow-x-auto pb-2">
           <div className="rc-screen-card">
-            <Card card={card} exams={exams} data={data} nextTerm={nextTerm} />
+            <Card card={card} exams={exams} data={data} nextTerm={nextTerm} edit={data.cardEdits[card.student.id]} />
           </div>
         </div>
       )}
       {printing && (
         <div className="rc-print-root">
-          <Card card={card} exams={exams} data={data} nextTerm={nextTerm} />
+          <Card card={card} exams={exams} data={data} nextTerm={nextTerm} edit={data.cardEdits[card.student.id]} />
         </div>
       )}
     </div>
