@@ -93,22 +93,19 @@ export function SubjectsClient({ subjects: initial, classes, staff, userRole, no
   const canManage = ["ADMIN", "MANAGER"].includes(userRole);
 
   const q = search.trim().toLowerCase();
-  const sectionSubjects = useMemo(() => initial.filter((s) => {
-    const examClassIds = new Set(s.examQuestions.map((item) => item.classId));
-    return s.examQuestions.length > 0 && s.classes.some(
-      (a) => examClassIds.has(a.classId) && classLevel(a.class.name) === tab
-    );
-  }), [initial, tab]);
+  // Subject availability is driven by the class-subject register, not by whether
+  // an examination paper has already been loaded. E-notes must be reachable
+  // before exam questions are prepared or published.
+  const sectionSubjects = useMemo(() => initial.filter((s) =>
+    s.classes.some((a) => classLevel(a.class.name) === tab)
+  ), [initial, tab]);
 
   const visible = sectionSubjects.filter((s) =>
     s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
   );
 
   function assignmentsFor(s: SubjectItem) {
-    const examClassIds = new Set(s.examQuestions.map((item) => item.classId));
-    return s.classes.filter(
-      (a) => examClassIds.has(a.classId) && classLevel(a.class.name) === tab
-    );
+    return s.classes.filter((a) => classLevel(a.class.name) === tab);
   }
 
   function classesFor(s: SubjectItem) {
@@ -120,15 +117,10 @@ export function SubjectsClient({ subjects: initial, classes, staff, userRole, no
   const assignedClassCount = sectionAssignments.length;
   const teacherCount = sectionAssignments.filter((a) => Boolean(a.teacherId)).length;
   const withoutTeacher = assignedClassCount - teacherCount;
-  const tabCounts = tabs.map((item) => {
-    const examCount = initial.filter((s) => {
-      const examClassIds = new Set(s.examQuestions.map((entry) => entry.classId));
-      return s.examQuestions.length > 0 && s.classes.some(
-        (a) => examClassIds.has(a.classId) && classLevel(a.class.name) === item.key
-      );
-    }).length;
-    return { ...item, count: examCount };
-  });
+  const tabCounts = tabs.map((item) => ({
+    ...item,
+    count: initial.filter((s) => s.classes.some((a) => classLevel(a.class.name) === item.key)).length,
+  }));
 
   function notify(text: string, error = false) {
     setMessage(text);

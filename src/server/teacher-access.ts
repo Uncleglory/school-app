@@ -1,6 +1,4 @@
 import { db } from "@/lib/db";
-import { isLowerSchoolClassName } from "@/lib/class-level";
-
 export async function getTeacherAssignments(userId: string) {
   const staff = await db.staff.findUnique({
     where: { userId },
@@ -19,11 +17,10 @@ export async function getTeacherAssignments(userId: string) {
 
   const teaching = [...(staff?.teaching ?? [])];
 
-  // Class teachers of Creche, KG, Nursery and Primary teach every subject of their class,
-  // so they are treated as the subject teacher for all of them (no need to assign each subject).
+  // Every form/class teacher is entitled to the full set of subjects in their class.
+  // Subject teachers retain their individual class-subject assignments as well.
   const seen = new Set(teaching.map((t) => `${t.classId}:${t.subjectId}`));
   for (const klass of staff?.formClasses ?? []) {
-    if (!isLowerSchoolClassName(klass.name)) continue;
     for (const s of klass.subjects) {
       const key = `${klass.id}:${s.subjectId}`;
       if (seen.has(key)) continue;
