@@ -333,6 +333,12 @@ export function QuestionsClient({
         </CardContent>
       </Card>
 
+      {selectedTermKey && classId && !selectedExam && (
+        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          A question bank has not yet been loaded for {selectedClassName} in {selectedTermKey.split("::")[0]}. The existing term and class records have been left unchanged.
+        </p>
+      )}
+
       {ready && (
         <section className="grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-5">
           <div className="min-w-0">
