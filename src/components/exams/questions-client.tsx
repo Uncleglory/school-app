@@ -148,6 +148,7 @@ export function QuestionsClient({
 
   function chooseExam(nextExam: string) {
     setSelectedTermKey(nextExam);
+    setSubjectId("");
     setQuestions(null);
     setMessage("");
     setCounts({});
