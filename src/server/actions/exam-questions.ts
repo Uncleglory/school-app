@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment, teacherSubjectIdsForClass } from "@/server/teacher-access";
 import { canManageExamQuestions, canViewExamQuestionCounts } from "@/lib/exam-permissions";
+import { assertPaperReleased, releasedSubjectIds } from "@/lib/exam-release";
 
 const ROLES = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -72,7 +73,12 @@ export async function getQuestionCounts(examId: string, classId: string) {
     throw new Error("You can only view question counts for your assigned classes.");
   }
 
-  const allowedSubjectIds = teacher ? teacherSubjectIdsForClass(teacher, classId) : null;
+  let allowedSubjectIds = teacher ? teacherSubjectIdsForClass(teacher, classId) : null;
+  if (allowedSubjectIds) {
+    // Teachers only see papers the administrator has published.
+    const released = await releasedSubjectIds(examId, classId);
+    allowedSubjectIds = allowedSubjectIds.filter((id) => released.has(id));
+  }
   const rows = await db.examQuestion.groupBy({
     by: ["subjectId", "section"],
     where: {
@@ -92,7 +98,8 @@ export async function getQuestionCounts(examId: string, classId: string) {
 }
 
 export async function getQuestionSet(examId: string, classId: string, subjectId: string) {
-  await requireAccess(classId, subjectId);
+  const session = await requireAccess(classId, subjectId);
+  if (session.user.role === "TEACHER") await assertPaperReleased(examId, classId, subjectId);
   const rows = await db.examQuestion.findMany({
     where: { examId, classId, subjectId },
     orderBy: [{ section: "asc" }, { number: "asc" }],

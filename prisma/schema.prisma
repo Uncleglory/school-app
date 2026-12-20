@@ -189,6 +189,7 @@ model Class {
   feeStructures          FeeStructure[]
   reportCardPublications ReportCardPublication[]
   examQuestions          ExamQuestion[]
+  paperReleases          ExamPaperRelease[]
 }
 
 enum SubjectLevel {
@@ -208,6 +209,7 @@ model Subject {
   libraryItems  LibraryItem[]
   results       ExamResult[]
   examQuestions ExamQuestion[]
+  paperReleases ExamPaperRelease[]
 }
 
 model ClassSubject {
@@ -539,6 +541,7 @@ model Exam {
 
   results              ExamResult[]
   questions            ExamQuestion[]
+  paperReleases        ExamPaperRelease[]
   importBatches        ExamImportBatch[]
   replacementBatches   ExamQuestionReplacementBatch[]
 }
@@ -828,4 +831,20 @@ model ExamRegistration {
 
   @@unique([exam, examYear, studentId])
   @@index([exam, examYear])
+}
+
+// A paper (exam + class + subject) is visible to its teachers only once a row exists here.
+model ExamPaperRelease {
+  id            String   @id @default(cuid())
+  examId        String
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  classId       String
+  class         Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId     String
+  subject       Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  publishedAt   DateTime @default(now())
+  publishedById String?
+
+  @@unique([examId, classId, subjectId])
+  @@index([subjectId])
 }
