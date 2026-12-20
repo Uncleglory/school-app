@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
-import { createMaterial, deleteMaterial } from "@/server/actions/materials";
+import { createMaterial, deleteMaterial, getMaterialContent } from "@/server/actions/materials";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ type Material = {
   description: string | null;
   type: string;
   fileUrl: string;
+  hasContent: boolean;
   visibleToStudents: boolean;
   createdAt: string;
   class: { name: string } | null;
@@ -111,7 +113,43 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
   const [isPending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
+  const [readerContent, setReaderContent] = useState("");
+  const [loadingReader, setLoadingReader] = useState(false);
+  const [importingSecondTerm, setImportingSecondTerm] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
+  const router = useRouter();
   const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
+
+  const handleOpenReader = async (material: Material) => {
+    setSelectedMaterial(material);
+    setReaderContent("");
+    setLoadingReader(true);
+    try {
+      const content = await getMaterialContent(material.id);
+      setReaderContent(content || "No readable note content is available for this material.");
+    } catch (error) {
+      setReaderContent(error instanceof Error ? error.message : "Unable to load this note.");
+    } finally {
+      setLoadingReader(false);
+    }
+  };
+
+  const handleSecondTermImport = async () => {
+    setImportingSecondTerm(true);
+    setImportStatus("");
+    try {
+      const response = await fetch("/api/admin/import-second-term-enotes", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The e-note import failed.");
+      setImportStatus(`Loaded ${result.updated} verified Second Term notes. ${result.unresolved} class-subject records still need an approved source.`);
+      router.refresh();
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : "The e-note import failed.");
+    } finally {
+      setImportingSecondTerm(false);
+    }
+  };
 
   // Folder navigation + search
   const [currentPath, setCurrentPath] = useState<string[]>([]);
@@ -446,6 +484,11 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
           />
         </div>
 
+        {userRole === "ADMIN" && (
+          <Button size="sm" variant="outline" onClick={handleSecondTermImport} disabled={importingSecondTerm}>
+            <BookOpen className="h-4 w-4 mr-1.5" /> {importingSecondTerm ? "Importing notes…" : "Load Second Term E-Notes"}
+          </Button>
+        )}
         {canManage && (
           <Button
             size="sm"
@@ -462,6 +505,7 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
           </Button>
         )}
       </div>
+      {importStatus && <p className="text-sm text-muted-foreground" role="status">{importStatus}</p>}
 
       {/* Add form */}
       {showForm && canManage && (
@@ -788,12 +832,20 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
               <p className="text-xs text-muted-foreground">
                 {formatDate(m.createdAt)}
               </p>
-              <div className="flex gap-2 pt-1">
-                <Button size="sm" variant="outline" asChild>
-                  <a href={m.fileUrl} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
-                  </a>
-                </Button>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {m.hasContent ? (
+                  <Button size="sm" variant="outline" onClick={() => handleOpenReader(m)}>
+                    <BookOpen className="h-3.5 w-3.5 mr-1" /> Read in app
+                  </Button>
+                ) : m.title.toLowerCase().includes("second term") && m.title.includes("2026/2027") ? (
+                  <span className="text-xs text-muted-foreground">Awaiting approved note content</span>
+                ) : (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={m.fileUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open source
+                    </a>
+                  </Button>
+                )}
                 {canManage && (
                   <Button
                     size="sm"
@@ -827,6 +879,27 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
               : "Nothing here yet."}
           </CardContent>
         </Card>
+      )}
+
+      {selectedMaterial && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMaterial(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="material-reader-title" className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border bg-background shadow-2xl">
+            <header className="flex items-start justify-between gap-4 border-b p-4 sm:p-5">
+              <div className="min-w-0">
+                <h2 id="material-reader-title" className="text-lg font-semibold">{selectedMaterial.title}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{selectedMaterial.class?.name || "All classes"}{selectedMaterial.subject?.name ? ` · ${selectedMaterial.subject.name}` : ""} · Second Term 2026/2027</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => { setSelectedMaterial(null); setReaderContent(""); }}>Close</Button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+              {loadingReader ? (
+                <p className="text-sm text-muted-foreground">Loading note content…</p>
+              ) : (
+                <article className="whitespace-pre-wrap break-words text-sm leading-7">{readerContent}</article>
+              )}
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );
