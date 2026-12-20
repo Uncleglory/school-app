@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/utils";
+import { InlineNoteReader } from "@/components/materials/inline-note-reader";
 import {
   Plus,
   ExternalLink,
@@ -24,6 +25,7 @@ type Material = {
   id: string;
   title: string;
   description: string | null;
+  content: string | null;
   type: string;
   fileUrl: string;
   visibleToStudents: boolean;
@@ -111,6 +113,7 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
   const [isPending, startTransition] = useTransition();
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [selectedNote, setSelectedNote] = useState<Material | null>(null);
   const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
 
   // Folder navigation + search
@@ -774,7 +777,7 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
                   Folder: {m.path.join(" / ")}
                 </p>
               )}
-              {!isUploadedFile(m.fileUrl) && hostOf(m.fileUrl) && (
+              {!m.content && m.type !== "NOTE" && !isUploadedFile(m.fileUrl) && hostOf(m.fileUrl) && (
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Link2 className="h-3 w-3" /> {hostOf(m.fileUrl)}
                 </p>
@@ -789,11 +792,19 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
                 {formatDate(m.createdAt)}
               </p>
               <div className="flex gap-2 pt-1">
-                <Button size="sm" variant="outline" asChild>
-                  <a href={m.fileUrl} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
-                  </a>
-                </Button>
+                {m.content ? (
+                  <Button size="sm" variant="outline" onClick={() => setSelectedNote(m)}>
+                    <BookOpen className="h-3.5 w-3.5 mr-1" /> Read in app
+                  </Button>
+                ) : m.type !== "NOTE" ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={m.fileUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
+                    </a>
+                  </Button>
+                ) : (
+                  <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">E-note content pending</span>
+                )}
                 {canManage && (
                   <Button
                     size="sm"
@@ -817,6 +828,14 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
             Nothing found. Try another word.
           </CardContent>
         </Card>
+      )}
+
+      {selectedNote?.content && (
+        <InlineNoteReader
+          title={selectedNote.title}
+          content={selectedNote.content}
+          onClose={() => setSelectedNote(null)}
+        />
       )}
 
       {nothingHere && (

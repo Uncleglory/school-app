@@ -9,6 +9,7 @@ export type HubMaterial = {
   id: string;
   title: string;
   description: string | null;
+  content: string | null;
   type: "NOTE" | "ASSIGNMENT" | "SLIDE" | "PAST_PAPER" | "VIDEO" | "OTHER";
   fileUrl: string;
   classId: string | null;
