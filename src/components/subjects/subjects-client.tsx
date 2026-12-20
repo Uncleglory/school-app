@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   createSubject,
   updateSubject,
@@ -25,6 +26,7 @@ import {
   Trash2,
   Users,
   X,
+  FolderOpen,
 } from "lucide-react";
 
 type Level = "JUNIOR" | "SENIOR" | "BOTH";
@@ -60,6 +62,7 @@ interface Props {
   classes: ClassOption[];
   staff: StaffItem[];
   userRole: string;
+  noteMap?: Record<string, string[]>;
 }
 
 function classLevel(name: string): Tab {
@@ -79,7 +82,7 @@ const tabs: { key: Tab; label: string; description: string; short: string }[] = 
   { key: "SENIOR", label: "Senior Secondary", description: "SSS 1–3", short: "Senior secondary" },
 ];
 
-export function SubjectsClient({ subjects: initial, classes, staff, userRole }: Props) {
+export function SubjectsClient({ subjects: initial, classes, staff, userRole, noteMap = {} }: Props) {
   const [isPending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("LOWER");
   const [search, setSearch] = useState("");
@@ -338,6 +341,8 @@ export function SubjectsClient({ subjects: initial, classes, staff, userRole }: 
           const assigned = assignmentsFor(s);
           const available = classesFor(s);
           const staffed = assigned.filter((a) => Boolean(a.teacherId)).length;
+          const notedClasses = noteMap[s.id] ?? [];
+          const noted = assigned.filter((a) => notedClasses.includes(a.classId) || notedClasses.includes("*")).length;
           return (
             <Card key={s.id} className="overflow-hidden border-slate-200 shadow-sm transition hover:shadow-md">
               <CardHeader className="border-b bg-gradient-to-r from-slate-50 to-white p-4 sm:p-5">
@@ -350,6 +355,10 @@ export function SubjectsClient({ subjects: initial, classes, staff, userRole }: 
                 </div>
               </CardHeader>
               <CardContent className="space-y-4 p-4 sm:p-5">
+                <Link href={`/dashboard/subjects/${s.id}`} className="group flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-3 transition hover:border-emerald-400 hover:shadow-sm">
+                  <span className="flex items-center gap-3"><span className="rounded-lg bg-emerald-600 p-2 text-white"><FolderOpen className="h-4 w-4" /></span><span><span className="block text-sm font-bold text-emerald-950">E-notes & exam questions</span><span className={`block text-xs ${noted === assigned.length && assigned.length > 0 ? "text-emerald-800/80" : "font-medium text-amber-700"}`}>E-notes ready for {noted} of {assigned.length} class{assigned.length === 1 ? "" : "es"}</span></span></span>
+                  <span className="text-lg text-emerald-500 transition group-hover:translate-x-0.5">→</span>
+                </Link>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Classes</p><p className="mt-1 text-lg font-bold text-slate-900">{assigned.length}</p></div>
                   <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Teachers assigned</p><p className="mt-1 text-lg font-bold text-slate-900">{staffed}<span className="ml-1 text-xs font-normal text-muted-foreground">/ {assigned.length}</span></p></div>

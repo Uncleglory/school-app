@@ -25,6 +25,7 @@ export const navItems: NavItem[] = [
   { title: "Student Login & ID", href: "/dashboard/student-logins", icon: IdCard, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Classes", href: "/dashboard/classes", icon: School, roles: ["ADMIN", "MANAGER", "REGISTRAR"] },
   { title: "Subjects", href: "/dashboard/subjects", icon: BookMarked, roles: ["ADMIN", "MANAGER"] },
+  { title: "My Subjects", href: "/dashboard/my-subjects", icon: BookMarked, roles: ["TEACHER"] },
   { title: "Work Hub", href: "/dashboard/work-hub", icon: ClipboardCheck, roles: ["ADMIN", "MANAGER"] },
   { title: "Students", href: "/dashboard/students", icon: GraduationCap, roles: ["ADMIN", "MANAGER", "TEACHER", "REGISTRAR"] },
   { title: "Staff", href: "/dashboard/staff", icon: UserSquare2, roles: ["ADMIN", "MANAGER"] },

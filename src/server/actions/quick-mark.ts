@@ -6,6 +6,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { revalidatePath } from "next/cache";
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
 import { checkRow, gradeFor, type KeyItem } from "@/lib/quick-mark";
+import { assertPaperReleased, releasedSubjectIds } from "@/lib/exam-release";
 
 const ALLOWED = ["ADMIN", "MANAGER", "TEACHER"];
 
@@ -38,6 +39,9 @@ export async function getQuickMarkSubjects(examId: string, classId: string) {
   if (session.user.role === "TEACHER") {
     const assignments = await getTeacherAssignments(session.user.id);
     allowedIds = allowedIds.filter((id) => teacherHasSubjectAssignment(assignments, classId, id));
+    // Teachers can only mark papers the administrator has published.
+    const released = await releasedSubjectIds(examId, classId);
+    allowedIds = allowedIds.filter((id) => released.has(id));
   }
   const subjects = await db.subject.findMany({
     where: { id: { in: allowedIds } },
@@ -74,6 +78,7 @@ async function loadKey(examId: string, classId: string, subjectId: string) {
 export async function getQuickMarkSheet(examId: string, classId: string, subjectId: string) {
   const session = await requireMarker();
   await assertCanMark(session, classId, subjectId);
+  if (session.user.role === "TEACHER") await assertPaperReleased(examId, classId, subjectId);
 
   const [paper, students, existing, subject, klass, exam] = await Promise.all([
     loadKey(examId, classId, subjectId),
@@ -124,6 +129,7 @@ type SaveInput = {
 export async function saveQuickMarks(input: SaveInput) {
   const session = await requireMarker();
   await assertCanMark(session, input.classId, input.subjectId);
+  if (session.user.role === "TEACHER") await assertPaperReleased(input.examId, input.classId, input.subjectId);
 
   if (input.rows.length > 600) throw new Error("Too many rows in one save.");
   const paper = await loadKey(input.examId, input.classId, input.subjectId);
