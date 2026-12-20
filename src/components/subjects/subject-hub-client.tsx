@@ -36,6 +36,7 @@ import {
   setPapersRelease,
 } from "@/server/actions/subject-hub";
 import type { HubMaterial, SubjectHubData } from "@/lib/subject-hub-types";
+import { InlineNoteReader } from "@/components/materials/inline-note-reader";
 
 type MaterialKind = "NOTE" | "SLIDE" | "VIDEO" | "ASSIGNMENT" | "OTHER";
 
@@ -66,11 +67,13 @@ export function SubjectHubClient({
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
+  const [selectedNote, setSelectedNote] = useState<HubMaterial | null>(null);
 
   // upload form
   const inputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [noteContent, setNoteContent] = useState("");
   const [kind, setKind] = useState<MaterialKind>("NOTE");
   const [fileUrl, setFileUrl] = useState("");
   const [fileName, setFileName] = useState("");
@@ -98,6 +101,7 @@ export function SubjectHubClient({
   function resetForm() {
     setTitle("");
     setDescription("");
+    setNoteContent("");
     setKind("NOTE");
     setFileUrl("");
     setFileName("");
@@ -141,7 +145,8 @@ export function SubjectHubClient({
           title,
           description,
           type: kind,
-          fileUrl,
+          fileUrl: fileUrl || (noteContent.trim() ? "internal://content" : ""),
+          content: noteContent,
           visibleToStudents: forStudents,
         });
         resetForm();
@@ -334,10 +339,24 @@ export function SubjectHubClient({
                     )}
                     <input ref={inputRef} type="file" className="hidden" onChange={handleFile} accept="video/*,audio/*,image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip" />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Or paste a link</Label>
-                    <Input value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} placeholder="https://…" />
-                  </div>
+                  {kind === "NOTE" ? (
+                    <div className="space-y-1.5">
+                      <Label>Full e-note content (opens inside School Hub)</Label>
+                      <textarea
+                        value={noteContent}
+                        onChange={(e) => setNoteContent(e.target.value)}
+                        rows={10}
+                        placeholder="Paste or write the complete lesson note here, including weekly topics, explanations, examples and activities."
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6"
+                      />
+                      <p className="text-xs text-slate-500">E-notes saved as content are read directly inside the app. No Drive link is needed.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Or paste a link</Label>
+                      <Input value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} placeholder="https://…" />
+                    </div>
+                  )}
                   <div className="grid gap-3 sm:grid-cols-[1fr_150px]">
                     <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. First Term E-note — Algebra" required /></div>
                     <div className="space-y-1.5"><Label>Type</Label>
@@ -386,7 +405,15 @@ export function SubjectHubClient({
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          <a href={m.fileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${m.title}`} className="rounded-lg p-2 text-emerald-700 transition hover:bg-emerald-50"><ExternalLink className="h-4 w-4" /></a>
+                          {m.content ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => setSelectedNote(m)}>
+                              <BookOpen className="mr-1 h-4 w-4" /> Read
+                            </Button>
+                          ) : m.type !== "NOTE" ? (
+                            <a href={m.fileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${m.title}`} className="rounded-lg p-2 text-emerald-700 transition hover:bg-emerald-50"><ExternalLink className="h-4 w-4" /></a>
+                          ) : (
+                            <span className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">Content pending</span>
+                          )}
                           {data.canManage && <button type="button" aria-label={`Remove ${m.title}`} onClick={() => handleRemove(m)} disabled={isPending} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>}
                         </div>
                       </article>
@@ -457,6 +484,13 @@ export function SubjectHubClient({
             </section>
           </div>
         </>
+      )}
+      {selectedNote?.content && (
+        <InlineNoteReader
+          title={selectedNote.title}
+          content={selectedNote.content}
+          onClose={() => setSelectedNote(null)}
+        />
       )}
     </div>
   );
