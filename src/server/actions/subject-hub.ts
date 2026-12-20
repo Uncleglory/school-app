@@ -74,6 +74,7 @@ export async function getSubjectHub(subjectId: string): Promise<SubjectHubData |
         id: true,
         title: true,
         description: true,
+        content: true,
         type: true,
         fileUrl: true,
         classId: true,
@@ -161,6 +162,7 @@ export async function getSubjectHub(subjectId: string): Promise<SubjectHubData |
       id: m.id,
       title: m.title,
       description: m.description,
+      content: m.content,
       type: m.type,
       fileUrl: m.fileUrl,
       classId: m.classId,
@@ -179,16 +181,18 @@ export async function addSubjectMaterial(data: {
   title: string;
   description?: string;
   type: MaterialType;
-  fileUrl: string;
+  fileUrl?: string;
+  content?: string;
   visibleToStudents: boolean;
 }) {
   const session = await requireManager("Only the administrator or manager can add materials here.");
 
   const title = data.title.trim();
-  const fileUrl = data.fileUrl.trim();
+  const content = data.content?.trim() || null;
+  const fileUrl = data.fileUrl?.trim() || (content ? "internal://content" : "");
   if (!title) throw new Error("Give this material a title.");
-  if (!fileUrl) throw new Error("Upload a file or paste a link first.");
-  if (!/^https?:\/\//i.test(fileUrl)) throw new Error("The link must start with http:// or https://");
+  if (!content && !fileUrl) throw new Error("Add the e-note content or upload a file first.");
+  if (fileUrl && !content && !/^https?:\/\//i.test(fileUrl)) throw new Error("The link must start with http:// or https://");
   if (!MATERIAL_TYPES.includes(data.type)) throw new Error("Choose a valid material type.");
 
   const subject = await db.subject.findUnique({ where: { id: data.subjectId }, select: { id: true } });
@@ -206,6 +210,7 @@ export async function addSubjectMaterial(data: {
     data: {
       title,
       description: data.description?.trim() || null,
+      content,
       type: data.type,
       fileUrl,
       classId: data.classId || null,
