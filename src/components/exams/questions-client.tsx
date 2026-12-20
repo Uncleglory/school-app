@@ -56,10 +56,11 @@ function resolveExam(
     return candidates.find((e) => !e.name.toLowerCase().includes("lower") && !e.name.toLowerCase().includes("primary")) ?? null;
   }
   if (term === "Second Term") {
-    if (klass === "sss2") return candidates.find((e) => e.name.toLowerCase().includes("ss2")) ?? null;
-    if (klass === "sss3") return candidates.find((e) => e.name.toLowerCase().includes("ss3")) ?? null;
     if (/^(creche|kg[12]|nursery[123])$/.test(klass)) return null;
-    return candidates.find((e) => !e.name.toLowerCase().includes("ss2") && !e.name.toLowerCase().includes("ss3")) ?? null;
+    // The consolidated session contains the latest verified SS2/SS3 sets too.
+    return candidates.find((e) => e.name.toLowerCase() === "second term examination 2026/2027")
+      ?? candidates.find((e) => !e.name.toLowerCase().includes("— ss2") && !e.name.toLowerCase().includes("— ss3"))
+      ?? null;
   }
   return candidates[0] ?? null;
 }
