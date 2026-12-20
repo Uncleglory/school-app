@@ -244,10 +244,13 @@ export function QuestionsClient({
   const ready = !!examId && !!classId && !!subjectId;
   const selectedSubjectName = subjects.find((item) => item.id === subjectId)?.name ?? "";
   const showLowerClassImages = /^(creche|kg\s*1|kg\s*2|nursery\s*1|nursery\s*2|nursery\s*3)$/i.test(selectedClassName.trim());
-  const termOptions = Array.from(new Map(
-    exams.filter((exam) => exam.term && exam.year)
-      .map((exam) => [termKey(exam.term, exam.year), { key: termKey(exam.term, exam.year), term: exam.term!, year: exam.year! }])
-  ).values()).sort((a, b) => {
+  const termOptionMap = new Map<string, { key: string; term: string; year: string }>();
+  for (const exam of exams) {
+    if (!exam.term || !exam.year) continue;
+    const key = termKey(exam.term, exam.year);
+    termOptionMap.set(key, { key, term: exam.term, year: exam.year });
+  }
+  const termOptions = Array.from(termOptionMap.values()).sort((a, b) => {
     const rank = (term: string) => term.toLowerCase().includes("first") ? 0 : term.toLowerCase().includes("second") ? 1 : 2;
     return rank(a.term) - rank(b.term) || b.year.localeCompare(a.year);
   });
