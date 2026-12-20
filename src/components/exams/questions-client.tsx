@@ -35,34 +35,46 @@ interface Question {
 
 const SELECT = "flex h-12 w-full rounded-lg border-2 border-gold/40 bg-white px-4 text-base font-semibold text-navy shadow-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30";
 
-type ExamCategory = "LOWER CLASS" | "PRIMARY SCHOOL" | "SECONDARY SCHOOL" | "OTHER EXAMINATIONS";
-
-function getExamCategory(name: string): ExamCategory {
-  const normalized = name.toLowerCase();
-  if (normalized.includes("lower")) return "LOWER CLASS";
-  if (normalized.includes("primary")) return "PRIMARY SCHOOL";
-  if (normalized.trim() === "first term") return "SECONDARY SCHOOL";
-  return "OTHER EXAMINATIONS";
+function termKey(term: string | null, year: string | null) {
+  return term && year ? `${term}::${year}` : "";
 }
 
-const EXAM_CATEGORY_DETAILS: Record<ExamCategory, { description: string; className: string }> = {
-  "LOWER CLASS": {
-    description: "Creche · KG1–KG2 · Nursery 1–3",
-    className: "border-amber-300 bg-amber-50 text-amber-950",
-  },
-  "PRIMARY SCHOOL": {
-    description: "Primary 1–6",
-    className: "border-sky-300 bg-sky-50 text-sky-950",
-  },
-  "SECONDARY SCHOOL": {
-    description: "JSS1–JSS3 · SS1–SS3",
-    className: "border-violet-300 bg-violet-50 text-violet-950",
-  },
-  "OTHER EXAMINATIONS": {
-    description: "Other examination records",
-    className: "border-slate-300 bg-slate-50 text-slate-800",
-  },
-};
+// Preserve the separate legacy sessions, but route to the correct one after class selection.
+function resolveExam(
+  exams: { id: string; name: string; term: string | null; year: string | null }[],
+  selectedTermKey: string,
+  className: string,
+) {
+  if (!selectedTermKey || !className) return null;
+  const [term, year] = selectedTermKey.split("::");
+  const candidates = exams.filter((exam) => exam.term === term && exam.year === year);
+  const klass = className.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  if (term === "First Term") {
+    if (/^(creche|kg[12]|nursery[123])$/.test(klass)) return candidates.find((e) => e.name.toLowerCase().includes("lower")) ?? null;
+    if (/^primary[1-6]$/.test(klass)) return candidates.find((e) => e.name.toLowerCase().includes("primary")) ?? null;
+    return candidates.find((e) => !e.name.toLowerCase().includes("lower") && !e.name.toLowerCase().includes("primary")) ?? null;
+  }
+  if (term === "Second Term") {
+    if (klass === "sss2") return candidates.find((e) => e.name.toLowerCase().includes("ss2")) ?? null;
+    if (klass === "sss3") return candidates.find((e) => e.name.toLowerCase().includes("ss3")) ?? null;
+    if (/^(creche|kg[12]|nursery[123])$/.test(klass)) return null;
+    return candidates.find((e) => !e.name.toLowerCase().includes("ss2") && !e.name.toLowerCase().includes("ss3")) ?? null;
+  }
+  return candidates[0] ?? null;
+}
+
+function classSortRank(name: string) {
+  const value = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (value === "creche") return 0;
+  const match = value.match(/^(kg([12])|nursery([123])|primary([1-6])|jss([1-3])|sss([1-3]))$/);
+  if (!match) return 999;
+  if (match[2]) return 1 + Number(match[2]);
+  if (match[3]) return 3 + Number(match[3]);
+  if (match[4]) return 6 + Number(match[4]);
+  if (match[5]) return 12 + Number(match[5]);
+  return 15 + Number(match[6]);
+}
 
 export function QuestionsClient({
   exams,
@@ -73,7 +85,7 @@ export function QuestionsClient({
   classes: { id: string; name: string }[];
   canEdit: boolean;
 }) {
-  const [examId, setExamId] = useState("");
+  const [selectedTermKey, setSelectedTermKey] = useState("");
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
@@ -125,7 +137,8 @@ export function QuestionsClient({
     startTransition(async () => {
       try {
         setSubjects(await getClassSubjects(nextClass));
-        refreshCounts(examId, nextClass);
+        const nextClassName = classes.find((item) => item.id === nextClass)?.name ?? "";
+        refreshCounts(resolveExam(exams, selectedTermKey, nextClassName)?.id ?? "", nextClass);
       } catch (err) {
         fail(err, "Could not load the subjects for this class.");
       }
@@ -133,11 +146,11 @@ export function QuestionsClient({
   }
 
   function chooseExam(nextExam: string) {
-    setExamId(nextExam);
+    setSelectedTermKey(nextExam);
     setQuestions(null);
     setMessage("");
     setCounts({});
-    refreshCounts(nextExam, classId);
+    refreshCounts(resolveExam(exams, nextExam, selectedClassName)?.id ?? "", classId);
   }
 
   function load(nextSubject: string) {
@@ -223,18 +236,20 @@ export function QuestionsClient({
     });
   }
 
-  const ready = !!examId && !!classId && !!subjectId;
-  const selectedExam = exams.find((exam) => exam.id === examId);
   const selectedClassName = classes.find((item) => item.id === classId)?.name ?? "";
+  const selectedExam = resolveExam(exams, selectedTermKey, selectedClassName);
+  const examId = selectedExam?.id ?? "";
+  const ready = !!examId && !!classId && !!subjectId;
   const selectedSubjectName = subjects.find((item) => item.id === subjectId)?.name ?? "";
   const showLowerClassImages = /^(creche|kg\s*1|kg\s*2|nursery\s*1|nursery\s*2|nursery\s*3)$/i.test(selectedClassName.trim());
-  const selectedCategory = selectedExam ? getExamCategory(selectedExam.name) : null;
-  const examGroups: ExamCategory[] = [
-    "LOWER CLASS",
-    "PRIMARY SCHOOL",
-    "SECONDARY SCHOOL",
-    "OTHER EXAMINATIONS",
-  ];
+  const termOptions = Array.from(new Map(
+    exams.filter((exam) => exam.term && exam.year)
+      .map((exam) => [termKey(exam.term, exam.year), { key: termKey(exam.term, exam.year), term: exam.term!, year: exam.year! }])
+  ).values()).sort((a, b) => {
+    const rank = (term: string) => term.toLowerCase().includes("first") ? 0 : term.toLowerCase().includes("second") ? 1 : 2;
+    return rank(a.term) - rank(b.term) || b.year.localeCompare(a.year);
+  });
+  const orderedClasses = [...classes].sort((a, b) => classSortRank(a.name) - classSortRank(b.name) || a.name.localeCompare(b.name));
   const objective = (questions ?? []).filter((q) => q.section === "OBJECTIVE");
   const theory = (questions ?? []).filter((q) => q.section === "THEORY");
   const totalMarks = (questions ?? []).reduce((sum, q) => sum + Number(q.marks || 0), 0);
@@ -274,34 +289,21 @@ export function QuestionsClient({
         <CardContent className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
           <div className="space-y-1.5">
             <Label className="text-base font-bold text-navy">Exam</Label>
-            <select value={examId} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
-              <option value="">Choose an exam</option>
-              {examGroups.map((category) => {
-                const categoryExams = exams.filter((exam) => getExamCategory(exam.name) === category);
-                if (categoryExams.length === 0) return null;
-                return (
-                  <optgroup key={category} label={category}>
-                    {categoryExams.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.term || ex.name} Examination{ex.year ? ` · ${ex.year}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+            <select value={selectedTermKey} onChange={(e) => chooseExam(e.target.value)} className={SELECT}>
+              <option value="">Choose a term</option>
+              {termOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.term} Examination · {option.year}
+                </option>
+              ))}
             </select>
-            {selectedCategory && (
-              <div className={`mt-2 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 px-4 py-3 text-amber-950 shadow-md ring-1 ring-amber-300/60 ${EXAM_CATEGORY_DETAILS[selectedCategory].className}`}>
-                <span className="block text-sm font-black uppercase tracking-[0.14em] underline decoration-2 underline-offset-4">SELECTED: {selectedCategory}</span>
-                <span className="mt-1 block text-xs font-bold">{EXAM_CATEGORY_DETAILS[selectedCategory].description}</span>
-              </div>
-            )}
+            <p className="mt-2 text-xs text-slate-500">One choice per term. The correct class paper is selected automatically.</p>
           </div>
           <div className="space-y-1.5">
             <Label className="text-base font-bold text-navy">Class</Label>
             <select value={classId} onChange={(e) => chooseClass(e.target.value)} className={SELECT}>
               <option value="">Choose a class</option>
-              {classes.map((c) => (
+              {orderedClasses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
