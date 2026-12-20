@@ -120,6 +120,7 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
   const [importStatus, setImportStatus] = useState("");
   const router = useRouter();
   const canManage = ["ADMIN", "MANAGER", "TEACHER"].includes(userRole);
+  const canDelete = ["ADMIN", "MANAGER"].includes(userRole);
 
   const handleOpenReader = async (material: Material) => {
     setSelectedMaterial(material);
@@ -846,7 +847,7 @@ export function MaterialsClient({ materials, classes, subjects, userRole }: Prop
                     </a>
                   </Button>
                 )}
-                {canManage && (
+                {canDelete && (
                   <Button
                     size="sm"
                     variant="ghost"
