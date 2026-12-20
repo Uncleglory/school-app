@@ -275,3 +275,33 @@ export async function setPapersRelease(data: {
   refresh(data.subjectId);
   return { success: true, count: papers.length };
 }
+
+
+// Lets a teacher read an assigned note inside the app instead of leaving it.
+export async function getSubjectMaterialView(id: string) {
+  const session = await auth();
+  if (!session?.user || !STAFF_ROLES.includes(session.user.role)) throw new Error("Unauthorized");
+
+  const material = await db.teachingMaterial.findUnique({
+    where: { id },
+    select: { id: true, title: true, type: true, fileUrl: true, content: true, classId: true, subjectId: true },
+  });
+  if (!material || !material.subjectId) throw new Error("Material not found.");
+  const subjectId = material.subjectId;
+
+  if (!["ADMIN", "MANAGER"].includes(session.user.role)) {
+    const mine = await getTeacherAssignments(session.user.id);
+    const allowed = material.classId
+      ? teacherHasSubjectAssignment(mine, material.classId, subjectId)
+      : mine.teaching.some((t) => t.subjectId === subjectId);
+    if (!allowed) throw new Error("This note is not assigned to you.");
+  }
+
+  return {
+    id: material.id,
+    title: material.title,
+    type: material.type as string,
+    fileUrl: material.fileUrl,
+    content: material.content ?? null,
+  };
+}

@@ -160,16 +160,13 @@ export async function createMaterial(data: {
 
 export async function deleteMaterial(id: string) {
   const session = await auth();
-  if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
-    throw new Error("Unauthorized");
+  // Deleting is for the administrator and manager only. Teachers can never delete a note.
+  if (!session?.user || !["ADMIN", "MANAGER"].includes(session.user.role)) {
+    throw new Error("Only the administrator can delete materials.");
   }
 
-  // Teachers can only delete their own
-  const material = await db.teachingMaterial.findUnique({ where: { id } });
+  const material = await db.teachingMaterial.findUnique({ where: { id }, select: { id: true } });
   if (!material) throw new Error("Not found");
-  if (session.user.role === "TEACHER" && material.uploadedById !== session.user.id) {
-    throw new Error("You can only delete your own materials");
-  }
 
   await db.teachingMaterial.delete({ where: { id } });
   revalidatePath("/dashboard/materials");

@@ -33,6 +33,7 @@ import {
 import {
   addSubjectMaterial,
   removeSubjectMaterial,
+  getSubjectMaterialView,
   setPapersRelease,
 } from "@/server/actions/subject-hub";
 import type { HubMaterial, SubjectHubData } from "@/lib/subject-hub-types";
@@ -47,6 +48,23 @@ const KINDS: Record<string, { label: string; icon: React.ComponentType<{ classNa
   PAST_PAPER: { label: "Past paper", icon: FileText, tone: "bg-amber-100 text-amber-700" },
   OTHER: { label: "Other", icon: Paperclip, tone: "bg-slate-100 text-slate-700" },
 };
+
+type ReaderState = { title: string; content: string | null; fileUrl: string; canDownload: boolean } | null;
+
+function embedFor(url: string): { kind: "iframe" | "image" | "video"; src: string } {
+  const bare = url.split("?")[0].toLowerCase();
+  const drive = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
+  if (drive) return { kind: "iframe", src: `https://drive.google.com/file/d/${drive[1]}/preview` };
+  const gdoc = url.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([^/?#]+)/);
+  if (gdoc) return { kind: "iframe", src: `https://docs.google.com/${gdoc[1]}/d/${gdoc[2]}/preview` };
+  if (/\.(png|jpe?g|gif|webp)$/.test(bare)) return { kind: "image", src: url };
+  if (/\.(mp4|webm|mov)$/.test(bare)) return { kind: "video", src: url };
+  if (/\.pdf$/.test(bare)) return { kind: "iframe", src: url };
+  if (/\.(docx?|pptx?|xlsx?)$/.test(bare)) {
+    return { kind: "iframe", src: `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}` };
+  }
+  return { kind: "iframe", src: `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(url)}` };
+}
 
 function niceDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -78,6 +96,23 @@ export function SubjectHubClient({
   const [allClasses, setAllClasses] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [reader, setReader] = useState<ReaderState>(null);
+  const [readerLoading, setReaderLoading] = useState(false);
+  const [readerError, setReaderError] = useState("");
+
+  async function openReader(m: HubMaterial) {
+    setReader({ title: m.title, content: null, fileUrl: "", canDownload: data.canManage });
+    setReaderError("");
+    setReaderLoading(true);
+    try {
+      const view = await getSubjectMaterialView(m.id);
+      setReader({ title: view.title, content: view.content, fileUrl: view.fileUrl, canDownload: data.canManage });
+    } catch (err) {
+      setReaderError((err as Error).message || "Could not open this note.");
+    } finally {
+      setReaderLoading(false);
+    }
+  }
 
   const current = data.classes.find((c) => c.classId === classId);
   const classNotes = (id: string) =>
@@ -386,7 +421,7 @@ export function SubjectHubClient({
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          <a href={m.fileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${m.title}`} className="rounded-lg p-2 text-emerald-700 transition hover:bg-emerald-50"><ExternalLink className="h-4 w-4" /></a>
+                          <button type="button" onClick={() => openReader(m)} aria-label={`Read ${m.title}`} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"><BookOpen className="h-4 w-4" /> Read</button>
                           {data.canManage && <button type="button" aria-label={`Remove ${m.title}`} onClick={() => handleRemove(m)} disabled={isPending} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>}
                         </div>
                       </article>
@@ -395,6 +430,38 @@ export function SubjectHubClient({
                 )}
               </div>
             </section>
+
+            {reader && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-6" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setReader(null); }}>
+                <section role="dialog" aria-modal="true" aria-label={reader.title} className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                  <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                    <h2 className="min-w-0 truncate text-sm font-bold text-slate-900 sm:text-base">{reader.title}</h2>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {reader.canDownload && reader.fileUrl && (
+                        <a href={reader.fileUrl} download className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Download</a>
+                      )}
+                      <button type="button" onClick={() => setReader(null)} aria-label="Close" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+                    </div>
+                  </header>
+                  <div className="min-h-0 flex-1 overflow-auto bg-slate-50">
+                    {readerLoading ? (
+                      <p className="p-6 text-sm text-slate-500">Opening note…</p>
+                    ) : readerError ? (
+                      <p className="p-6 text-sm text-red-600">{readerError}</p>
+                    ) : reader.content ? (
+                      <article className="whitespace-pre-wrap break-words bg-white p-5 text-sm leading-7 sm:p-8">{reader.content}</article>
+                    ) : reader.fileUrl ? (
+                      (() => {
+                        const e = embedFor(reader.fileUrl);
+                        if (e.kind === "image") return <img src={e.src} alt={reader.title} className="mx-auto max-h-full" />;
+                        if (e.kind === "video") return <video src={e.src} controls className="mx-auto max-h-full w-full" />;
+                        return <iframe src={e.src} title={reader.title} className="h-full w-full border-0" />;
+                      })()
+                    ) : null}
+                  </div>
+                </section>
+              </div>
+            )}
 
             {/* Exam questions */}
             <section className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-sm">
