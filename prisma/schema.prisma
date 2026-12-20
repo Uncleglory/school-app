@@ -431,6 +431,7 @@ model TeachingMaterial {
   uploadedById       String
   uploadedBy         User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   visibleToStudents  Boolean      @default(true)
+  content            String?      @db.Text
   createdAt          DateTime     @default(now())
 }
 

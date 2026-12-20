@@ -52,26 +52,62 @@ export async function getMaterials(filters?: { classId?: string; subjectId?: str
       ...(filters?.classId ? { classId: filters.classId } : {}),
       ...(filters?.subjectId ? { subjectId: filters.subjectId } : {}),
     },
-    include: {
-      class: true,
-      subject: true,
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      type: true,
+      fileUrl: true,
+      classId: true,
+      subjectId: true,
+      visibleToStudents: true,
+      createdAt: true,
+      class: { select: { name: true } },
+      subject: { select: { name: true } },
       uploadedBy: { select: { firstName: true, lastName: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
-  if (!teacherAssignments) return materials;
-  return materials.filter((material) => {
-    if (!material.classId && !material.subjectId) return true;
-    if (!material.classId && material.subjectId) {
-      return teacherAssignments.teaching.some((item) => item.subjectId === material.subjectId);
-    }
-    if (material.classId && !teacherAssignments.classIds.includes(material.classId)) return false;
-    if (material.classId && material.subjectId) {
-      return teacherHasSubjectAssignment(teacherAssignments, material.classId, material.subjectId);
-    }
-    return true;
+  const filteredMaterials = !teacherAssignments
+    ? materials
+    : materials.filter((material) => {
+        if (!material.classId && !material.subjectId) return true;
+        if (!material.classId && material.subjectId) {
+          return teacherAssignments.teaching.some((item) => item.subjectId === material.subjectId);
+        }
+        if (material.classId && !teacherAssignments.classIds.includes(material.classId)) return false;
+        if (material.classId && material.subjectId) {
+          return teacherHasSubjectAssignment(teacherAssignments, material.classId, material.subjectId);
+        }
+        return true;
+      });
+
+  const contentRows = filteredMaterials.length
+    ? await db.teachingMaterial.findMany({
+        where: { id: { in: filteredMaterials.map((material) => material.id) }, content: { not: null } },
+        select: { id: true },
+      })
+    : [];
+  const contentIds = new Set(contentRows.map((row) => row.id));
+  return filteredMaterials.map((material) => ({ ...material, hasContent: contentIds.has(material.id) }));
+}
+
+export async function getMaterialContent(materialId: string) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+
+  // Reuse the same role, class and teacher-assignment filters as the materials list.
+  const allowedMaterials = await getMaterials();
+  if (!allowedMaterials.some((material) => material.id === materialId)) {
+    throw new Error("You do not have access to this material");
+  }
+
+  const material = await db.teachingMaterial.findUnique({
+    where: { id: materialId },
+    select: { content: true },
   });
+  return material?.content ?? null;
 }
 
 export async function createMaterial(data: {
@@ -82,6 +118,7 @@ export async function createMaterial(data: {
   classId?: string;
   subjectId?: string;
   visibleToStudents?: boolean;
+  content?: string;
 }) {
   const session = await auth();
   if (!session?.user || !["ADMIN", "MANAGER", "TEACHER"].includes(session.user.role)) {
@@ -113,6 +150,7 @@ export async function createMaterial(data: {
       subjectId: data.subjectId || null,
       uploadedById: session.user.id,
       visibleToStudents: data.visibleToStudents ?? true,
+      content: data.content || null,
     },
   });
 
