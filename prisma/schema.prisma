@@ -422,6 +422,7 @@ model TeachingMaterial {
   id                 String       @id @default(cuid())
   title              String
   description        String?
+  content            String?      @db.Text
   type               MaterialType @default(NOTE)
   fileUrl            String
   classId            String?
