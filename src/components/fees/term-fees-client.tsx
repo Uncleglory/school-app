@@ -9,7 +9,6 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  AlertCircle,
   CheckCircle2,
   ChevronDown,
   CreditCard,
@@ -276,12 +275,13 @@ export function TermFeesClient({ terms, rows }: { terms: Term[]; rows: Row[] }) 
         </div>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[1120px] border-collapse text-sm">
+          <table className="w-full min-w-[1260px] border-collapse text-sm">
             <thead>
               <tr className="border-b text-[11px] uppercase tracking-wide">
                 <th className="sticky left-0 z-20 bg-slate-100 px-4 py-3 text-left text-slate-600">Student</th>
                 <th className="bg-slate-100 px-3 py-3 text-left text-slate-600">Class</th>
                 {orderedTerms.map((t, i) => <th key={t.id} className={cn("px-3 py-3 text-right", termTone[i % termTone.length].head)}>{t.name}<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Owing</span></th>)}
+                <th className="bg-rose-50/70 px-3 py-3 text-right text-rose-900">Prior / other<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Owing</span></th>
                 <th className="bg-blue-50 px-3 py-3 text-right text-blue-950">{term.name}<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Fee billed</span></th>
                 <th className="bg-emerald-50 px-3 py-3 text-right text-emerald-950">Paid<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">This term</span></th>
                 <th className="bg-rose-50 px-4 py-3 text-right text-rose-950">Total owing<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">All terms</span></th>
@@ -301,18 +301,20 @@ export function TermFeesClient({ terms, rows }: { terms: Term[]; rows: Row[] }) 
                     </td>
                     <td className="bg-white px-3 py-3.5 text-slate-600">{s.className}</td>
                     {orderedTerms.map((t, i) => <td key={t.id} className={cn("px-3 py-3.5 text-right font-semibold tabular-nums", termTone[i % termTone.length].cell)}>{formatCurrency(s.termOwing[i] ?? 0)}</td>)}
+                    <td className="bg-rose-50/50 px-3 py-3.5 text-right font-semibold tabular-nums text-rose-800">{formatCurrency(s.otherOwing)}</td>
                     <td className="bg-blue-50/60 px-3 py-3.5 text-right font-semibold tabular-nums text-blue-950">{s.currentBilled > 0 ? formatCurrency(s.currentBilled) : "—"}</td>
                     <td className="bg-emerald-50/60 px-3 py-3.5 text-right font-semibold tabular-nums text-emerald-800">{s.currentPaid > 0 ? formatCurrency(s.currentPaid) : "—"}</td>
                     <td className="bg-rose-50/70 px-4 py-3.5 text-right font-extrabold tabular-nums text-rose-800">{formatCurrency(s.totalOwing)}</td>
                   </tr>
                 );
               })}
-              {shown.length === 0 && <tr><td colSpan={orderedTerms.length + 5} className="px-4 py-12 text-center text-sm text-slate-500">No student fee records match these filters.</td></tr>}
+              {shown.length === 0 && <tr><td colSpan={orderedTerms.length + 6} className="px-4 py-12 text-center text-sm text-slate-500">No student fee records match these filters.</td></tr>}
             </tbody>
             <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-sm font-bold">
               <tr>
                 <td className="px-4 py-3" colSpan={2}>Visible register totals</td>
                 {orderedTerms.map((t, i) => <td key={t.id} className={cn("px-3 py-3 text-right tabular-nums", termTone[i % termTone.length].cell)}>{formatCurrency(shown.reduce((n, s) => n + (s.termOwing[i] ?? 0), 0))}</td>)}
+                <td className="bg-rose-50 px-3 py-3 text-right tabular-nums text-rose-900">{formatCurrency(shown.reduce((n, s) => n + s.otherOwing, 0))}</td>
                 <td className="bg-blue-50 px-3 py-3 text-right tabular-nums text-blue-950">{formatCurrency(shown.reduce((n, s) => n + s.currentBilled, 0))}</td>
                 <td className="bg-emerald-50 px-3 py-3 text-right tabular-nums text-emerald-800">{formatCurrency(shown.reduce((n, s) => n + s.currentPaid, 0))}</td>
                 <td className="bg-rose-50 px-4 py-3 text-right tabular-nums text-rose-900">{formatCurrency(shown.reduce((n, s) => n + s.totalOwing, 0))}</td>
@@ -333,6 +335,7 @@ export function TermFeesClient({ terms, rows }: { terms: Term[]; rows: Row[] }) 
                 <span className="mt-3 grid grid-cols-3 gap-2">
                   {orderedTerms.map((t, i) => <span key={t.id} className={cn("rounded-lg px-2 py-2", termTone[i % termTone.length].cell)}><span className="block text-[10px] font-semibold">{t.name}</span><span className="mt-1 block text-xs font-bold tabular-nums">{formatCurrency(s.termOwing[i] ?? 0)}</span></span>)}
                 </span>
+                {s.otherOwing > 0 && <span className="mt-2 block rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">Prior / other terms owing: {formatCurrency(s.otherOwing)}</span>}
                 <span className="mt-2 flex items-center justify-between text-xs"><span className="text-blue-800">{term.name} fee: {formatCurrency(s.currentBilled)}</span><span className="font-semibold text-emerald-700">Paid: {formatCurrency(s.currentPaid)}</span><ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} /></span>
               </button>
             );
