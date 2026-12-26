@@ -158,6 +158,12 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
   if (!term) return <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No term has been set up yet.</p>;
 
   const paymentPlan = selected ? plan(selected.list) : null;
+  const currentTermIndex = orderedTerms.findIndex((t) => t.id === term.id);
+  const previousTerm = currentTermIndex > 0 ? orderedTerms[currentTermIndex - 1] : null;
+  const previousTermRows = previousTerm ? rows.filter((r) => r.termId === previousTerm.id) : [];
+  const previousTermBilled = sum(previousTermRows, (r) => r.waived ? 0 : r.amount);
+  const previousTermPaid = sum(previousTermRows, (r) => r.waived ? 0 : r.paid);
+  const previousTermOwing = sum(previousTermRows, owing);
 
   return (
     <div className="space-y-6">
@@ -226,6 +232,20 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           })}
         </div>
       </section>
+
+      {previousTerm && (
+        <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
+          <div className="border-b border-violet-100 bg-violet-50/70 px-4 py-3">
+            <h3 className="font-bold text-violet-950">Opening account carried from {previousTerm.name}</h3>
+            <p className="mt-1 text-xs text-violet-800">The original previous-term charges and payments remain intact. Only the unpaid balance carries forward; no duplicate invoice is created.</p>
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-violet-100">
+            <div className="p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Previous fee billed</p><p className="mt-1 text-sm font-extrabold tabular-nums text-slate-900 sm:text-xl">{formatCurrency(previousTermBilled)}</p></div>
+            <div className="p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Previous paid</p><p className="mt-1 text-sm font-extrabold tabular-nums text-emerald-800 sm:text-xl">{formatCurrency(previousTermPaid)}</p></div>
+            <div className="bg-rose-50/60 p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">Opening balance</p><p className="mt-1 text-sm font-extrabold tabular-nums text-rose-900 sm:text-xl">{formatCurrency(previousTermOwing)}</p></div>
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4">
