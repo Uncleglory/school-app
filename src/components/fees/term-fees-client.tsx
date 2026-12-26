@@ -446,7 +446,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           <div className="grid gap-5 p-4 lg:grid-cols-[1fr_1.1fr] sm:p-5">
             <div className="space-y-3">
               <h4 className="font-semibold text-slate-900">Outstanding by term</h4>
-              {paymentPlan.items.length === 0 ? <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Nothing is owing. This student's fee account is clear.</p> : paymentPlan.items.map((item) => {
+              {paymentPlan.items.length === 0 ? <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Nothing is owing. This student&apos;s fee account is clear.</p> : paymentPlan.items.map((item) => {
                 const pay = paymentPlan.parts.find((x) => x.item.invoiceId === item.invoiceId)?.pay ?? 0;
                 const pct = item.balance > 0 ? Math.min(100, pay / item.balance * 100) : 0;
                 return (
@@ -477,7 +477,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
 
       <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
         <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-        <p>Term balances are calculated from each student's non-waived invoices. Scholarships remain excluded from cash collected and amounts owing. Previous academic-year invoices are retained in the earlier / other terms balance so no outstanding debt is concealed.</p>
+        <p>Term balances are calculated from each student&apos;s non-waived invoices. Scholarships remain excluded from cash collected and amounts owing. Previous academic-year invoices are retained in the earlier / other terms balance so no outstanding debt is concealed.</p>
       </div>
     </div>
   );
