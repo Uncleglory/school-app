@@ -90,6 +90,28 @@ export async function POST(req: Request) {
         };
       }
 
+      // Oldest debt first: refuse a later term while an earlier one is still owing
+      if (invoice.termId) {
+        const term = await tx.term.findUnique({ where: { id: invoice.termId } });
+        const earlier = term
+          ? await tx.invoice.findFirst({
+              where: {
+                studentId: invoice.studentId,
+                status: { in: ["UNPAID", "PARTIALLY_PAID", "OVERDUE"] },
+                term: { startDate: { lt: term.startDate } },
+              },
+              select: { id: true },
+            })
+          : null;
+        if (earlier) {
+          return {
+            ok: false,
+            status: 400,
+            error: "An earlier term is still owing. Record this on the Term payments page so it clears that first. Nothing was recorded.",
+          };
+        }
+      }
+
       const pay = new Decimal(amount);
       if (pay.greaterThan(balance)) {
         return {

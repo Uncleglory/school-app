@@ -35,6 +35,11 @@ export default async function ReceiptPage({
   });
   const thisIndex = allPayments.findIndex((x) => x.id === payment.id);
   const history = thisIndex >= 0 ? allPayments.slice(0, thisIndex + 1) : [];
+  const open = await db.invoice.findMany({
+    where: { studentId: invoice.studentId, status: { not: "WAIVED" } },
+    select: { amount: true, amountPaid: true },
+  });
+  const allTerms = open.reduce((s, i) => s + Math.max(0, Number(i.amount) - Number(i.amountPaid)), 0);
   const receivedBy = payment.receivedBy
     ? `${payment.receivedBy.firstName} ${payment.receivedBy.lastName}`
     : "—";
@@ -95,6 +100,7 @@ export default async function ReceiptPage({
           />
           <Row label="Total paid so far" value={formatCurrency(paidSoFar)} />
           <Row label="Balance" value={formatCurrency(balance)} bold />
+          <Row label="Total owing, all terms" value={formatCurrency(allTerms)} bold />
         </div>
 
         {history.length > 1 && (
