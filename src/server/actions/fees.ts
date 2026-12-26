@@ -697,3 +697,107 @@ export async function getFeeStats() {
     overdueCount,
   };
 }
+
+
+// ─────────────────────────────────────────────
+// ADMIN INVOICE MAINTENANCE — edits are audited; paid invoices cannot be deleted
+// ─────────────────────────────────────────────
+
+export async function adminUpdateInvoice(data: {
+  invoiceId: string;
+  description: string;
+  amount: number;
+  issuedAt: string;
+  dueDate: string;
+}) {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only an administrator can edit fee records.");
+  if (!Number.isFinite(data.amount) || data.amount < 0) throw new Error("Enter a valid fee amount.");
+  const issuedAt = new Date(data.issuedAt);
+  const dueDate = new Date(data.dueDate);
+  if (!data.issuedAt || Number.isNaN(issuedAt.getTime())) throw new Error("Enter a valid issue date.");
+  if (!data.dueDate || Number.isNaN(dueDate.getTime())) throw new Error("Enter a valid due date.");
+  const invoice = await db.invoice.findUnique({ where: { id: data.invoiceId }, include: { payments: true } });
+  if (!invoice) throw new Error("Fee record not found.");
+  if (new Decimal(data.amount).lessThan(invoice.amountPaid)) {
+    throw new Error("The fee amount cannot be lower than the payments already received.");
+  }
+  const oldValue = {
+    description: invoice.description,
+    amount: invoice.amount.toString(),
+    issuedAt: invoice.issuedAt.toISOString(),
+    dueDate: invoice.dueDate.toISOString(),
+  };
+  const nextStatus: InvoiceStatus = invoice.status === "WAIVED"
+    ? "WAIVED"
+    : new Decimal(data.amount).equals(invoice.amountPaid)
+      ? "PAID"
+      : new Decimal(invoice.amountPaid).greaterThan(0)
+        ? "PARTIALLY_PAID"
+        : "UNPAID";
+  await db.$transaction(async (tx) => {
+    await tx.invoice.update({
+      where: { id: data.invoiceId },
+      data: {
+        description: data.description.trim() || null,
+        amount: new Decimal(data.amount),
+        issuedAt,
+        dueDate,
+        status: nextStatus,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: session.user.id,
+        action: "UPDATE",
+        entity: "Invoice",
+        entityId: invoice.id,
+        meta: { invoiceNumber: invoice.number, before: oldValue, after: {
+          description: data.description.trim() || null,
+          amount: data.amount,
+          issuedAt: issuedAt.toISOString(),
+          dueDate: dueDate.toISOString(),
+        } },
+      },
+    });
+  });
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard/fees/terms");
+  revalidatePath("/dashboard");
+  return { ok: true as const };
+}
+
+export async function adminDeleteInvoice(invoiceId: string) {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") throw new Error("Only an administrator can delete fee records.");
+  const invoice = await db.invoice.findUnique({ where: { id: invoiceId }, include: { payments: true } });
+  if (!invoice) throw new Error("Fee record not found.");
+  if (invoice.payments.length > 0 || new Decimal(invoice.amountPaid).greaterThan(0)) {
+    throw new Error("This fee has payment history. It cannot be deleted; edit it or retain it for the financial audit trail.");
+  }
+  await db.$transaction(async (tx) => {
+    await tx.auditLog.create({
+      data: {
+        actorId: session.user.id,
+        action: "DELETE",
+        entity: "Invoice",
+        entityId: invoice.id,
+        meta: {
+          invoiceNumber: invoice.number,
+          studentId: invoice.studentId,
+          termId: invoice.termId,
+          description: invoice.description,
+          amount: invoice.amount.toString(),
+          issuedAt: invoice.issuedAt.toISOString(),
+          dueDate: invoice.dueDate.toISOString(),
+          reason: "Administrator deleted an unpaid invoice with no payment records.",
+        },
+      },
+    });
+    await tx.invoice.delete({ where: { id: invoiceId } });
+  });
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard/fees/terms");
+  revalidatePath("/dashboard");
+  return { ok: true as const };
+}
