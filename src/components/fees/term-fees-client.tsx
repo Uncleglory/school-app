@@ -28,6 +28,7 @@ type Row = {
   admissionNo: string;
   termId: string | null;
   termName: string;
+  description: string | null;
   termStart: string;
   issuedAt: string;
   dueDate: string;
@@ -382,7 +383,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{invoice.termName}</span>{invoice.waived && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Scholarship</span>}<span className="text-[11px] text-slate-500">Entered {new Date(invoice.issuedAt).toLocaleDateString("en-NG")}</span></div>
-                      <p className="mt-1 text-sm text-slate-600">{invoice.name} · {invoice.admissionNo} · {invoice.className}</p>
+                      <p className="mt-1 text-sm text-slate-600">{invoice.description || invoice.termName} · {invoice.admissionNo} · {invoice.className}</p>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div className="rounded-lg bg-slate-50 p-2"><p className="text-[10px] text-slate-500">Fee billed</p><p className="text-sm font-bold tabular-nums">{formatCurrency(invoice.amount)}</p></div>
                         <div className="rounded-lg bg-emerald-50 p-2"><p className="text-[10px] text-emerald-700">Paid</p><p className="text-sm font-bold tabular-nums text-emerald-800">{formatCurrency(invoice.paid)}</p></div>
@@ -391,7 +392,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                       </div>
                     </div>
                     {isAdmin && <div className="flex shrink-0 gap-2">
-                      <Button type="button" size="sm" variant="outline" disabled={adminBusy} onClick={() => { setAdminMessage(""); setEditingInvoice(invoice.invoiceId); setEditDraft({ description: invoice.termName, amount: String(invoice.amount), issuedAt: invoice.issuedAt.slice(0, 10), dueDate: invoice.dueDate.slice(0, 10) }); }}>Edit</Button>
+                      <Button type="button" size="sm" variant="outline" disabled={adminBusy} onClick={() => { setAdminMessage(""); setEditingInvoice(invoice.invoiceId); setEditDraft({ description: invoice.description ?? invoice.termName, amount: String(invoice.amount), issuedAt: invoice.issuedAt.slice(0, 10), dueDate: invoice.dueDate.slice(0, 10) }); }}>Edit</Button>
                       <Button type="button" size="sm" variant="destructive" disabled={adminBusy || !canDelete} title={canDelete ? "Delete this unpaid fee record" : "Paid or scholarship records are protected"} onClick={async () => {
                         if (!window.confirm("Delete this unpaid fee record? This action will be recorded in the audit log.")) return;
                         setAdminBusy(true); setAdminMessage("");
