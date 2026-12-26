@@ -49,6 +49,7 @@ export default async function TermFeesPage() {
           admissionNo: i.student.admissionNo,
           termId: i.termId,
           termName: i.term?.name ?? "Earlier fee",
+          description: i.description,
           termStart: i.term?.startDate.toISOString() ?? "",
           issuedAt: i.issuedAt.toISOString(),
           dueDate: i.dueDate.toISOString(),
