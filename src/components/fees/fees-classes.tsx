@@ -42,6 +42,9 @@ type ClassSummary = {
   scholar: number;
 };
 
+const installmentTotal = (row: RegisterRow, from: number, to?: number) =>
+  row.history.slice(from, to).reduce((total, payment) => total + payment.amount, 0);
+
 export function FeesClasses({
   invoices,
   classes,
@@ -91,7 +94,7 @@ export function FeesClasses({
       <div>
         <h2 className="text-xl font-semibold">Fees by Class</h2>
         <p className="text-sm text-muted-foreground">
-          Every class from Creche upwards. Click a class to see its students and what each has paid; click a student to see every payment in order.
+          Every class from Creche upwards. Open a class to see each student&apos;s three instalment columns and total payment; open a student to inspect the full receipt history.
         </p>
       </div>
 
@@ -149,61 +152,67 @@ export function FeesClasses({
                             {c.students.length === 0 ? (
                               <p className="text-sm text-muted-foreground">No fee records for {c.name} yet.</p>
                             ) : (
-                              <table className="w-full text-xs">
-                                <thead>
-                                  <tr className="border-b text-left text-muted-foreground">
-                                    <th className="py-1 pr-2">#</th>
-                                    <th className="py-1 pr-2">Student</th>
-                                    <th className="py-1 pr-2">Admission no.</th>
-                                    <th className="py-1 pr-2 text-right">Billed</th>
-                                    <th className="py-1 pr-2 text-right">Paid</th>
-                                    <th className="py-1 pr-2 text-right">Balance</th>
-                                    <th className="py-1">Status</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {c.students.map((row, i) => (
-                                    <Fragment key={row.key}>
-                                      <tr
-                                        className="cursor-pointer border-b hover:bg-muted/40"
-                                        onClick={() => setOpenStudent(openStudent === row.key ? null : row.key)}
-                                        title="Click to see each payment"
-                                      >
-                                        <td className="py-2 pr-2">{i + 1}</td>
-                                        <td className="py-2 pr-2 font-medium">
-                                          {row.student}
-                                          <span className="ml-1 text-muted-foreground">{openStudent === row.key ? "▲" : "▼"}</span>
-                                        </td>
-                                        <td className="py-2 pr-2">{row.admissionNo}</td>
-                                        <td className="py-2 pr-2 text-right">
-                                          {row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}
-                                        </td>
-                                        <td className="py-2 pr-2 text-right font-semibold">
-                                          {formatCurrency(row.paid)}
-                                          {row.history.length > 0 && (
-                                            <div className="text-[11px] font-normal text-muted-foreground">
-                                              {row.history
-                                                .map((h) => `${Math.round(h.amount).toLocaleString("en-NG")} (${new Date(h.paidAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`)
-                                                .join(" + ")}
-                                            </div>
+                              <div className="overflow-x-auto rounded-lg border bg-white">
+                                <table className="w-full min-w-[920px] text-xs">
+                                  <thead>
+                                    <tr className="border-b bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-600">
+                                      <th className="px-2 py-3">#</th>
+                                      <th className="px-2 py-3">Student</th>
+                                      <th className="px-2 py-3">Admission no.</th>
+                                      <th className="px-2 py-3 text-right">Billed</th>
+                                      <th className="bg-sky-50 px-2 py-3 text-right text-sky-900">Installment 1</th>
+                                      <th className="bg-violet-50 px-2 py-3 text-right text-violet-900">Installment 2</th>
+                                      <th className="bg-amber-50 px-2 py-3 text-right text-amber-950">Installment 3+</th>
+                                      <th className="bg-emerald-50 px-2 py-3 text-right text-emerald-900">Total payment</th>
+                                      <th className="px-2 py-3 text-right">Balance</th>
+                                      <th className="px-2 py-3">Status</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {c.students.map((row, i) => {
+                                      const extraCount = Math.max(0, row.history.length - 3);
+                                      return (
+                                        <Fragment key={row.key}>
+                                          <tr
+                                            className="cursor-pointer border-b last:border-0 hover:bg-blue-50/60"
+                                            onClick={() => setOpenStudent(openStudent === row.key ? null : row.key)}
+                                            title="Click to see each payment receipt"
+                                          >
+                                            <td className="px-2 py-3">{i + 1}</td>
+                                            <td className="px-2 py-3 font-semibold text-slate-900">
+                                              {row.student}
+                                              <span className="ml-1 text-slate-400">{openStudent === row.key ? "▲" : "▼"}</span>
+                                            </td>
+                                            <td className="px-2 py-3">{row.admissionNo}</td>
+                                            <td className="px-2 py-3 text-right font-medium">
+                                              {row.status === "SCHOLARSHIP" ? `${formatCurrency(row.scholarship)} waived` : formatCurrency(row.billed)}
+                                            </td>
+                                            <td className="bg-sky-50/50 px-2 py-3 text-right tabular-nums">{row.history[0] ? formatCurrency(row.history[0].amount) : "—"}</td>
+                                            <td className="bg-violet-50/50 px-2 py-3 text-right tabular-nums">{row.history[1] ? formatCurrency(row.history[1].amount) : "—"}</td>
+                                            <td className="bg-amber-50/50 px-2 py-3 text-right tabular-nums">
+                                              {row.history.length > 2 ? (
+                                                <>{formatCurrency(installmentTotal(row, 2))}{extraCount > 0 && <span className="mt-1 block text-[10px] text-slate-500">3rd + {extraCount} later</span>}</>
+                                              ) : "—"}
+                                            </td>
+                                            <td className="bg-emerald-50/50 px-2 py-3 text-right font-bold tabular-nums text-emerald-800">{formatCurrency(row.paid)}</td>
+                                            <td className="px-2 py-3 text-right font-semibold tabular-nums text-red-700">{formatCurrency(row.balance)}</td>
+                                            <td className="px-2 py-3">
+                                              <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(row.status)}`}>{row.status}</span>
+                                            </td>
+                                          </tr>
+                                          {openStudent === row.key && (
+                                            <tr className="border-b bg-background">
+                                              <td colSpan={10} className="px-3 py-3">
+                                                <PaymentProgression row={row} />
+                                              </td>
+                                            </tr>
                                           )}
-                                        </td>
-                                        <td className="py-2 pr-2 text-right">{formatCurrency(row.balance)}</td>
-                                        <td className="py-2">
-                                          <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${statusClass(row.status)}`}>{row.status}</span>
-                                        </td>
-                                      </tr>
-                                      {openStudent === row.key && (
-                                        <tr className="border-b bg-background">
-                                          <td colSpan={7} className="px-3 py-3">
-                                            <PaymentProgression row={row} />
-                                          </td>
-                                        </tr>
-                                      )}
-                                    </Fragment>
-                                  ))}
-                                </tbody>
-                              </table>
+                                        </Fragment>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
                             )}
                           </td>
                         </tr>

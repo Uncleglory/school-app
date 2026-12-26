@@ -34,6 +34,7 @@ export default async function TermFeesPage() {
         </p>
       </div>
       <TermFeesClient
+        isAdmin={session.user.role === "ADMIN"}
         terms={terms.map((t) => ({
           id: t.id,
           name: t.name,
@@ -48,8 +49,10 @@ export default async function TermFeesPage() {
           admissionNo: i.student.admissionNo,
           termId: i.termId,
           termName: i.term?.name ?? "Earlier fee",
+          description: i.description,
           termStart: i.term?.startDate.toISOString() ?? "",
           issuedAt: i.issuedAt.toISOString(),
+          dueDate: i.dueDate.toISOString(),
           amount: Number(i.amount),
           paid: Number(i.amountPaid),
           waived: i.status === "WAIVED",
