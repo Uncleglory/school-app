@@ -2,7 +2,8 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { InvoiceStatus, PaymentMethod } from "@prisma/client";
+import { allocatePayment } from "@/lib/term-fees";
+import { InvoiceStatus, PaymentMethod, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { Decimal } from "@prisma/client/runtime/library";
 
@@ -284,6 +285,22 @@ export async function recordPayment(data: {
   });
   if (!invoice) throw new Error("Invoice not found");
 
+  // Oldest debt first: if an earlier term is still owing, the money goes there first.
+  const owed = await owedItems(db, invoice.studentId);
+  const chosen = owed.find((o) => o.invoiceId === data.invoiceId);
+  if (chosen && owed.some((o) => o.termStart < chosen.termStart)) {
+    const result = await recordTermPayment({
+      studentId: invoice.studentId,
+      amount: data.amount,
+      method: data.method,
+      reference: data.reference,
+      note: data.note,
+    });
+    if (!result.ok) throw new Error(result.error);
+    const first = result.receipts[0];
+    return { payment: { id: first.paymentId }, receiptNo: first.receiptNo, newStatus: first.status };
+  }
+
   const payAmount = new Decimal(data.amount);
   const newPaid = new Decimal(invoice.amountPaid).plus(payAmount);
   const total = new Decimal(invoice.amount);
@@ -395,6 +412,200 @@ export async function recordPayment(data: {
   revalidatePath("/dashboard/fees");
   revalidatePath("/dashboard");
   return { payment, receiptNo, newStatus };
+}
+
+// ─────────────────────────────────────────────
+// TERM PAYMENT: one amount per student, shared across unpaid fees, oldest term first
+// ─────────────────────────────────────────────
+
+async function owedItems(client: Prisma.TransactionClient, studentId: string) {
+  const rows = await client.invoice.findMany({
+    where: { studentId, status: { not: "WAIVED" } },
+    include: { term: true },
+  });
+  return rows
+    .map((r) => ({
+      invoiceId: r.id,
+      label: `${r.term?.name ?? "Earlier fee"}: ${r.description || r.number}`,
+      termStart: r.term?.startDate.toISOString() ?? "",
+      issuedAt: r.issuedAt.toISOString(),
+      balance: Number(r.amount) - Number(r.amountPaid),
+      amount: Number(r.amount),
+      amountPaid: Number(r.amountPaid),
+    }))
+    .filter((r) => r.balance > 0);
+}
+
+export async function recordTermPayment(data: {
+  studentId: string;
+  amount: number;
+  method: PaymentMethod;
+  reference?: string;
+  note?: string;
+}) {
+  const session = await auth();
+  if (!session?.user || !["ADMIN", "ACCOUNTANT"].includes(session.user.role)) {
+    throw new Error("Unauthorized");
+  }
+  const userId = session.user.id;
+  if (!Number.isFinite(data.amount) || data.amount <= 0) {
+    return { ok: false as const, error: "Please enter the amount paid." };
+  }
+
+  let outcome;
+  try {
+    outcome = await db.$transaction(
+      async (tx) => {
+        // Stops a double click or retry from recording the same money twice
+        const recent = await tx.payment.aggregate({
+          where: {
+            invoice: { studentId: data.studentId },
+            receivedById: userId,
+            paidAt: { gte: new Date(Date.now() - 60 * 1000) },
+          },
+          _sum: { amount: true },
+        });
+        if (Number(recent._sum.amount ?? 0) === data.amount) {
+          return { ok: false as const, error: "This same payment was just recorded. Check the receipts before trying again." };
+        }
+
+        const owed = await owedItems(tx, data.studentId);
+        const totalOwed = owed.reduce((sum, o) => sum + o.balance, 0);
+        const { parts, extra } = allocatePayment(owed, data.amount);
+        if (extra > 0) {
+          return {
+            ok: false as const,
+            error: `That is more than the total owing (₦${totalOwed.toLocaleString("en-NG")}). Nothing was recorded.`,
+          };
+        }
+
+        const year = new Date().getFullYear();
+        const prefix = `RCP-${year}-`;
+        const last = await tx.payment.findFirst({
+          where: { receiptNo: { startsWith: prefix } },
+          orderBy: { receiptNo: "desc" },
+          select: { receiptNo: true },
+        });
+        let sequence = Math.max(
+          await tx.payment.count(),
+          last ? parseInt(last.receiptNo.slice(prefix.length), 10) || 0 : 0
+        );
+
+        const receipts: { paymentId: string; receiptNo: string; label: string; amount: number; status: InvoiceStatus }[] = [];
+        for (const { item, pay } of parts) {
+          sequence += 1;
+          const receiptNo = `${prefix}${String(sequence).padStart(5, "0")}`;
+          const payment = await tx.payment.create({
+            data: {
+              invoiceId: item.invoiceId,
+              receiptNo,
+              amount: new Decimal(pay),
+              method: data.method,
+              reference: data.reference || null,
+              note: data.note || null,
+              receivedById: userId,
+            },
+          });
+          const newPaid = new Decimal(item.amountPaid).plus(pay);
+          const status: InvoiceStatus = newPaid.greaterThanOrEqualTo(item.amount) ? "PAID" : "PARTIALLY_PAID";
+          await tx.invoice.update({ where: { id: item.invoiceId }, data: { amountPaid: newPaid, status } });
+          receipts.push({ paymentId: payment.id, receiptNo, label: item.label, amount: pay, status });
+        }
+
+        return { ok: true as const, receipts, balance: totalOwed - data.amount };
+      },
+      { isolationLevel: "Serializable", timeout: 20000 }
+    );
+  } catch (error) {
+    console.error("[term-payment] failed", error);
+    return { ok: false as const, error: "The payment could not be recorded. Nothing was saved. Please try again." };
+  }
+
+  if (!outcome.ok) return outcome;
+
+  // Alerts must never undo a saved payment
+  try {
+    await sendTermPaymentAlerts(data.studentId, data.amount, outcome.receipts[0].receiptNo, outcome.balance);
+  } catch (error) {
+    console.error("[term-payment] alerts failed", error);
+  }
+
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard/fees/terms");
+  revalidatePath("/dashboard");
+  return outcome;
+}
+
+async function sendTermPaymentAlerts(studentId: string, amount: number, receiptNo: string, balance: number) {
+  const student = await db.student.findUnique({
+    where: { id: studentId },
+    include: { guardians: { include: { parent: { include: { user: true } } } } },
+  });
+  if (!student) return;
+
+  const { notifyPayment, sendSms, normalizeNgPhone } = await import("@/lib/notify");
+  const studentName = `${student.firstName} ${student.lastName}`;
+  const amountStr = `₦${amount.toLocaleString()}`;
+  const balanceStr = `₦${balance.toLocaleString()}`;
+
+  const settings = await db.schoolSettings.findFirst({ select: { smsOnPayment: true } });
+  const phone = normalizeNgPhone(student.parentPhone);
+  if (settings?.smsOnPayment && phone) {
+    const plain = (n: number) => "N" + Math.round(n).toLocaleString("en-NG");
+    const linked = student.guardians.find((g) => normalizeNgPhone(g.parent.user.phone) === phone);
+    await sendSms({
+      to: phone,
+      message: `Glory Schools: payment of ${plain(amount)} received for ${student.firstName}. Receipt ${receiptNo}. Balance: ${plain(balance)}.`,
+      category: "SCHOOL_FEES",
+      userId: linked?.parent.userId,
+    });
+  }
+
+  for (const g of student.guardians) {
+    await db.notification.create({
+      data: {
+        userId: g.parent.userId,
+        type: "PAYMENT_RECEIVED",
+        title: `Payment received — ${receiptNo}`,
+        message: `Payment of ${amountStr} received for ${studentName}. New balance: ${balanceStr}`,
+        link: "/dashboard/my-children",
+      },
+    });
+    notifyPayment({
+      recipientEmail: g.parent.user.email,
+      recipientUserId: g.parent.userId,
+      recipientPhone: null,
+      studentName,
+      amount: amountStr,
+      receiptNo,
+      balance: balanceStr,
+    }).catch(() => {});
+  }
+
+  const admins = await db.user.findMany({
+    where: { role: "ADMIN", isActive: true },
+    select: { id: true, email: true, phone: true },
+  });
+  for (const admin of admins) {
+    await db.notification.create({
+      data: {
+        userId: admin.id,
+        type: "PAYMENT_RECEIVED",
+        title: `Payment received — ${receiptNo}`,
+        message: `${studentName} paid ${amountStr}. Total still owing: ${balanceStr}`,
+        link: "/dashboard/fees/terms",
+      },
+    });
+    notifyPayment({
+      recipientEmail: admin.email,
+      recipientPhone: admin.phone,
+      recipientUserId: admin.id,
+      studentName,
+      amount: amountStr,
+      receiptNo,
+      balance: balanceStr,
+    }).catch(() => {});
+  }
 }
 
 // ─────────────────────────────────────────────
