@@ -62,7 +62,7 @@ const termTone = [
 
 export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: Row[]; isAdmin: boolean }) {
   const router = useRouter();
-  const [termId, setTermId] = useState((terms.find((t) => t.active) ?? terms[0])?.id ?? "");
+  const [termId, setTermId] = useState((terms.find((t) => /second/i.test(t.name)) ?? terms.find((t) => t.active) ?? terms[0])?.id ?? "");
   const [search, setSearch] = useState("");
   const [cls, setCls] = useState("");
   const [owingOnly, setOwingOnly] = useState(true);
@@ -208,28 +208,19 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
         </div>
       </section>
 
-      <section className="rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-2xl border border-blue-100 bg-gradient-to-r from-white to-blue-50/70 p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-bold text-slate-900">Academic term view</h3>
-            <p className="text-xs text-muted-foreground">Choose the active billing term to update the current-fee and collection columns.</p>
+            <h3 className="font-bold text-slate-900">Current billing term</h3>
+            <p className="mt-1 text-xs text-slate-600">Second Term opens automatically. Change only when you need to review another term.</p>
           </div>
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{shown.length} students shown</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {terms.map((t, index) => {
-            const tone = termTone[index % termTone.length];
-            const active = t.id === term.id;
-            return (
-              <button key={t.id} type="button" aria-pressed={active}
-                onClick={() => { setTermId(t.id); setStudentId(""); setDone([]); setError(""); }}
-                className={cn("rounded-xl border px-2 py-3 text-center text-sm font-semibold transition-all sm:px-4", active ? `${tone.active} ring-2 shadow-sm` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50")}>
-                <span className={cn("mx-auto mb-1 block h-2 w-2 rounded-full", tone.dot)} />
-                {t.name}
-                {t.active && <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide opacity-70">Active term</span>}
-              </button>
-            );
-          })}
+          <label className="flex min-w-56 items-center gap-3 rounded-xl border border-blue-200 bg-white px-3 py-2 shadow-sm">
+            <span className="whitespace-nowrap text-xs font-semibold text-slate-600">View term</span>
+            <select aria-label="Billing term" className="h-9 min-w-0 flex-1 bg-transparent text-sm font-bold text-blue-950 outline-none" value={termId} onChange={(e) => { setTermId(e.target.value); setStudentId(""); setDone([]); setError(""); }}>
+              {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <ChevronDown className="h-4 w-4 shrink-0 text-blue-700" />
+          </label>
         </div>
       </section>
 
