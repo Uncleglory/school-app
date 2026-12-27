@@ -76,7 +76,8 @@ function scoreSummary(grid: Grid, values: Record<string, string>) {
 }
 
 export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOption[]; classes: SchoolClass[] }) {
-  const activeExam = exams[0] ?? null;
+  const [sessionId, setSessionId] = useState((exams.find((item) => item.resultCount > 0) ?? exams[0])?.id ?? "");
+  const activeExam = exams.find((item) => item.id === sessionId) ?? null;
   const orderedClasses = useMemo(() => [...classes].sort(classSort), [classes]);
   const [entries, setEntries] = useState<ClassEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -198,8 +199,11 @@ export function AutomaticClassResultsClient({ exams, classes }: { exams: ExamOpt
             <p className="mt-2 text-sm text-blue-100/80">All classes in one continuous register. Enter marks class by class; analysis follows after the final class.</p>
           </div>
           <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3">
-            <p className="text-xs text-blue-100/70">Automatically selected session</p>
-            <p className="font-semibold">{activeExam ? `${activeExam.year ?? ""}${activeExam.year && activeExam.term ? " · " : ""}${activeExam.term ?? activeExam.name}` : "No examination session"}</p>
+            <p className="text-xs text-blue-100/70">Term shown</p>
+            {activeExam ? <select aria-label="Result term" value={sessionId} className="mt-1 rounded-md bg-white px-2 py-1.5 text-sm font-semibold text-slate-900" onChange={(event) => {
+              if (hasUnsavedChanges && !window.confirm("You have unsaved scores. Change term and lose them?")) return;
+              setEntries([]); setLoading(true); setSessionId(event.target.value);
+            }}>{exams.map((item) => <option key={item.id} value={item.id}>{`${item.year ?? ""} ${item.term ?? item.name}${item.resultCount ? "" : " (no marks yet)"}`}</option>)}</select> : <p className="font-semibold">No examination session</p>}
           </div>
         </div>
       </section>

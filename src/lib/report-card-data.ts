@@ -61,7 +61,7 @@ export async function loadReportCardData(opts: {
   to?: string;
 }): Promise<ReportCardData> {
   // No sign-in check here on purpose: callers (admin action, parent portal) check access themselves.
-  const [terms, classesRaw, school] = await Promise.all([
+  const [terms, classesRaw, school, markedTerm] = await Promise.all([
     db.term.findMany({
       include: { academicYear: { select: { name: true, startDate: true } } },
       orderBy: [{ academicYear: { startDate: "desc" } }, { startDate: "asc" }],
@@ -70,6 +70,12 @@ export async function loadReportCardData(opts: {
       select: { id: true, name: true },
     }),
     getSchoolSettings(),
+    // The newest term that actually has marks, so a new empty term is not opened first.
+    db.term.findFirst({
+      where: { exams: { some: { results: { some: {} } } } },
+      orderBy: { startDate: "desc" },
+      select: { id: true },
+    }),
   ]);
 
   const classes = (classesRaw as Array<{ id: string; name: string }>).sort(
@@ -78,7 +84,7 @@ export async function loadReportCardData(opts: {
   );
   type TermSummary = { id: string; name: string; isActive: boolean; academicYear: { name: string } };
   const termRows = terms as TermSummary[];
-  const termRow = termRows.find((t: TermSummary) => t.id === opts.termId) ?? termRows.find((t: TermSummary) => t.isActive) ?? termRows[0] ?? null;
+  const termRow = termRows.find((t: TermSummary) => t.id === opts.termId) ?? termRows.find((t: TermSummary) => t.id === markedTerm?.id) ?? termRows.find((t: TermSummary) => t.isActive) ?? termRows[0] ?? null;
   const termList = termRows.map((t: TermSummary) => ({ id: t.id, name: t.name, sessionName: t.academicYear.name }));
   const term = termRow
     ? { id: termRow.id, name: termRow.name, sessionName: termRow.academicYear.name }

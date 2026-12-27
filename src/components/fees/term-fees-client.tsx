@@ -4,22 +4,19 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { adminDeleteInvoice, adminUpdateInvoice, recordTermPayment } from "@/server/actions/fees";
-import { allocatePayment, oldestFirst } from "@/lib/term-fees";
+import { allocatePayment, oldestFirst, registerRow } from "@/lib/term-fees";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CheckCircle2,
-  ChevronDown,
   CreditCard,
   GraduationCap,
   Search,
-  Sparkles,
   Users,
-  Wallet,
 } from "lucide-react";
 
-type Term = { id: string; name: string; start: string; active: boolean };
+type Term = { id: string; name: string; start: string; end: string; active: boolean };
 type Row = {
   invoiceId: string;
   studentId: string;
@@ -35,6 +32,7 @@ type Row = {
   amount: number;
   paid: number;
   waived: boolean;
+  payments: { amount: number; paidAt: string }[];
 };
 type Receipt = { paymentId: string; receiptNo: string; label: string; amount: number };
 type StudentSummary = {
@@ -54,18 +52,13 @@ type StudentSummary = {
 
 const owing = (r: Row) => (r.waived ? 0 : Math.max(0, r.amount - r.paid));
 const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((a, r) => a + f(r), 0);
-const termTone = [
-  { head: "bg-sky-50 text-sky-900", cell: "bg-sky-50/60 text-sky-900", dot: "bg-sky-500", active: "border-sky-300 bg-sky-50 text-sky-900 ring-sky-100" },
-  { head: "bg-violet-50 text-violet-900", cell: "bg-violet-50/60 text-violet-900", dot: "bg-violet-500", active: "border-violet-300 bg-violet-50 text-violet-900 ring-violet-100" },
-  { head: "bg-amber-50 text-amber-950", cell: "bg-amber-50/70 text-amber-950", dot: "bg-amber-500", active: "border-amber-300 bg-amber-50 text-amber-950 ring-amber-100" },
-];
 
 export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: Row[]; isAdmin: boolean }) {
   const router = useRouter();
   const [termId, setTermId] = useState((terms.find((t) => /second/i.test(t.name)) ?? terms.find((t) => t.active) ?? terms[0])?.id ?? "");
   const [search, setSearch] = useState("");
   const [cls, setCls] = useState("");
-  const [owingOnly, setOwingOnly] = useState(true);
+  const [owingOnly, setOwingOnly] = useState(false);
   const [studentId, setStudentId] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("CASH");
@@ -115,13 +108,18 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
     `${s.name} ${s.admissionNo}`.toLowerCase().includes(search.toLowerCase())
   );
   const selected = students.find((s) => s.id === studentId) ?? null;
-  const totals = students.reduce((acc, s) => ({
-    billed: acc.billed + s.currentBilled,
-    paid: acc.paid + s.currentPaid,
-    owing: acc.owing + s.totalOwing,
-    debtors: acc.debtors + (s.totalOwing > 0 ? 1 : 0),
-  }), { billed: 0, paid: 0, owing: 0, debtors: 0 });
-  const currentCollection = totals.billed > 0 ? Math.min(100, totals.paid / totals.billed * 100) : 0;
+
+  const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
+  const hasFee = rows.some((r) => r.termId === termId && !r.waived);
+  const columns = ([
+    { key: "broughtForward", label: "Owing from last term", tone: "font-semibold text-rose-800" },
+    ...(hasFee ? [{ key: "fee", label: "This term fee", tone: "" } as const] : []),
+    { key: "first", label: "1st instalment", tone: "" },
+    { key: "second", label: "2nd instalment", tone: "" },
+    { key: "third", label: "3rd instalment", tone: "" },
+    { key: "total", label: "Total paid", tone: "font-bold text-emerald-800" },
+    { key: "balance", label: "Balance", tone: "font-bold text-rose-800" },
+  ] as const);
 
   function plan(list: Row[]) {
     const items = oldestFirst(list.filter((r) => owing(r) > 0).map((r) => ({ ...r, balance: owing(r) })));
@@ -158,104 +156,14 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
   if (!term) return <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No term has been set up yet.</p>;
 
   const paymentPlan = selected ? plan(selected.list) : null;
-  const currentTermIndex = orderedTerms.findIndex((t) => t.id === term.id);
-  const previousTerm = currentTermIndex > 0 ? orderedTerms[currentTermIndex - 1] : null;
-  const previousTermRows = previousTerm ? rows.filter((r) => r.termId === previousTerm.id) : [];
-  const previousTermBilled = sum(previousTermRows, (r) => r.waived ? 0 : r.amount);
-  const previousTermPaid = sum(previousTermRows, (r) => r.waived ? 0 : r.paid);
-  const previousTermOwing = sum(previousTermRows, owing);
-
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-5 text-white shadow-xl sm:p-7">
-        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
-        <div className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-amber-400/10 blur-2xl" />
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200">
-              <Sparkles className="h-3.5 w-3.5" /> Glory Schools · Finance office
-            </div>
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Term Fees &amp; Outstanding Balances</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">
-              A complete student-by-student view of first, second and third term balances, current term billing and payments.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 text-amber-200 shadow-inner">
-            <Wallet className="h-7 w-7" />
-          </div>
-        </div>
-        <div className="relative mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <p className="text-xs font-medium text-blue-100">Current term · billed</p>
-            <p className="mt-2 text-xl font-bold tabular-nums sm:text-2xl">{formatCurrency(totals.billed)}</p>
-            <p className="mt-1 text-[11px] text-blue-200">{term.name} fee charges</p>
-          </div>
-          <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-4">
-            <p className="text-xs font-medium text-emerald-100">Collected this term</p>
-            <p className="mt-2 text-xl font-bold tabular-nums text-emerald-200 sm:text-2xl">{formatCurrency(totals.paid)}</p>
-            <p className="mt-1 text-[11px] text-emerald-100/80">{currentCollection.toFixed(1)}% of current billing</p>
-          </div>
-          <div className="rounded-2xl border border-rose-300/20 bg-rose-400/10 p-4">
-            <p className="text-xs font-medium text-rose-100">Total outstanding</p>
-            <p className="mt-2 text-xl font-bold tabular-nums text-rose-200 sm:text-2xl">{formatCurrency(totals.owing)}</p>
-            <p className="mt-1 text-[11px] text-rose-100/80">Across all recorded terms</p>
-          </div>
-          <div className="rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4">
-            <p className="text-xs font-medium text-amber-100">Students with balances</p>
-            <p className="mt-2 text-xl font-bold tabular-nums text-amber-200 sm:text-2xl">{totals.debtors}</p>
-            <p className="mt-1 text-[11px] text-amber-100/80">Require fee follow-up</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-blue-100 bg-gradient-to-r from-white to-blue-50/70 p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-bold text-slate-900">Current billing term</h3>
-            <p className="mt-1 text-xs text-slate-600">Second Term opens automatically. Change only when you need to review another term.</p>
-          </div>
-          <label className="flex min-w-56 items-center gap-3 rounded-xl border border-blue-200 bg-white px-3 py-2 shadow-sm">
-            <span className="whitespace-nowrap text-xs font-semibold text-slate-600">View term</span>
-            <select aria-label="Billing term" className="h-9 min-w-0 flex-1 bg-transparent text-sm font-bold text-blue-950 outline-none" value={termId} onChange={(e) => { setTermId(e.target.value); setStudentId(""); setDone([]); setError(""); }}>
-              {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-            <ChevronDown className="h-4 w-4 shrink-0 text-blue-700" />
-          </label>
-        </div>
-      </section>
-
-      {previousTerm && (
-        <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
-          <div className="border-b border-violet-100 bg-violet-50/70 px-4 py-3">
-            <h3 className="font-bold text-violet-950">Opening account carried from {previousTerm.name}</h3>
-            <p className="mt-1 text-xs text-violet-800">The original previous-term charges and payments remain intact. Only the unpaid balance carries forward; no duplicate invoice is created.</p>
-          </div>
-          <div className="grid grid-cols-3 divide-x divide-violet-100">
-            <div className="p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Previous fee billed</p><p className="mt-1 text-sm font-extrabold tabular-nums text-slate-900 sm:text-xl">{formatCurrency(previousTermBilled)}</p></div>
-            <div className="p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Previous paid</p><p className="mt-1 text-sm font-extrabold tabular-nums text-emerald-800 sm:text-xl">{formatCurrency(previousTermPaid)}</p></div>
-            <div className="bg-rose-50/60 p-3 sm:p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">Opening balance</p><p className="mt-1 text-sm font-extrabold tabular-nums text-rose-900 sm:text-xl">{formatCurrency(previousTermOwing)}</p></div>
-          </div>
-        </section>
-      )}
-
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">{orderedTerms[0]?.name ?? "First term"} · owing</p>
-          <p className="mt-2 text-xl font-extrabold tabular-nums text-sky-950">{formatCurrency(students.reduce((n, s) => n + (s.termOwing[0] ?? 0), 0))}</p>
-        </div>
-        <div className="rounded-2xl border border-violet-200 bg-violet-50/80 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-violet-800">{orderedTerms[1]?.name ?? "Second term"} · owing</p>
-          <p className="mt-2 text-xl font-extrabold tabular-nums text-violet-950">{formatCurrency(students.reduce((n, s) => n + (s.termOwing[1] ?? 0), 0))}</p>
-        </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">{orderedTerms[2]?.name ?? "Third term"} · owing</p>
-          <p className="mt-2 text-xl font-extrabold tabular-nums text-amber-950">{formatCurrency(students.reduce((n, s) => n + (s.termOwing[2] ?? 0), 0))}</p>
-        </div>
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-800">Earlier / other terms</p>
-          <p className="mt-2 text-xl font-extrabold tabular-nums text-rose-950">{formatCurrency(students.reduce((n, s) => n + s.otherOwing, 0))}</p>
-        </div>
-      </section>
+      <label className="flex items-center gap-3 rounded-xl border border-blue-200 bg-white px-3 py-2">
+        <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Term</span>
+        <select aria-label="Billing term" className="h-9 min-w-0 flex-1 bg-transparent text-sm font-bold text-blue-950 outline-none" value={termId} onChange={(e) => { setTermId(e.target.value); setStudentId(""); setDone([]); setError(""); }}>
+          {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
 
       {!rows.some((r) => r.termId === term.id) && (
         <p className="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
@@ -291,73 +199,33 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           </div>
         </div>
 
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[1260px] border-collapse text-sm">
+        <div className="max-h-[70vh] overflow-auto">
+          <table className="w-full min-w-max border-separate border-spacing-0 text-xs sm:text-sm">
             <thead>
-              <tr className="border-b text-[11px] uppercase tracking-wide">
-                <th className="sticky left-0 z-20 bg-slate-100 px-4 py-3 text-left text-slate-600">Student</th>
-                <th className="bg-slate-100 px-3 py-3 text-left text-slate-600">Class</th>
-                {orderedTerms.map((t, i) => <th key={t.id} className={cn("px-3 py-3 text-right", termTone[i % termTone.length].head)}>{t.name}<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Owing</span></th>)}
-                <th className="bg-rose-50/70 px-3 py-3 text-right text-rose-900">Prior / other<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Owing</span></th>
-                <th className="bg-blue-50 px-3 py-3 text-right text-blue-950">{term.name}<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">Fee billed</span></th>
-                <th className="bg-emerald-50 px-3 py-3 text-right text-emerald-950">Paid<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">This term</span></th>
-                <th className="bg-rose-50 px-4 py-3 text-right text-rose-950">Total owing<span className="mt-0.5 block text-[10px] font-medium normal-case tracking-normal opacity-70">All terms</span></th>
+              <tr>
+                <th className="sticky left-0 top-0 z-30 border-b bg-slate-100 px-2 py-2 text-left">Student</th>
+                {columns.map((c) => <th key={c.key} className="sticky top-0 z-20 border-b border-l bg-slate-100 px-2 py-2 text-right">{c.label}</th>)}
               </tr>
             </thead>
             <tbody>
-              {shown.map((s) => {
-                const open = s.id === studentId;
-                return (
-                  <tr key={s.id} onClick={() => selectStudent(s.id)} className={cn("cursor-pointer border-b transition-colors hover:bg-blue-50/60", open && "bg-blue-50/70")}>
-                    <td className="sticky left-0 z-10 bg-white px-4 py-3.5 text-left group-hover:bg-blue-50">
-                      <div className="flex items-center gap-2">
-                        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold", open ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600")}>{s.name.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
-                        <span className="min-w-0"><span className="block font-semibold text-slate-900">{s.name}</span><span className="block text-[11px] text-slate-500">{s.admissionNo}</span></span>
-                        <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />
-                      </div>
-                    </td>
-                    <td className="bg-white px-3 py-3.5 text-slate-600">{s.className}</td>
-                    {orderedTerms.map((t, i) => <td key={t.id} className={cn("px-3 py-3.5 text-right font-semibold tabular-nums", termTone[i % termTone.length].cell)}>{formatCurrency(s.termOwing[i] ?? 0)}</td>)}
-                    <td className="bg-rose-50/50 px-3 py-3.5 text-right font-semibold tabular-nums text-rose-800">{formatCurrency(s.otherOwing)}</td>
-                    <td className="bg-blue-50/60 px-3 py-3.5 text-right font-semibold tabular-nums text-blue-950">{s.currentBilled > 0 ? formatCurrency(s.currentBilled) : "—"}</td>
-                    <td className="bg-emerald-50/60 px-3 py-3.5 text-right font-semibold tabular-nums text-emerald-800">{s.currentPaid > 0 ? formatCurrency(s.currentPaid) : "—"}</td>
-                    <td className="bg-rose-50/70 px-4 py-3.5 text-right font-extrabold tabular-nums text-rose-800">{formatCurrency(s.totalOwing)}</td>
-                  </tr>
-                );
-              })}
-              {shown.length === 0 && <tr><td colSpan={orderedTerms.length + 6} className="px-4 py-12 text-center text-sm text-slate-500">No student fee records match these filters.</td></tr>}
+              {register.map(({ s, r }) => (
+                <tr key={s.id} onClick={() => selectStudent(s.id)} className="cursor-pointer">
+                  <td className={cn("sticky left-0 z-10 w-36 max-w-36 border-b px-2 py-2", s.id === studentId ? "bg-blue-100" : "bg-white")}>
+                    <button type="button" className="text-left font-semibold leading-tight text-slate-900">{s.name}</button>
+                    <span className="block text-[10px] text-slate-500">{s.className}{s.waived ? " · Scholarship" : ""}</span>
+                  </td>
+                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-2 py-2 text-right tabular-nums", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? formatCurrency(r[c.key]) : "—"}</td>)}
+                </tr>
+              ))}
+              {register.length === 0 && <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
             </tbody>
-            <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-sm font-bold">
-              <tr>
-                <td className="px-4 py-3" colSpan={2}>Visible register totals</td>
-                {orderedTerms.map((t, i) => <td key={t.id} className={cn("px-3 py-3 text-right tabular-nums", termTone[i % termTone.length].cell)}>{formatCurrency(shown.reduce((n, s) => n + (s.termOwing[i] ?? 0), 0))}</td>)}
-                <td className="bg-rose-50 px-3 py-3 text-right tabular-nums text-rose-900">{formatCurrency(shown.reduce((n, s) => n + s.otherOwing, 0))}</td>
-                <td className="bg-blue-50 px-3 py-3 text-right tabular-nums text-blue-950">{formatCurrency(shown.reduce((n, s) => n + s.currentBilled, 0))}</td>
-                <td className="bg-emerald-50 px-3 py-3 text-right tabular-nums text-emerald-800">{formatCurrency(shown.reduce((n, s) => n + s.currentPaid, 0))}</td>
-                <td className="bg-rose-50 px-4 py-3 text-right tabular-nums text-rose-900">{formatCurrency(shown.reduce((n, s) => n + s.totalOwing, 0))}</td>
+            <tfoot>
+              <tr className="font-bold">
+                <td className="sticky bottom-0 left-0 z-30 border-t bg-slate-100 px-2 py-2">Total</td>
+                {columns.map((c) => <td key={c.key} className="sticky bottom-0 z-20 border-l border-t bg-slate-100 px-2 py-2 text-right tabular-nums">{formatCurrency(register.reduce((n, x) => n + x.r[c.key], 0))}</td>)}
               </tr>
             </tfoot>
           </table>
-        </div>
-
-        <div className="divide-y md:hidden">
-          {shown.map((s) => {
-            const open = s.id === studentId;
-            return (
-              <button key={s.id} type="button" onClick={() => selectStudent(s.id)} aria-expanded={open} className={cn("block w-full p-4 text-left transition-colors", open ? "bg-blue-50" : "bg-white hover:bg-slate-50")}>
-                <span className="flex items-start justify-between gap-3">
-                  <span><span className="block font-semibold text-slate-950">{s.name}</span><span className="mt-0.5 block text-xs text-slate-500">{s.className} · {s.admissionNo}</span></span>
-                  <span className="text-right"><span className="block text-[10px] font-semibold uppercase tracking-wide text-rose-700">Total owing</span><span className="block font-bold tabular-nums text-rose-800">{formatCurrency(s.totalOwing)}</span></span>
-                </span>
-                <span className="mt-3 grid grid-cols-3 gap-2">
-                  {orderedTerms.map((t, i) => <span key={t.id} className={cn("rounded-lg px-2 py-2", termTone[i % termTone.length].cell)}><span className="block text-[10px] font-semibold">{t.name}</span><span className="mt-1 block text-xs font-bold tabular-nums">{formatCurrency(s.termOwing[i] ?? 0)}</span></span>)}
-                </span>
-                {s.otherOwing > 0 && <span className="mt-2 block rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">Prior / other terms owing: {formatCurrency(s.otherOwing)}</span>}
-                <span className="mt-2 flex items-center justify-between text-xs"><span className="text-blue-800">{term.name} fee: {formatCurrency(s.currentBilled)}</span><span className="font-semibold text-emerald-700">Paid: {formatCurrency(s.currentPaid)}</span><ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} /></span>
-              </button>
-            );
-          })}
-          {shown.length === 0 && <p className="px-4 py-12 text-center text-sm text-slate-500">No student fee records match these filters.</p>}
         </div>
       </section>
 
