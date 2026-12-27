@@ -12,7 +12,9 @@ import {
   CheckCircle2,
   CreditCard,
   GraduationCap,
+  Pencil,
   Search,
+  Trash2,
 } from "lucide-react";
 
 type Term = { id: string; name: string; start: string; end: string; active: boolean };
@@ -107,6 +109,37 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
     `${s.name} ${s.admissionNo}`.toLowerCase().includes(search.toLowerCase())
   );
   const selected = students.find((s) => s.id === studentId) ?? null;
+
+  // Admin row buttons work on the school fee of the term being viewed.
+  const termInvoice = (list: Row[]) =>
+    list.filter((r) => r.termId === termId).sort((a, b) => b.amount - a.amount)[0];
+
+  function editRow(id: string, invoice: Row) {
+    setStudentId(id);
+    setDone([]);
+    setError("");
+    setAdminMessage("");
+    setEditingInvoice(invoice.invoiceId);
+    setEditDraft({ description: invoice.description ?? invoice.termName, amount: String(invoice.amount), issuedAt: invoice.issuedAt.slice(0, 10), dueDate: invoice.dueDate.slice(0, 10) });
+    window.setTimeout(() => document.getElementById("fee-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+  }
+
+  async function deleteRow(name: string, invoice: Row) {
+    if (invoice.paid > 0 || invoice.waived) {
+      window.alert("This fee has a payment or scholarship on it, so it cannot be deleted. Use Edit instead.");
+      return;
+    }
+    if (!window.confirm(`Delete ${invoice.termName} fee of ${formatCurrency(invoice.amount)} for ${name}?`)) return;
+    setAdminBusy(true);
+    try {
+      await adminDeleteInvoice(invoice.invoiceId);
+      router.refresh();
+    } catch {
+      window.alert("Could not delete this fee record.");
+    } finally {
+      setAdminBusy(false);
+    }
+  }
 
   const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
   const hasFee = rows.some((r) => r.termId === termId && !r.waived);
@@ -204,6 +237,10 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                   <td className={cn("border-b px-1 py-1", s.id === studentId ? "bg-blue-100" : "bg-white")}>
                     <button type="button" className="block w-full break-words text-left font-semibold text-slate-900">{s.name}</button>
                     <span className="block text-[9px] text-slate-500">{s.className}{s.waived ? " · Sch." : ""}</span>
+                    {isAdmin && termInvoice(s.list) && <span className="mt-1 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" aria-label={`Edit fee for ${s.name}`} title="Edit" className="rounded border border-blue-200 bg-blue-50 p-1 text-blue-700" onClick={() => editRow(s.id, termInvoice(s.list))}><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" aria-label={`Delete fee for ${s.name}`} title="Delete" disabled={adminBusy} className="rounded border border-rose-200 bg-rose-50 p-1 text-rose-700 disabled:opacity-50" onClick={() => deleteRow(s.name, termInvoice(s.list))}><Trash2 className="h-3.5 w-3.5" /></button>
+                    </span>}
                   </td>
                   {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? r[c.key].toLocaleString("en-NG") : "—"}</td>)}
                 </tr>
@@ -232,7 +269,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
               const canDelete = invoice.paid <= 0 && !invoice.waived;
               return <div key={invoice.invoiceId} className="p-4">
                 {isEditing ? (
-                  <form className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 sm:grid-cols-2" onSubmit={async (e) => {
+                  <form id="fee-edit" className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 sm:grid-cols-2" onSubmit={async (e) => {
                     e.preventDefault(); setAdminBusy(true); setAdminMessage("");
                     try {
                       await adminUpdateInvoice({ invoiceId: invoice.invoiceId, description: editDraft.description, amount: Number(editDraft.amount), issuedAt: editDraft.issuedAt, dueDate: editDraft.dueDate });
