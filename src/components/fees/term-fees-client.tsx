@@ -12,7 +12,9 @@ import {
   CheckCircle2,
   CreditCard,
   GraduationCap,
+  Pencil,
   Search,
+  Trash2,
 } from "lucide-react";
 
 type Term = { id: string; name: string; start: string; end: string; active: boolean };
@@ -108,6 +110,37 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
   );
   const selected = students.find((s) => s.id === studentId) ?? null;
 
+  // Admin row buttons work on the school fee of the term being viewed.
+  const termInvoice = (list: Row[]) =>
+    list.filter((r) => r.termId === termId).sort((a, b) => b.amount - a.amount)[0];
+
+  function editRow(id: string, invoice: Row) {
+    setStudentId(id);
+    setDone([]);
+    setError("");
+    setAdminMessage("");
+    setEditingInvoice(invoice.invoiceId);
+    setEditDraft({ description: invoice.description ?? invoice.termName, amount: String(invoice.amount), issuedAt: invoice.issuedAt.slice(0, 10), dueDate: invoice.dueDate.slice(0, 10) });
+    window.setTimeout(() => document.getElementById("fee-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+  }
+
+  async function deleteRow(name: string, invoice: Row) {
+    if (invoice.paid > 0 || invoice.waived) {
+      window.alert("This fee has a payment or scholarship on it, so it cannot be deleted. Use Edit instead.");
+      return;
+    }
+    if (!window.confirm(`Delete ${invoice.termName} fee of ${formatCurrency(invoice.amount)} for ${name}?`)) return;
+    setAdminBusy(true);
+    try {
+      await adminDeleteInvoice(invoice.invoiceId);
+      router.refresh();
+    } catch {
+      window.alert("Could not delete this fee record.");
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
   const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
   const hasFee = rows.some((r) => r.termId === termId && !r.waived);
   const columns = ([
@@ -196,6 +229,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
               <tr>
                 <th className="sticky top-0 z-20 w-[25%] border-b bg-slate-100 px-1 py-1 text-left">Student</th>
                 {columns.map((c) => <th key={c.key} title={c.label} className="sticky top-0 z-20 border-b border-l bg-slate-100 px-0.5 py-1 text-right">{c.short}</th>)}
+                {isAdmin && <th title="Edit or delete" className="sticky top-0 z-20 w-8 border-b border-l bg-slate-100 py-1 sm:w-20"><span className="sr-only">Edit or delete</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -206,9 +240,15 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                     <span className="block text-[9px] text-slate-500">{s.className}{s.waived ? " · Sch." : ""}</span>
                   </td>
                   {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? r[c.key].toLocaleString("en-NG") : "—"}</td>)}
+                  {isAdmin && <td className={cn("border-b border-l px-0.5 py-1", s.id === studentId && "bg-blue-50")} onClick={(e) => e.stopPropagation()}>
+                    {termInvoice(s.list) && <span className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center">
+                      <button type="button" aria-label={`Edit fee for ${s.name}`} title="Edit" className="rounded border border-blue-200 bg-blue-50 p-1 text-blue-700" onClick={() => editRow(s.id, termInvoice(s.list))}><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" aria-label={`Delete fee for ${s.name}`} title="Delete" disabled={adminBusy} className="rounded border border-rose-200 bg-rose-50 p-1 text-rose-700 disabled:opacity-50" onClick={() => deleteRow(s.name, termInvoice(s.list))}><Trash2 className="h-3.5 w-3.5" /></button>
+                    </span>}
+                  </td>}
                 </tr>
               ))}
-              {register.length === 0 && <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
+              {register.length === 0 && <tr><td colSpan={columns.length + (isAdmin ? 2 : 1)} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -232,7 +272,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
               const canDelete = invoice.paid <= 0 && !invoice.waived;
               return <div key={invoice.invoiceId} className="p-4">
                 {isEditing ? (
-                  <form className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 sm:grid-cols-2" onSubmit={async (e) => {
+                  <form id="fee-edit" className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 sm:grid-cols-2" onSubmit={async (e) => {
                     e.preventDefault(); setAdminBusy(true); setAdminMessage("");
                     try {
                       await adminUpdateInvoice({ invoiceId: invoice.invoiceId, description: editDraft.description, amount: Number(editDraft.amount), issuedAt: editDraft.issuedAt, dueDate: editDraft.dueDate });
