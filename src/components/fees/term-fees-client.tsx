@@ -229,6 +229,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
               <tr>
                 <th className="sticky top-0 z-20 w-[25%] border-b bg-slate-100 px-1 py-1 text-left">Student</th>
                 {columns.map((c) => <th key={c.key} title={c.label} className="sticky top-0 z-20 border-b border-l bg-slate-100 px-0.5 py-1 text-right">{c.short}</th>)}
+                {isAdmin && <th title="Edit or delete" className="sticky top-0 z-20 w-8 border-b border-l bg-slate-100 py-1 sm:w-20"><span className="sr-only">Edit or delete</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -237,15 +238,17 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                   <td className={cn("border-b px-1 py-1", s.id === studentId ? "bg-blue-100" : "bg-white")}>
                     <button type="button" className="block w-full break-words text-left font-semibold text-slate-900">{s.name}</button>
                     <span className="block text-[9px] text-slate-500">{s.className}{s.waived ? " · Sch." : ""}</span>
-                    {isAdmin && termInvoice(s.list) && <span className="mt-1 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                  </td>
+                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? r[c.key].toLocaleString("en-NG") : "—"}</td>)}
+                  {isAdmin && <td className={cn("border-b border-l px-0.5 py-1", s.id === studentId && "bg-blue-50")} onClick={(e) => e.stopPropagation()}>
+                    {termInvoice(s.list) && <span className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center">
                       <button type="button" aria-label={`Edit fee for ${s.name}`} title="Edit" className="rounded border border-blue-200 bg-blue-50 p-1 text-blue-700" onClick={() => editRow(s.id, termInvoice(s.list))}><Pencil className="h-3.5 w-3.5" /></button>
                       <button type="button" aria-label={`Delete fee for ${s.name}`} title="Delete" disabled={adminBusy} className="rounded border border-rose-200 bg-rose-50 p-1 text-rose-700 disabled:opacity-50" onClick={() => deleteRow(s.name, termInvoice(s.list))}><Trash2 className="h-3.5 w-3.5" /></button>
                     </span>}
-                  </td>
-                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? r[c.key].toLocaleString("en-NG") : "—"}</td>)}
+                  </td>}
                 </tr>
               ))}
-              {register.length === 0 && <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
+              {register.length === 0 && <tr><td colSpan={columns.length + (isAdmin ? 2 : 1)} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
             </tbody>
           </table>
         </div>
