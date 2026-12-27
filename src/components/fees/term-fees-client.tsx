@@ -13,7 +13,6 @@ import {
   CreditCard,
   GraduationCap,
   Search,
-  Users,
 } from "lucide-react";
 
 type Term = { id: string; name: string; start: string; end: string; active: boolean };
@@ -112,13 +111,13 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
   const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
   const hasFee = rows.some((r) => r.termId === termId && !r.waived);
   const columns = ([
-    { key: "broughtForward", label: "Owing from last term", tone: "font-semibold text-rose-800" },
-    ...(hasFee ? [{ key: "fee", label: "This term fee", tone: "" } as const] : []),
-    { key: "first", label: "1st instalment", tone: "" },
-    { key: "second", label: "2nd instalment", tone: "" },
-    { key: "third", label: "3rd instalment", tone: "" },
-    { key: "total", label: "Total paid", tone: "font-bold text-emerald-800" },
-    { key: "balance", label: "Balance", tone: "font-bold text-rose-800" },
+    { key: "broughtForward", label: "Owing from last term", short: "Owing", tone: "font-semibold text-rose-800" },
+    ...(hasFee ? [{ key: "fee", label: "This term fee", short: "Fee", tone: "" } as const] : []),
+    { key: "first", label: "1st instalment", short: "1st", tone: "" },
+    { key: "second", label: "2nd instalment", short: "2nd", tone: "" },
+    { key: "third", label: "3rd instalment", short: "3rd", tone: "" },
+    { key: "total", label: "Total paid", short: "Paid", tone: "font-bold text-emerald-800" },
+    { key: "balance", label: "Balance", short: "Bal.", tone: "font-bold text-rose-800" },
   ] as const);
 
   function plan(list: Row[]) {
@@ -172,19 +171,10 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
         </p>
       )}
 
-      <section className="overflow-hidden rounded-2xl border bg-white shadow-sm">
-        <div className="border-b bg-gradient-to-r from-slate-50 to-blue-50/70 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-slate-950">Student fee register</h3>
-              <p className="mt-1 text-xs text-slate-600">Term balances are separated so outstanding fees are never hidden inside a carried-forward total.</p>
-            </div>
-            <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
-              <Users className="h-3.5 w-3.5" /> {shown.length} records
-            </div>
-          </div>
-          <div className="mt-4 grid gap-2 md:grid-cols-[1fr_220px_auto]">
-            <label className="relative block">
+      <section className="-mx-3 overflow-hidden border-y bg-white md:mx-0 md:rounded-2xl md:border">
+        <div className="border-b bg-slate-50 p-2">
+          <div className="grid grid-cols-[1fr_auto] gap-2 md:grid-cols-[1fr_220px_auto]">
+            <label className="relative col-span-2 block md:col-span-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input aria-label="Search student" placeholder="Search student name or admission number" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 bg-white pl-9" />
             </label>
@@ -199,34 +189,32 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           </div>
         </div>
 
-        <div className="max-h-[70vh] overflow-auto">
-          <table className="w-full min-w-max border-separate border-spacing-0 text-xs sm:text-sm">
+        <p className="border-b bg-slate-50 px-2 py-1 text-[10px] text-slate-500">Amounts in ₦. Tap a student to record a payment.</p>
+        <div className="max-h-[75vh] overflow-auto">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-[10px] leading-tight sm:text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 top-0 z-30 border-b bg-slate-100 px-2 py-2 text-left">Student</th>
-                {columns.map((c) => <th key={c.key} className="sticky top-0 z-20 border-b border-l bg-slate-100 px-2 py-2 text-right">{c.label}</th>)}
+                <th className="sticky top-0 z-20 w-[25%] border-b bg-slate-100 px-1 py-1 text-left">Student</th>
+                {columns.map((c) => <th key={c.key} title={c.label} className="sticky top-0 z-20 border-b border-l bg-slate-100 px-0.5 py-1 text-right">{c.short}</th>)}
               </tr>
             </thead>
             <tbody>
               {register.map(({ s, r }) => (
                 <tr key={s.id} onClick={() => selectStudent(s.id)} className="cursor-pointer">
-                  <td className={cn("sticky left-0 z-10 w-36 max-w-36 border-b px-2 py-2", s.id === studentId ? "bg-blue-100" : "bg-white")}>
-                    <button type="button" className="text-left font-semibold leading-tight text-slate-900">{s.name}</button>
-                    <span className="block text-[10px] text-slate-500">{s.className}{s.waived ? " · Scholarship" : ""}</span>
+                  <td className={cn("border-b px-1 py-1", s.id === studentId ? "bg-blue-100" : "bg-white")}>
+                    <button type="button" className="block w-full break-words text-left font-semibold text-slate-900">{s.name}</button>
+                    <span className="block text-[9px] text-slate-500">{s.className}{s.waived ? " · Sch." : ""}</span>
                   </td>
-                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-2 py-2 text-right tabular-nums", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? formatCurrency(r[c.key]) : "—"}</td>)}
+                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{r[c.key] > 0 ? r[c.key].toLocaleString("en-NG") : "—"}</td>)}
                 </tr>
               ))}
               {register.length === 0 && <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-slate-500">No student fee records match.</td></tr>}
             </tbody>
-            <tfoot>
-              <tr className="font-bold">
-                <td className="sticky bottom-0 left-0 z-30 border-t bg-slate-100 px-2 py-2">Total</td>
-                {columns.map((c) => <td key={c.key} className="sticky bottom-0 z-20 border-l border-t bg-slate-100 px-2 py-2 text-right tabular-nums">{formatCurrency(register.reduce((n, x) => n + x.r[c.key], 0))}</td>)}
-              </tr>
-            </tfoot>
           </table>
         </div>
+        <dl className="grid grid-cols-3 gap-x-2 gap-y-1 border-t bg-slate-100 px-2 py-2 text-[10px] sm:grid-cols-6 sm:text-xs">
+          {columns.map((c) => <div key={c.key}><dt className="text-slate-500">Total {c.short.toLowerCase()}</dt><dd className="font-bold tabular-nums">{formatCurrency(register.reduce((n, x) => n + x.r[c.key], 0))}</dd></div>)}
+        </dl>
       </section>
 
       {selected && (
