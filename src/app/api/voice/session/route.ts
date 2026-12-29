@@ -6,8 +6,8 @@ import { signVoiceSession, VOICE_SESSION_ROLES } from "@/lib/voice-agent-token";
 export const dynamic = "force-dynamic";
 
 // Called by the dashboard when a logged-in person taps the voice button.
-// It returns (1) a signed link that lets the browser talk to the ElevenLabs
-// agent and (2) a 30-minute pass the agent sends back on every tool call.
+// It returns a signed link to the selected ElevenLabs agent and a 30-minute
+// per-user pass that the agent sends back on every tool call.
 export async function POST() {
   const session = await auth();
   const userId = session?.user?.id;
@@ -17,7 +17,7 @@ export async function POST() {
 
   const elevenLabsKey = process.env.ELEVENLABS_API_KEY;
   const agentId = process.env.ELEVENLABS_AGENT_ID;
-  if (!elevenLabsKey || !agentId || !process.env.VOICE_AGENT_API_KEY) {
+  if (!elevenLabsKey || !agentId) {
     return NextResponse.json(
       { error: "The voice assistant is not set up yet." },
       { status: 503 }
