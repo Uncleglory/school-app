@@ -41,8 +41,17 @@ export async function POST() {
 
   let signedUrl: string | undefined;
   try {
+    const signedUrlParams = new URLSearchParams({ agent_id: agentId });
+    // Preview deployments use the isolated staging agent branch. Production
+    // deliberately omits branch_id and continues to use the live agent branch.
+    const stagingBranchId =
+      process.env.VERCEL_ENV === "preview"
+        ? process.env.ELEVENLABS_AGENT_BRANCH_ID
+        : undefined;
+    if (stagingBranchId) signedUrlParams.set("branch_id", stagingBranchId);
+
     const response = await fetch(
-      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`,
+      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?${signedUrlParams.toString()}`,
       { headers: { "xi-api-key": elevenLabsKey }, cache: "no-store" }
     );
     if (!response.ok) {
