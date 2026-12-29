@@ -55,6 +55,7 @@ export async function POST() {
       );
     }
     if (stagingBranchId) signedUrlParams.set("branch_id", stagingBranchId);
+    if (isPreview) signedUrlParams.set("environment", "staging");
 
     const response = await fetch(
       `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?${signedUrlParams.toString()}`,
