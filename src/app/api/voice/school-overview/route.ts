@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     await Promise.all([
       db.term.findFirst({
         where: { isActive: true },
-        select: { name: true, academicYear: { select: { name: true } } },
+        select: { id: true, name: true, academicYear: { select: { name: true } } },
       }),
       db.student.count({ where: { status: "ACTIVE" } }),
       db.staff.count({ where: { user: { isActive: true } } }),
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     ]);
 
   const publishedExams = activeTerm
-    ? await db.exam.count({ where: { term: { isActive: true }, isPublished: true } })
+    ? await db.exam.count({ where: { termId: activeTerm.id, isPublished: true } })
     : 0;
 
   return NextResponse.json({
