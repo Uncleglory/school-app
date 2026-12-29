@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { InstallPrompt } from "@/components/layout/install-prompt";
+import { VoiceAssistant } from "@/components/voice/voice-assistant";
 import { getSchoolSettings } from "@/server/actions/settings";
 
 export default async function DashboardLayout({
@@ -17,6 +18,9 @@ export default async function DashboardLayout({
   }
 
   const settings = await getSchoolSettings();
+  const voiceEnabled = ["ADMIN", "ACCOUNTANT", "MANAGER"].includes(
+    session.user.role
+  );
 
   return (
     <div data-dashboard-shell className="flex min-h-screen bg-background">
@@ -28,6 +32,7 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
+      {voiceEnabled && <VoiceAssistant role={session.user.role} />}
     </div>
   );
 }
