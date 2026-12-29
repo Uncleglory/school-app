@@ -44,10 +44,16 @@ export async function POST() {
     const signedUrlParams = new URLSearchParams({ agent_id: agentId });
     // Preview deployments use the isolated staging agent branch. Production
     // deliberately omits branch_id and continues to use the live agent branch.
-    const stagingBranchId =
-      process.env.VERCEL_ENV === "preview"
-        ? process.env.ELEVENLABS_AGENT_BRANCH_ID
-        : undefined;
+    const isPreview = process.env.VERCEL_ENV === "preview";
+    const stagingBranchId = isPreview
+      ? process.env.ELEVENLABS_AGENT_BRANCH_ID
+      : undefined;
+    if (isPreview && !stagingBranchId) {
+      return NextResponse.json(
+        { error: "The staging voice assistant is not configured for this preview." },
+        { status: 503 }
+      );
+    }
     if (stagingBranchId) signedUrlParams.set("branch_id", stagingBranchId);
 
     const response = await fetch(
