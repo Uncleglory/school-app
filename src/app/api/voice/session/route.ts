@@ -55,7 +55,9 @@ export async function POST() {
       );
     }
     if (stagingBranchId) signedUrlParams.set("branch_id", stagingBranchId);
-    if (isPreview) signedUrlParams.set("environment", "staging");
+    // The branch_id selects the isolated preview agent configuration. Do not
+    // request an ElevenLabs environment named "staging" unless one has been
+    // provisioned separately in the ElevenLabs workspace.
 
     const response = await fetch(
       `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?${signedUrlParams.toString()}`,
