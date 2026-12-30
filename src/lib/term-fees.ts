@@ -72,7 +72,11 @@ export function registerRow(
   }
   const paid = Array.from(byTime).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
   const total = paid.reduce((a, b) => a + b, 0);
+  const termOwing = invoices
+    .filter((inv) => inv.termId === termId && !inv.waived)
+    .reduce((n, inv) => n + Math.max(0, kobo(inv.amount) - kobo(inv.paid)), 0);
   return {
+    termOwing: termOwing / 100,
     broughtForward: broughtForward / 100,
     fee: fee / 100,
     first: (paid[0] ?? 0) / 100,
