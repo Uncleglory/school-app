@@ -143,9 +143,11 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
 
   const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
   const hasFee = rows.some((r) => r.termId === termId && !r.waived);
-  const termOwingLabel = `${term?.name ?? 'Selected term'} owing`;
+  const selectedTermIndex = terms.findIndex((t) => t.id === termId);
+  const priorTermNames = terms.slice(0, Math.max(0, selectedTermIndex)).map((t) => t.name);
+  const priorOwingLabel = priorTermNames.length ? `${priorTermNames.join(' + ')} owing` : "Earlier terms owing";
   const columns = ([
-    { key: "termOwing", label: termOwingLabel, short: "Owing", tone: "font-semibold text-rose-800" },
+    { key: "priorOwing", label: priorOwingLabel, short: "Prev. owing", tone: "font-semibold text-rose-800" },
     ...(hasFee ? [{ key: "fee", label: "This term fee", short: "Fee", tone: "" } as const] : []),
     { key: "first", label: "1st instalment paid", short: "Pay 1", tone: "" },
     { key: "second", label: "2nd instalment paid", short: "Pay 2", tone: "" },
@@ -223,7 +225,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           </div>
         </div>
 
-        <p className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">The red “{termOwingLabel}” column shows each student’s unpaid fees for {term.name}, including students who have not made any payment. Previous-term balances remain separate.</p>
+        <p className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">The red “{priorOwingLabel}” column shows unpaid balances from earlier terms. When Second Term is selected, this is each student’s outstanding First Term balance. It is separate from the fee and balance for {term.name}.</p>
         <p className="border-b bg-slate-50 px-2 py-1 text-[10px] text-slate-500">Amounts in ₦. Tap a student to record a payment.</p>
         <div className="max-h-[75vh] overflow-auto">
           <table className="w-full table-fixed border-separate border-spacing-0 text-[10px] leading-tight sm:text-sm">
@@ -241,7 +243,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
                     <button type="button" className="block w-full break-words text-left font-semibold text-slate-900">{s.name}</button>
                     <span className="block text-[9px] text-slate-500">{s.className}{s.waived ? " · Sch." : ""}</span>
                   </td>
-                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{(c.key === "termOwing" ? s.currentOwing : r[c.key]) > 0 ? (c.key === "termOwing" ? s.currentOwing : r[c.key]).toLocaleString("en-NG") : "—"}</td>)}
+                  {columns.map((c) => <td key={c.key} className={cn("border-b border-l px-0.5 py-1 text-right tabular-nums tracking-tight", s.id === studentId && "bg-blue-50", c.tone)}>{(c.key === "priorOwing" ? s.termOwing.slice(0, Math.max(0, selectedTermIndex)).reduce((a, n) => a + n, 0) : r[c.key]) > 0 ? (c.key === "priorOwing" ? s.termOwing.slice(0, Math.max(0, selectedTermIndex)).reduce((a, n) => a + n, 0) : r[c.key]).toLocaleString("en-NG") : "—"}</td>)}
                   {isAdmin && <td className={cn("border-b border-l px-0.5 py-1", s.id === studentId && "bg-blue-50")} onClick={(e) => e.stopPropagation()}>
                     {termInvoice(s.list) && <span className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center">
                       <button type="button" aria-label={`Edit fee for ${s.name}`} title="Edit" className="rounded border border-blue-200 bg-blue-50 p-1 text-blue-700" onClick={() => editRow(s.id, termInvoice(s.list))}><Pencil className="h-3.5 w-3.5" /></button>
@@ -255,7 +257,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           </table>
         </div>
         <dl className="grid grid-cols-3 gap-x-2 gap-y-1 border-t bg-slate-100 px-2 py-2 text-[10px] sm:grid-cols-6 sm:text-xs">
-          {columns.map((c) => <div key={c.key}><dt className="text-slate-500">Total {c.short.toLowerCase()}</dt><dd className="font-bold tabular-nums">{formatCurrency(register.reduce((n, x) => n + (c.key === "termOwing" ? x.s.currentOwing : x.r[c.key]), 0))}</dd></div>)}
+          {columns.map((c) => <div key={c.key}><dt className="text-slate-500">Total {c.short.toLowerCase()}</dt><dd className="font-bold tabular-nums">{formatCurrency(register.reduce((n, x) => n + (c.key === "priorOwing" ? x.s.termOwing.slice(0, Math.max(0, selectedTermIndex)).reduce((a, v) => a + v, 0) : x.r[c.key]), 0))}</dd></div>)}
         </dl>
       </section>
 
