@@ -143,13 +143,13 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
 
   const register = shown.map((s) => ({ s, r: registerRow(s.list, terms, termId) }));
   const hasFee = rows.some((r) => r.termId === termId && !r.waived);
-  const isFirstTerm = terms[0]?.id === termId;
+  const firstTermName = terms[0]?.name ?? "First Term";
   const columns = ([
-    { key: "broughtForward", label: isFirstTerm ? "First Term opening owing" : "Owing brought forward", short: isFirstTerm ? "1st owing" : "Owing", tone: "font-semibold text-rose-800" },
+    { key: "broughtForward", label: `${firstTermName} opening owing`, short: "1st term", tone: "font-semibold text-rose-800" },
     ...(hasFee ? [{ key: "fee", label: "This term fee", short: "Fee", tone: "" } as const] : []),
-    { key: "first", label: "1st instalment", short: "1st", tone: "" },
-    { key: "second", label: "2nd instalment", short: "2nd", tone: "" },
-    { key: "third", label: "3rd instalment", short: "3rd", tone: "" },
+    { key: "first", label: "1st instalment paid", short: "Pay 1", tone: "" },
+    { key: "second", label: "2nd instalment paid", short: "Pay 2", tone: "" },
+    { key: "third", label: "3rd instalment paid", short: "Pay 3", tone: "" },
     { key: "total", label: "Total paid", short: "Paid", tone: "font-bold text-emerald-800" },
     { key: "balance", label: "Balance", short: "Bal.", tone: "font-bold text-rose-800" },
   ] as const);
@@ -223,7 +223,7 @@ export function TermFeesClient({ terms, rows, isAdmin }: { terms: Term[]; rows: 
           </div>
         </div>
 
-        {isFirstTerm && <p className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">First Term opening balance: unpaid amounts carried forward from the previous term/year are shown in red. This does not create a new First Term fee.</p>}
+        <p className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{firstTermName} is fee-free: no new fee is billed for it. Any unpaid balance carried forward from before this academic year is shown in red under “{firstTermName} opening owing”. This is an existing balance, not a new charge or a payment received.</p>
         <p className="border-b bg-slate-50 px-2 py-1 text-[10px] text-slate-500">Amounts in ₦. Tap a student to record a payment.</p>
         <div className="max-h-[75vh] overflow-auto">
           <table className="w-full table-fixed border-separate border-spacing-0 text-[10px] leading-tight sm:text-sm">
