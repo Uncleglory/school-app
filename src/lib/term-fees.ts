@@ -44,7 +44,7 @@ export function registerRow(
   const index = terms.findIndex((t) => t.id === termId);
   const dayAfter = (iso: string) => new Date(new Date(iso).getTime() + 86400000).toISOString();
   // A term's payment window opens when the one before it closes, so holiday money counts.
-  const from = index > 0 ? dayAfter(terms[index - 1].end) : "";
+  const from = index > 0 ? dayAfter(terms[index - 1].end) : (terms[index]?.start ?? "");
   const to = index >= 0 && index < terms.length - 1 ? dayAfter(terms[index].end) : "9999";
   const start = terms[index]?.start ?? "";
   const kobo = (n: number) => Math.round(n * 100);
