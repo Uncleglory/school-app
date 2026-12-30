@@ -83,10 +83,13 @@ export function VoiceAssistant({ role }: { role: string }) {
 
       const response = await fetch("/api/voice/session", { method: "POST" });
       const data = await response.json().catch(() => ({}));
+      const diagnosticId = typeof data.requestId === "string" ? data.requestId : "unavailable";
       if (!response.ok || !data.signedUrl || !data.sessionToken) {
+        console.error("[voice-diagnostic]", { stage: "session_api_rejected", diagnosticId, httpStatus: response.status });
         throw new Error(data.error || "Could not start the voice assistant.");
       }
 
+      console.info("[voice-diagnostic]", { stage: "sdk_start_requested", diagnosticId });
       const conversation = await Conversation.startSession({
         signedUrl: data.signedUrl,
         dynamicVariables: { session_token: data.sessionToken },
@@ -108,10 +111,12 @@ export function VoiceAssistant({ role }: { role: string }) {
           );
         },
         onError: (message) => {
+          console.error("[voice-diagnostic]", { stage: "sdk_on_error", diagnosticId, message: String(message || "unknown").slice(0, 180) });
           setError(message || "The voice connection had a problem.");
           setPhase("error");
         },
         onDisconnect: (details) => {
+          console.info("[voice-diagnostic]", { stage: "sdk_disconnected", diagnosticId, reason: details.reason });
           session.current = null;
           if (details.reason === "error") {
             setError(
@@ -127,6 +132,7 @@ export function VoiceAssistant({ role }: { role: string }) {
       session.current = conversation;
       setPhase("listening");
     } catch (caught) {
+      console.error("[voice-diagnostic]", { stage: "client_start_failed", errorName: caught instanceof Error ? caught.name : "unknown", errorMessage: caught instanceof Error ? caught.message.slice(0, 180) : "unknown" });
       session.current = null;
       setError(
         caught instanceof Error ? caught.message : "Could not start the voice assistant."
