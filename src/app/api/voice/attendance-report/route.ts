@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const ATTENDANCE_ROLES: Role[] = ["ADMIN", "MANAGER", "REGISTRAR", "TEACHER"];
 const querySchema = z.object({
-  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   className: z.string().trim().min(1).max(60).optional(),
   search: z.string().trim().min(1).max(80).optional(),
   status: z.enum(["ALL", "PRESENT", "ABSENT", "LATE", "EXCUSED", "HALF_DAY", "UNMARKED"]).default("ALL"),
