@@ -1,19 +1,31 @@
-// Pages the voice assistant may open, and the rule for who may open them.
-
+// Explicit destinations the voice agent may open. Every destination is
+// checked against the same role-filtered navigation menu used by the sidebar.
 export const VOICE_PAGES = {
   dashboard: "/dashboard",
-  fees: "/dashboard/fees",
-  materials: "/dashboard/materials",
   users: "/dashboard/users",
+  parent_management: "/dashboard/parent-management",
+  student_logins: "/dashboard/student-logins",
+  classes: "/dashboard/classes",
+  subjects: "/dashboard/subjects",
+  work_hub: "/dashboard/work-hub",
+  students: "/dashboard/students",
+  staff: "/dashboard/staff",
   attendance: "/dashboard/attendance",
+  fees: "/dashboard/fees",
+  term_setup: "/dashboard/term-setup",
+  exam_payments: "/dashboard/exam-payments",
   exams: "/dashboard/exams",
+  academic_results: "/dashboard/academic-results",
+  learning_hub: "/dashboard/learning-hub",
+  notifications: "/dashboard/notifications",
+  two_step: "/dashboard/two-step",
+  change_password: "/dashboard/change-password",
+  storage: "/dashboard/storage",
+  settings: "/dashboard/settings",
 } as const;
 
 export type VoicePage = keyof typeof VOICE_PAGES;
 
-// Returns the address to open, or null when the page is unknown or this role
-// does not have it in its own menu. It reuses the app's menu rules (the same
-// list the sidebar uses) so voice can never open more than a click could.
 export function resolveVoicePage(
   page: unknown,
   role: string,

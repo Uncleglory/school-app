@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -9,39 +8,23 @@ import { verifyVoiceSession } from "@/lib/voice-agent-token";
 export const VOICE_FEE_ROLES: Role[] = ["ADMIN", "ACCOUNTANT"];
 export const VOICE_ATTENDANCE_ROLES: Role[] = ["ADMIN", "MANAGER"];
 
-function safeEqual(a: string, b: string) {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  if (left.length !== right.length) return false;
-  return crypto.timingSafeEqual(left, right);
-}
-
 function fail(status: number, error: string) {
   return { error: NextResponse.json({ error }, { status }) };
 }
 
-// Every /api/voice route calls this first. It needs BOTH:
-//  1. the shared key the ElevenLabs agent sends (x-voice-agent-key), and
-//  2. a valid, unexpired voice session for a logged-in user (x-voice-session)
-//     whose current role is allowed for that command.
+// Every /api/voice route requires a short-lived, cryptographically signed
+// session minted only after normal School Hub login. The token is bound to
+// the user, expires after 30 minutes, and the current database role and active
+// status are rechecked for every command. This avoids a second long-lived
+// shared secret that would have to be copied into both ElevenLabs and Vercel.
 export async function authorizeVoiceRequest(req: Request, allowed: Role[]) {
-  const expectedKey = process.env.VOICE_AGENT_API_KEY;
-  if (!expectedKey || expectedKey.length < 24) {
-    return fail(503, "The voice assistant is not set up yet.");
-  }
-
-  const givenKey = req.headers.get("x-voice-agent-key") ?? "";
-  if (!givenKey || !safeEqual(givenKey, expectedKey)) {
-    return fail(401, "Not allowed.");
-  }
-
   const session = verifyVoiceSession(req.headers.get("x-voice-session") ?? "");
   if (!session) {
     return fail(401, "Your voice session has expired. Please reopen the assistant.");
   }
 
-  // Use the role stored now, not the one in the token, so a changed role or a
-  // deactivated account takes effect straight away.
+  // Use the role stored now, not the one saved in the token, so a changed role
+  // or a deactivated account takes effect straight away.
   const user = await db.user.findUnique({
     where: { id: session.userId },
     select: { id: true, role: true, isActive: true },
