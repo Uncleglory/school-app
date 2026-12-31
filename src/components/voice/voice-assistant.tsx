@@ -10,6 +10,9 @@ import { resolveVoicePage } from "@/lib/voice-pages";
 type Phase = "idle" | "starting" | "listening" | "speaking" | "error";
 type Line = { who: "you" | "assistant"; text: string };
 type PaymentMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "MOBILE_MONEY" | "CHEQUE";
+type PaymentDraft = { invoiceId: string; amount: number; method: PaymentMethod; reference?: string };
+type PendingApproval = { token: string; preparedAtUserTurn: number };
+const EXACT_AFFIRMATIVES = new Set(["yes", "yes please", "go ahead", "that's correct", "that is correct", "correct", "proceed", "do it", "please proceed"]);
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
 function describeConnectionError(value: unknown): string {
@@ -66,6 +69,9 @@ export function VoiceAssistant({ role }: { role: string }) {
   const [error, setError] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const sessionToken = useRef("");
+  const userTurnCount = useRef(0);
+  const lastUserTranscript = useRef("");
+  const pendingApproval = useRef<PendingApproval | null>(null);
 
   useEffect(() => {
     routerRef.current = router;
@@ -141,13 +147,63 @@ export function VoiceAssistant({ role }: { role: string }) {
         connectionType: "websocket",
         dynamicVariables: { session_token: data.sessionToken },
         clientTools: {
-          open_school_page: ({ page }: { page?: unknown }) => {
+          open_page: ({ page }: { page?: unknown }) => {
             const href = resolveVoicePage(page, role, navItems);
             if (!href) return "That page is not available for this account. Your role may not have access.";
             routerRef.current.push(href);
             return "Navigation completed.";
           },
-
+          prepare_payment: async (args: { payments: PaymentDraft[] }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No payment was prepared.";
+            if (!Array.isArray(args.payments) || args.payments.length < 1 || args.payments.length > 20) {
+              return "Provide between one and twenty payments. Nothing was prepared.";
+            }
+            try {
+              const response = await fetch("/api/voice/prepare-payment", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify({ payments: args.payments }),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") {
+                return "Payments were not prepared: " + (result.error || "The server rejected the request.");
+              }
+              pendingApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The payment details could not be validated. Nothing was prepared.";
+            }
+          },
+          record_payment: async (args: { approvalToken: string }) => {
+            const pending = pendingApproval.current;
+            if (!pending || !args.approvalToken || args.approvalToken !== pending.token) {
+              return "There is no matching prepared payment approval. Nothing was recorded.";
+            }
+            if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) {
+              return "I did not receive a clear spoken yes after reading back the complete payment list. Nothing was recorded.";
+            }
+            if (!sessionToken.current) {
+              pendingApproval.current = null;
+              return "The secure voice session has expired. Nothing was recorded.";
+            }
+            // Clear locally before the request; the server independently enforces one-use consumption.
+            pendingApproval.current = null;
+            try {
+              const response = await fetch("/api/voice/record-payment", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify({ approvalToken: args.approvalToken }),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) return "Payment was not recorded: " + (result.error || "The server rejected the request.");
+              const lines = (result.payments || []).map((item: { student: string; class: string; amountText: string; receiptNo: string; balanceText: string }) =>
+                item.student + ", " + item.class + ": " + item.amountText + ", receipt " + item.receiptNo + ", balance " + item.balanceText
+              );
+              return "Payment batch successfully recorded. " + lines.join(". ");
+            } catch {
+              return "The payment request could not be completed. Please check the Fees page before trying again.";
+            }
+          },
         },
         onModeChange: ({ mode }) => {
           report(diagnosticId, "browser_mode_changed", mode);
@@ -155,6 +211,14 @@ export function VoiceAssistant({ role }: { role: string }) {
         },
         onMessage: (message) => {
           const who = message.role === "user" ? "you" : "assistant";
+          if (message.role === "user") {
+            userTurnCount.current += 1;
+            lastUserTranscript.current = message.message.trim().toLowerCase().replace(/[.!?]/g, "").replace(/\\s+/g, " ");
+            const pending = pendingApproval.current;
+            if (pending && userTurnCount.current > pending.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) {
+              pendingApproval.current = null;
+            }
+          }
           setLines((previous) => [...previous, { who, text: message.message } as Line].slice(-6));
         },
         onError: (message) => {
