@@ -117,6 +117,9 @@ export function VoiceAssistant({ role }: { role: string }) {
     if (session.current) return;
     setError("");
     setLines([]);
+    userTurnCount.current = 0;
+    lastUserTranscript.current = "";
+    pendingApproval.current = null;
     setPhase("starting");
     let diagnosticId = "not-created";
 
@@ -213,7 +216,7 @@ export function VoiceAssistant({ role }: { role: string }) {
           const who = message.role === "user" ? "you" : "assistant";
           if (message.role === "user") {
             userTurnCount.current += 1;
-            lastUserTranscript.current = message.message.trim().toLowerCase().replace(/[.!?]/g, "").replace(/\\s+/g, " ");
+            lastUserTranscript.current = message.message.trim().toLowerCase().replace(/[.!?]/g, "").replace(/\s+/g, " ");
             const pending = pendingApproval.current;
             if (pending && userTurnCount.current > pending.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) {
               pendingApproval.current = null;
