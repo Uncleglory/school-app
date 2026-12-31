@@ -147,30 +147,7 @@ export function VoiceAssistant({ role }: { role: string }) {
             routerRef.current.push(href);
             return "Navigation completed.";
           },
-          record_payment: async (args: {
-            invoiceId: string;
-            amount: number;
-            method: PaymentMethod;
-            confirmed: boolean;
-            reference?: string;
-          }) => {
-            if (!args.invoiceId || !Number.isFinite(args.amount) || args.amount <= 0 || args.confirmed !== true) {
-              return "Payment details are incomplete or spoken approval was not confirmed. No payment was recorded.";
-            }
-            if (!sessionToken.current) return "The secure voice session has expired. No payment was recorded.";
-            try {
-              const paymentResponse = await fetch("/api/voice/record-payment", {
-                method: "POST",
-                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
-                body: JSON.stringify({ ...args, confirmed: true }),
-              });
-              const result = await paymentResponse.json().catch(() => ({}));
-              if (!paymentResponse.ok) return "Payment was not recorded: " + (result.error || "The server rejected the request.");
-              return "Payment successfully recorded. Receipt " + result.receiptNo + ". Student " + result.student + ". Amount " + result.amountText + ". New balance " + result.balanceText + ". Status " + result.status + ".";
-            } catch {
-              return "The payment request could not be completed. Please check the Fees page before trying again.";
-            }
-          },
+
         },
         onModeChange: ({ mode }) => {
           report(diagnosticId, "browser_mode_changed", mode);
