@@ -95,7 +95,7 @@ export function VoiceAssistant({ role }: { role: string }) {
         connectionType: "websocket",
         dynamicVariables: { session_token: data.sessionToken },
         clientTools: {
-          open_page: ({ page }: { page?: unknown }) => {
+          open_school_page: ({ page }: { page?: unknown }) => {
             const href = resolveVoicePage(page, role, navItems);
             if (!href) return "That page is not available for this account. Your role may not have access.";
             routerRef.current.push(href);
