@@ -51,7 +51,6 @@ export async function POST(req: Request) {
       startDate: true,
       term: { select: { name: true } },
       academicYear: { select: { name: true } },
-      _count: { select: { results: true } },
     },
     orderBy: { startDate: "desc" },
     take: 20,
@@ -94,6 +93,7 @@ export async function POST(req: Request) {
   const rawResults = await db.examResult.findMany({
     where,
     select: {
+      subjectId: true,
       score: true,
       maxScore: true,
       grade: true,
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
   const permittedResults = teacherAssignments
     ? rawResults.filter((result) =>
         Boolean(result.student.classId) &&
-        teacherHasSubjectAssignment(teacherAssignments!, result.student.classId!, result.subject.name ? result.subject.name : "")
+        teacherHasSubjectAssignment(teacherAssignments!, result.student.classId!, result.subjectId)
       )
     : rawResults;
 
@@ -152,7 +152,6 @@ export async function POST(req: Request) {
       term: exam.term?.name ?? "No term",
       academicYear: exam.academicYear.name,
       published: exam.isPublished,
-      resultEntries: exam._count.results,
     })),
     summary: {
       resultEntries: rows.length,
