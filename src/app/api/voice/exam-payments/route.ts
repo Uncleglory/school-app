@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
   exam: z.enum(["WAEC", "NECO", "BECE", "PRIMARY", "NAPPS"]).default("NECO"),
-  year: z.string().regex(/^\\d{4}$/).optional(),
+  year: z.string().regex(/^\d{4}$/).optional(),
   status: z.enum(["ALL", "PAID", "PART_PAID", "UNPAID"]).default("ALL"),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
