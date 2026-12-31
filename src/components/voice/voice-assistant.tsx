@@ -92,6 +92,7 @@ export function VoiceAssistant({ role }: { role: string }) {
       console.info("[voice-diagnostic]", { stage: "sdk_start_requested", diagnosticId });
       const conversation = await Conversation.startSession({
         signedUrl: data.signedUrl,
+        connectionType: "websocket",
         dynamicVariables: { session_token: data.sessionToken },
         clientTools: {
           open_school_page: ({ page }: { page?: unknown }) => {
