@@ -53,7 +53,7 @@ const PHASE_TEXT: Record<Phase, string> = {
   idle: "",
   starting: "Connecting... allow the microphone if your phone asks.",
   listening: "Listening... speak now.",
-  speaking: "Assistant is speaking...",
+  speaking: "Glory AI is speaking...",
   error: "",
 };
 
@@ -193,7 +193,7 @@ export function VoiceAssistant({ role }: { role: string }) {
             <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
               {lines.map((line, index) => (
                 <li key={index}>
-                  <span className="font-semibold">{line.who === "you" ? "You: " : "Assistant: "}</span>
+                  <span className="font-semibold">{line.who === "you" ? "You: " : "Glory AI: "}</span>
                   {line.text}
                 </li>
               ))}
@@ -204,12 +204,12 @@ export function VoiceAssistant({ role }: { role: string }) {
       {active ? (
         <button type="button" onClick={stop} className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-navy shadow-lg">
           {phase === "starting" ? <MicOff className="h-4 w-4" /> : <X className="h-4 w-4" />}
-          Stop voice assistant
+          Stop Glory AI
         </button>
       ) : (
         <button type="button" onClick={start} className="flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-medium text-ivory shadow-lg">
           <Mic className="h-4 w-4" />
-          {phase === "error" ? "Try again" : "Glory AI"}
+          {phase === "error" ? "Try Glory AI again" : "Glory AI"}
         </button>
       )}
     </div>
