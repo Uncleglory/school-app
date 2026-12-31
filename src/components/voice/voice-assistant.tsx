@@ -9,6 +9,8 @@ import { resolveVoicePage } from "@/lib/voice-pages";
 
 type Phase = "idle" | "starting" | "listening" | "speaking" | "error";
 type Line = { who: "you" | "assistant"; text: string };
+type PaymentMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "MOBILE_MONEY" | "CHEQUE";
+type PendingPayment = { invoiceId: string; amount: number; method: PaymentMethod; reference?: string };
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
 function describeConnectionError(value: unknown): string {
@@ -64,6 +66,10 @@ export function VoiceAssistant({ role }: { role: string }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
+  const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const sessionToken = useRef("");
+  const pendingPaymentResolver = useRef<((result: string) => void) | null>(null);
 
   useEffect(() => {
     routerRef.current = router;
@@ -87,6 +93,10 @@ export function VoiceAssistant({ role }: { role: string }) {
     const current = session.current;
     session.current = null;
     setPhase("idle");
+    pendingPaymentResolver.current?.("Payment approval cancelled because the voice session was stopped. No payment was recorded.");
+    pendingPaymentResolver.current = null;
+    setPendingPayment(null);
+    sessionToken.current = "";
     if (current) {
       try {
         await current.endSession();
@@ -125,6 +135,7 @@ export function VoiceAssistant({ role }: { role: string }) {
 
       const response = await fetch("/api/voice/session", { method: "POST" });
       const data = await response.json().catch(() => ({}));
+      sessionToken.current = typeof data.sessionToken === "string" ? data.sessionToken : "";
       diagnosticId = typeof data.requestId === "string" ? data.requestId : "unavailable";
       if (!response.ok || !data.signedUrl || !data.sessionToken) {
         report(diagnosticId, "session_api_rejected", `HTTP ${response.status}: ${data.error || "missing session fields"}`);
@@ -142,6 +153,28 @@ export function VoiceAssistant({ role }: { role: string }) {
             if (!href) return "That page is not available for this account. Your role may not have access.";
             routerRef.current.push(href);
             return "Navigation completed.";
+          },
+          record_payment: (args: {
+            invoiceId: string;
+            amount: number;
+            method: PaymentMethod;
+            reference?: string;
+          }) => {
+            if (!args.invoiceId || !Number.isFinite(args.amount) || args.amount <= 0) {
+              return Promise.resolve("Payment details are incomplete. No payment was recorded.");
+            }
+            if (pendingPaymentResolver.current) {
+              return Promise.resolve("Another payment is already awaiting approval. Complete or cancel that approval first.");
+            }
+            return new Promise<string>((resolve) => {
+              pendingPaymentResolver.current = resolve;
+              setPendingPayment({
+                invoiceId: args.invoiceId,
+                amount: args.amount,
+                method: args.method,
+                reference: args.reference,
+              });
+            });
           },
         },
         onModeChange: ({ mode }) => {
@@ -161,6 +194,10 @@ export function VoiceAssistant({ role }: { role: string }) {
           const disconnectDetail = `disconnect reason: ${details.reason}`;
           report(diagnosticId, "browser_sdk_disconnected", disconnectDetail);
           session.current = null;
+          pendingPaymentResolver.current?.("The voice session ended before approval. No payment was recorded.");
+          pendingPaymentResolver.current = null;
+          setPendingPayment(null);
+          sessionToken.current = "";
           if (details.reason === "error") {
             setError("The voice connection was lost. Please try again.");
             setPhase("error");
@@ -184,8 +221,63 @@ export function VoiceAssistant({ role }: { role: string }) {
 
   const active = phase === "starting" || phase === "listening" || phase === "speaking";
 
+  const finishPaymentApproval = async (approved: boolean) => {
+    const resolve = pendingPaymentResolver.current;
+    const pending = pendingPayment;
+    if (!resolve || !pending || paymentBusy) return;
+    if (!approved) {
+      pendingPaymentResolver.current = null;
+      setPendingPayment(null);
+      resolve("The user cancelled the payment. No payment was recorded.");
+      return;
+    }
+    if (!sessionToken.current) {
+      pendingPaymentResolver.current = null;
+      setPendingPayment(null);
+      resolve("The secure voice session has expired. No payment was recorded.");
+      return;
+    }
+    setPaymentBusy(true);
+    try {
+      const response = await fetch("/api/voice/record-payment", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+        body: JSON.stringify({ ...pending, confirmed: true }),
+      });
+      const result = await response.json().catch(() => ({}));
+      const message = response.ok ? JSON.stringify(result) : "Payment was not recorded: " + (result.error || "The server rejected the request.");
+      pendingPaymentResolver.current = null;
+      setPendingPayment(null);
+      resolve(message);
+    } catch {
+      pendingPaymentResolver.current = null;
+      setPendingPayment(null);
+      resolve("The payment request could not be completed. Check the Fees page before trying again.");
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
+
   return (
     <div className="fixed bottom-4 left-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 print:hidden">
+      {pendingPayment && (
+        <div className="w-80 max-w-full rounded-xl border-2 border-amber-500 bg-card p-4 text-sm text-navy shadow-xl">
+          <p className="font-semibold">Payment approval required</p>
+          <p className="mt-2">Invoice: {pendingPayment.invoiceId}</p>
+          <p>Amount: ₦{Math.round(pendingPayment.amount).toLocaleString("en-NG")}</p>
+          <p>Method: {pendingPayment.method.replaceAll("_", " ").toLowerCase()}</p>
+          {pendingPayment.reference && <p>Reference: {pendingPayment.reference}</p>}
+          <p className="mt-2 text-xs text-muted-foreground">Glory AI cannot record this payment until you approve it here. Check that the details match what you heard.</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={paymentBusy} onClick={() => void finishPaymentApproval(true)} className="rounded-md bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              {paymentBusy ? "Recording..." : "Approve payment"}
+            </button>
+            <button type="button" disabled={paymentBusy} onClick={() => void finishPaymentApproval(false)} className="rounded-md border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {(active || phase === "error") && (
         <div className="w-72 max-w-full rounded-lg border border-border bg-card p-3 text-xs text-navy shadow-lg">
           {phase === "error" ? <p className="font-medium text-red-700">{error}</p> : <p className="font-medium">{PHASE_TEXT[phase]}</p>}
