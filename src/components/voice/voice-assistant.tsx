@@ -11,6 +11,44 @@ type Phase = "idle" | "starting" | "listening" | "speaking" | "error";
 type Line = { who: "you" | "assistant"; text: string };
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
+function describeConnectionError(value: unknown): string {
+  if (!(value instanceof Error)) return String(value).slice(0, 240);
+  const error = value as Error & {
+    code?: unknown;
+    status?: unknown;
+    statusCode?: unknown;
+    reason?: unknown;
+    cause?: unknown;
+  };
+  const scalar = (item: unknown) =>
+    typeof item === "string" || typeof item === "number" || typeof item === "boolean"
+      ? String(item).slice(0, 100)
+      : undefined;
+  const cause = error.cause;
+  const causeInfo =
+    cause instanceof Error
+      ? { name: cause.name, message: cause.message.slice(0, 120) }
+      : cause && typeof cause === "object"
+        ? Object.fromEntries(
+            ["name", "message", "code", "status", "statusCode", "reason"].flatMap((key) => {
+              const item = (cause as Record<string, unknown>)[key];
+              const value = scalar(item);
+              return value === undefined ? [] : [[key, value]];
+            })
+          )
+        : scalar(cause);
+  return JSON.stringify({
+    name: error.name,
+    message: error.message.slice(0, 120),
+    code: scalar(error.code),
+    status: scalar(error.status),
+    statusCode: scalar(error.statusCode),
+    reason: scalar(error.reason),
+    cause: causeInfo,
+    propertyNames: Object.keys(error).slice(0, 12),
+  }).slice(0, 240);
+}
+
 const PHASE_TEXT: Record<Phase, string> = {
   idle: "",
   starting: "Connecting... allow the microphone if your phone asks.",
@@ -136,7 +174,7 @@ export function VoiceAssistant({ role }: { role: string }) {
       report(diagnosticId, "browser_sdk_session_started", "ElevenLabs SDK startSession resolved.");
       setPhase("listening");
     } catch (caught) {
-      const message = caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught);
+      const message = describeConnectionError(caught);
       report(diagnosticId, "browser_sdk_start_failed", message);
       session.current = null;
       setError(caught instanceof Error ? caught.message : "Could not start the voice assistant.");
