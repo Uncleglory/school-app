@@ -120,11 +120,11 @@ export function VoiceAssistant({ role }: { role: string }) {
           setPhase("error");
         },
         onDisconnect: (details) => {
-          const disconnectDetail = `${details.reason}: code=${details.closeCode ?? "none"} reason=${details.closeReason ?? "none"}`;
+          const disconnectDetail = `disconnect reason: ${details.reason}`;
           report(diagnosticId, "browser_sdk_disconnected", disconnectDetail);
           session.current = null;
           if (details.reason === "error") {
-            setError(disconnectDetail || "The voice connection was lost. Please try again.");
+            setError("The voice connection was lost. Please try again.");
             setPhase("error");
           } else {
             setPhase("idle");
