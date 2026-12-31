@@ -95,7 +95,7 @@ export function VoiceAssistant({ role }: { role: string }) {
         connectionType: "websocket",
         dynamicVariables: { session_token: data.sessionToken },
         clientTools: {
-          open_school_page: ({ page }: { page?: unknown }) => {
+          open_page: ({ page }: { page?: unknown }) => {
             const href = resolveVoicePage(page, role, navItems);
             if (!href) return "That page is not available for this account. Your role may not have access.";
             routerRef.current.push(href);
@@ -184,7 +184,7 @@ export function VoiceAssistant({ role }: { role: string }) {
           className="flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-medium text-ivory shadow-lg"
         >
           <Mic className="h-4 w-4" />
-          {phase === "error" ? "Try again" : "Voice assistant"}
+          {phase === "error" ? "Try again" : "Glory AI"}
         </button>
       )}
     </div>
