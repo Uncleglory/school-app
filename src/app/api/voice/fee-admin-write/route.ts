@@ -144,7 +144,7 @@ export async function POST(req: Request) {
       action: "revoke scholarship waiver and restore unpaid invoice", student: studentName,
       admissionNo: invoice.student.admissionNo, class: invoice.student.class?.name ?? "No class",
       invoice: invoice.number, amountRestored: money(invoice.amount), term: "Existing invoice term",
-      reason: revoke.data.reason,
+      reason: input.reason,
     },
     confirmationInstruction: "Read every detail aloud, ask for a separate clear spoken yes, and only then commit this exact action.",
   });
