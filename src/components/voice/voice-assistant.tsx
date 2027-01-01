@@ -260,6 +260,26 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The Work Hub action could not be validated. Nothing was changed.";
             }
           },
+          scholarship_report: async (args: {
+            className?: string;
+            termName?: string;
+            academicYear?: string;
+            page?: number;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. The scholarship register was not retrieved.";
+            try {
+              const response = await fetch("/api/voice/scholarship-report", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) return "The scholarship register could not be retrieved: " + (result.error || "The server rejected the request.");
+              return JSON.stringify(result);
+            } catch {
+              return "The scholarship register could not be retrieved. No records were changed.";
+            }
+          },
           fee_admin_write: async (args: {
             action: "PREPARE_SCHOLARSHIP" | "COMMIT_SCHOLARSHIP";
             studentName?: string;
