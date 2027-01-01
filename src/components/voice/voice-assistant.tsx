@@ -211,10 +211,10 @@ export function VoiceAssistant({ role }: { role: string }) {
           },
           approved_write: async (args: {
             action: "PREPARE_ATTENDANCE" | "PREPARE_RESULTS" | "COMMIT";
-            classId?: string;
+            className?: string;
             date?: string;
-            examId?: string;
-            entries?: { studentId: string; subjectId?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; note?: string; remark?: string }[];
+            examName?: string;
+            entries?: { admissionNo: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; note?: string; remark?: string }[];
             approvalToken?: string;
           }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No changes were made.";
@@ -237,7 +237,7 @@ export function VoiceAssistant({ role }: { role: string }) {
               }
             }
             if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose an attendance or examination-results preparation action.";
-            if (!args.classId || !Array.isArray(args.entries) || args.entries.length === 0) return "The class and complete student entries are required. Nothing was prepared.";
+            if (!args.className || !Array.isArray(args.entries) || args.entries.length === 0) return "The class and complete student entries are required. Nothing was prepared.";
             pendingWriteApproval.current = null;
             try {
               const response = await fetch("/api/voice/approved-write", {
