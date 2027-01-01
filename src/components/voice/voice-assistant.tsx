@@ -217,6 +217,7 @@ export function VoiceAssistant({ role }: { role: string }) {
             examName?: string;
             entries?: { admissionNo?: string; staffNo?: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; checkIn?: string; checkOut?: string; note?: string; remark?: string }[];
             approvalToken?: string;
+            firstName?: string; lastName?: string; otherName?: string; gender?: "MALE" | "FEMALE" | "OTHER"; dateOfBirth?: string; parentName?: string; parentPhone?: string; parentEmail?: string; address?: string; admissionNo?: string;
           }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No changes were made.";
             if (args.action === "COMMIT" || args.action === "COMMIT_ADMISSION") {
@@ -225,10 +226,11 @@ export function VoiceAssistant({ role }: { role: string }) {
               if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the full action. Nothing was changed.";
               pendingWriteApproval.current = null;
               try {
-                const response = await fetch("/api/voice/approved-write", {
+                const isAdmission = args.action === "COMMIT_ADMISSION";
+                const response = await fetch(isAdmission ? "/api/voice/admissions" : "/api/voice/approved-write", {
                   method: "POST",
                   headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
-                  body: JSON.stringify({ action: "COMMIT", approvalToken: args.approvalToken }),
+                  body: JSON.stringify(isAdmission ? { action: "COMMIT_ADMISSION", approvalToken: args.approvalToken } : { action: "COMMIT", approvalToken: args.approvalToken }),
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok || !result.success) return "The action was not completed: " + (result.error || "The server rejected it.");
@@ -237,7 +239,24 @@ export function VoiceAssistant({ role }: { role: string }) {
                 return "The approved action could not be completed. Please check the relevant School Hub register before trying again.";
               }
             }
-            if (args.action === "PREPARE_ADMISSION") {\n              pendingWriteApproval.current = null; pendingApproval.current = null;\n              try {\n                const response = await fetch("/api/voice/admissions", { method: "POST", headers: { "content-type": "application/json", "x-voice-session": sessionToken.current }, body: JSON.stringify(args) });\n                const result = await response.json().catch(() => ({}));\n                if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") return "Admission was not prepared: " + (result.error || "The server rejected the request.");\n                pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };\n                return JSON.stringify(result);\n              } catch { return "The admission details could not be validated. Nothing was saved."; }\n            }\n            if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_STAFF_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose a student admission, student attendance, staff attendance or examination-results preparation action.";
+            if (args.action === "PREPARE_ADMISSION") {
+              pendingWriteApproval.current = null;
+              pendingApproval.current = null;
+              try {
+                const response = await fetch("/api/voice/admissions", {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                  body: JSON.stringify(args),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") return "Admission was not prepared: " + (result.error || "The server rejected the request.");
+                pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+                return JSON.stringify(result);
+              } catch {
+                return "The admission details could not be validated. Nothing was saved.";
+              }
+            }
+            if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_STAFF_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose a student admission, student attendance, staff attendance or examination-results preparation action.";
             if ((args.action !== "PREPARE_STAFF_ATTENDANCE" && !args.className) || !Array.isArray(args.entries) || args.entries.length === 0) return "The required class/staff register and complete entries are required. Nothing was prepared.";
             pendingWriteApproval.current = null;
             pendingApproval.current = null;
