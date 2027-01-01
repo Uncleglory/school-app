@@ -180,6 +180,9 @@ export function ExamPaymentsClient({
     { due: 0, paid: 0, examFeeDue: 0, examFeePaid: 0, logisticsDue: 0, logisticsPaid: 0 }
   );
   const fully = rows.filter((r) => regStatus(r) === "PAID").length;
+  const partially = rows.filter((r) => regStatus(r) === "PART").length;
+  const unpaid = rows.filter((r) => regStatus(r) === "UNPAID").length;
+  const fullyPaidPct = rows.length > 0 ? (fully / rows.length) * 100 : 0;
   const examFeePct = totals.examFeeDue > 0
     ? Math.min(100, (totals.examFeePaid / totals.examFeeDue) * 100)
     : 0;
@@ -214,17 +217,20 @@ export function ExamPaymentsClient({
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {[
-          ["Candidates", String(rows.length)],
-          ["Fully paid", String(fully)],
-          ["Total paid", formatCurrency(totals.paid)],
-          ["Still owing", formatCurrency(Math.max(totals.due - totals.paid, 0))],
-        ].map(([label, value]) => (
+          { label: "Total candidates", value: String(rows.length), detail: "Registered for this examination", tone: "text-foreground" },
+          { label: "Fully paid", value: String(fully), detail: `${fullyPaidPct.toFixed(1)}% of candidates · no balance`, tone: "text-emerald-700" },
+          { label: "Partially paid", value: String(partially), detail: "Payment received · balance remains", tone: "text-amber-700" },
+          { label: "Not paid", value: String(unpaid), detail: "No instalment recorded", tone: "text-red-700" },
+          { label: "Total collected", value: formatCurrency(totals.paid), detail: "All recorded instalments", tone: "text-emerald-700" },
+          { label: "Total outstanding", value: formatCurrency(Math.max(totals.due - totals.paid, 0)), detail: "Amount still to be collected", tone: "text-amber-700" },
+        ].map(({ label, value, detail, tone }) => (
           <Card key={label}>
             <CardContent className="p-4">
               <div className="text-xs text-muted-foreground">{label}</div>
-              <div className="text-lg font-semibold">{value}</div>
+              <div className={`mt-1 text-xl font-bold tabular-nums ${tone}`}>{value}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{detail}</div>
             </CardContent>
           </Card>
         ))}
