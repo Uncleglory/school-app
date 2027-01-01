@@ -19,7 +19,7 @@ const attendanceSchema = z.object({
 const resultsSchema = z.object({
   action:z.literal("PREPARE_RESULTS"), className:z.string().trim().min(1).max(80),
   examName:z.string().trim().min(1).max(120).optional(),
-  entries:z.array(z.object({admissionNo:z.string().trim().min(1).max(40),subjectName:z.string().trim().min(1).max(100),score:z.number().finite().min(0).max(100),remark:z.string().max(300).optional()})).min(1).max(300),
+  entries:z.array(z.object({admissionNo:z.string().trim().min(1).max(40),subjectName:z.string().trim().min(1).max(100),score:z.number().finite().min(0).max(100),remark:z.string().max(300).optional()} )).min(1).max(100),
 });
 const commitSchema=z.object({action:z.literal("COMMIT"),approvalToken:z.string().min(30).max(16000)});
 const bad=(message:string,status=400)=>NextResponse.json({success:false,error:message},{status});
