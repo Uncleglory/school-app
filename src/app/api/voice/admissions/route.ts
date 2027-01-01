@@ -121,7 +121,31 @@ async function commit(token: string, uid: string, role: string, session: string)
       await tx.auditLog.create({ data: { actorId: uid, action: "VOICE_STUDENT_ADMITTED", entity: "Student", entityId: created.id, meta: { admissionNo: created.admissionNo, className: created.class?.name || null, marker } } });
       return created;
     }, { isolationLevel: "Serializable" });
-    revalidatePath("/dashboard/students"); revalidatePath("/dashboard/notifications"); revalidatePath("/dashboard");
+    // Preserve the normal admission flow: best-effort auto-invoicing for released class fee structures.
+    if (student.class?.name) {
+      try {
+        const saved = await db.student.findUnique({ where: { id: student.id }, select: { id: true, classId: true, status: true } });
+        if (saved?.classId && saved.status === "ACTIVE") {
+          const structures = await db.feeStructure.findMany({ where: { autoGenerate: true, OR: [{ classId: saved.classId }, { classId: null, invoices: { some: { student: { classId: saved.classId } } } }], invoices: { some: {} } } });
+          const existing = await db.invoice.findMany({ where: { studentId: saved.id, feeStructureId: { in: structures.map(item => item.id) } }, select: { feeStructureId: true } });
+          const have = new Set(existing.map(item => item.feeStructureId));
+          const year = new Date().getFullYear(); const prefix = "INV-" + year + "-";
+          const last = await db.invoice.findFirst({ where: { number: { startsWith: prefix } }, orderBy: { number: "desc" }, select: { number: true } });
+          let sequence = last ? parseInt(last.number.slice(prefix.length), 10) || 0 : 0;
+          for (const fee of structures) {
+            if (have.has(fee.id)) continue;
+            sequence += 1;
+            await db.invoice.create({ data: { number: prefix + String(sequence).padStart(5, "0"), studentId: saved.id, feeStructureId: fee.id, termId: fee.termId, description: fee.name, amount: fee.amount, amountPaid: 0, status: "UNPAID", dueDate: fee.dueDate } });
+          }
+        }
+      } catch (error) { console.error("[voice-admission] auto-invoice failed", { studentId: student.id, error }); }
+    }
+    try {
+      const recipients = await db.user.findMany({ where: { role: { in: ["ADMIN", "MANAGER", "REGISTRAR"] }, isActive: true }, select: { id: true } });
+      const fullName = [student.lastName, student.firstName, student.otherName].filter(Boolean).join(" ");
+      if (recipients.length) await db.notification.createMany({ data: recipients.map(user => ({ userId: user.id, type: "GENERAL", title: "[ADMISSION] New student admitted — " + fullName, message: fullName + " has been registered with admission number " + student.admissionNo + ".", link: "/dashboard/students/" + student.id })) });
+    } catch (error) { console.error("[voice-admission] notification failed", { studentId: student.id, error }); }
+    revalidatePath("/dashboard/students"); revalidatePath("/dashboard/notifications"); revalidatePath("/dashboard/fees"); revalidatePath("/dashboard");
     return NextResponse.json({ success: true, message: "Student " + [student.firstName, student.otherName, student.lastName].filter(Boolean).join(" ") + " was registered with admission number " + student.admissionNo + (student.class?.name ? " in " + student.class.name : "") + "." });
   } catch (error) {
     console.error("[voice-admission] failed", error);
