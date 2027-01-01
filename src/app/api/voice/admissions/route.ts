@@ -87,7 +87,7 @@ async function prepare(input: AdmissionData, uid: string, role: string, session:
   };
   return NextResponse.json({
     prepared: true, approvalToken: issue(uid, session, data), expiresInSeconds: 180,
-    readback: { action: "register a new student", admissionNo, student: [data.firstName, data.otherName, data.lastName].filter(Boolean).join(" "), gender: data.gender, dateOfBirth: data.dateOfBirth, class: data.className || "Not assigned to a class", parentOrGuardian: data.parentName || "Not supplied", addressSupplied: Boolean(data.address), parentContactSupplied: Boolean(data.parentPhone || data.parentEmail) },
+    readback: { action: "register a new student", admissionNo, student: [data.firstName, data.otherName, data.lastName].filter(Boolean).join(" "), gender: data.gender, dateOfBirth: data.dateOfBirth, class: data.className || "Not assigned to a class", parentOrGuardian: data.parentName || "Not supplied", parentPhone: data.parentPhone || "Not supplied", parentEmail: data.parentEmail || "Not supplied", address: data.address || "Not supplied" },
     confirmationInstruction: "Read every field back accurately and ask for a clear spoken yes in the next turn. Do not commit in the same turn.",
   });
 }
