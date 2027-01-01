@@ -12,6 +12,7 @@ type Line = { who: "you" | "assistant"; text: string };
 type PaymentMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "MOBILE_MONEY" | "CHEQUE";
 type PaymentDraft = { invoiceId: string; amount: number; method: PaymentMethod; reference?: string };
 type PendingApproval = { token: string; preparedAtUserTurn: number };
+type PendingWriteApproval = { token: string; preparedAtUserTurn: number };
 const EXACT_AFFIRMATIVES = new Set(["yes", "yes please", "go ahead", "that's correct", "that is correct", "correct", "proceed", "do it", "please proceed"]);
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
@@ -72,6 +73,7 @@ export function VoiceAssistant({ role }: { role: string }) {
   const userTurnCount = useRef(0);
   const lastUserTranscript = useRef("");
   const pendingApproval = useRef<PendingApproval | null>(null);
+  const pendingWriteApproval = useRef<PendingWriteApproval | null>(null);
 
   useEffect(() => {
     routerRef.current = router;
@@ -158,6 +160,7 @@ export function VoiceAssistant({ role }: { role: string }) {
           },
           prepare_payment: async (args: { payments: PaymentDraft[] }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No payment was prepared.";
+            pendingWriteApproval.current = null;
             if (!Array.isArray(args.payments) || args.payments.length < 1 || args.payments.length > 20) {
               return "Provide between one and twenty payments. Nothing was prepared.";
             }
@@ -207,6 +210,51 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The payment request could not be completed. Please check the Fees page before trying again.";
             }
           },
+          approved_write: async (args: {
+            action: "PREPARE_ATTENDANCE" | "PREPARE_STAFF_ATTENDANCE" | "PREPARE_RESULTS" | "COMMIT";
+            className?: string;
+            date?: string;
+            examName?: string;
+            entries?: { admissionNo?: string; staffNo?: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; checkIn?: string; checkOut?: string; note?: string; remark?: string }[];
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No changes were made.";
+            if (args.action === "COMMIT") {
+              const pending = pendingWriteApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared approval. Nothing was changed.";
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the full action. Nothing was changed.";
+              pendingWriteApproval.current = null;
+              try {
+                const response = await fetch("/api/voice/approved-write", {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                  body: JSON.stringify({ action: "COMMIT", approvalToken: args.approvalToken }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.success) return "The action was not completed: " + (result.error || "The server rejected it.");
+                return result.message || "The approved School Hub action was completed.";
+              } catch {
+                return "The approved action could not be completed. Please check the relevant School Hub register before trying again.";
+              }
+            }
+            if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_STAFF_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose a student attendance, staff attendance or examination-results preparation action.";
+            if ((args.action !== "PREPARE_STAFF_ATTENDANCE" && !args.className) || !Array.isArray(args.entries) || args.entries.length === 0) return "The required class/staff register and complete entries are required. Nothing was prepared.";
+            pendingWriteApproval.current = null;
+            pendingApproval.current = null;
+            try {
+              const response = await fetch("/api/voice/approved-write", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") return "Nothing was prepared: " + (result.error || "The server rejected the request.");
+              pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The details could not be validated. Nothing was prepared.";
+            }
+          },
         },
         onModeChange: ({ mode }) => {
           report(diagnosticId, "browser_mode_changed", mode);
@@ -218,9 +266,9 @@ export function VoiceAssistant({ role }: { role: string }) {
             userTurnCount.current += 1;
             lastUserTranscript.current = message.message.trim().toLowerCase().replace(/[.!?]/g, "").replace(/\s+/g, " ");
             const pending = pendingApproval.current;
-            if (pending && userTurnCount.current > pending.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) {
-              pendingApproval.current = null;
-            }
+            if (pending && userTurnCount.current > pending.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) pendingApproval.current = null;
+            const pendingWrite = pendingWriteApproval.current;
+            if (pendingWrite && userTurnCount.current > pendingWrite.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) pendingWriteApproval.current = null;
           }
           setLines((previous) => [...previous, { who, text: message.message } as Line].slice(-6));
         },
