@@ -24,7 +24,7 @@ const prepareSchema = z.object({
 });
 const commitSchema = z.object({ action: z.literal("COMMIT_ADMISSION"), approvalToken: z.string().min(40).max(8000) });
 type AdmissionData = z.infer<typeof prepareSchema>;
-type Signed = { uid: string; sessionHash: string; exp: number; nonce: string; data: Omit<AdmissionData, "action"> & { classId: string | null; className: string | null; admissionNo: string } };
+type Signed = { uid: string; sessionHash: string; exp: number; nonce: string; data: Omit<AdmissionData, "action" | "className"> & { classId: string | null; className: string | null; admissionNo: string } };
 
 const secret = () => {
   if (!process.env.AUTH_SECRET) throw new Error("AUTH_SECRET is not configured");
