@@ -299,6 +299,44 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The fee action could not be completed. Please check the Fees page before retrying.";
             }
           },
+          library_circulation: async (args: {
+            action: "PREPARE_LOAN" | "PREPARE_RETURN" | "COMMIT_LOAN" | "COMMIT_RETURN";
+            bookTitle?: string;
+            author?: string;
+            borrowerName?: string;
+            dueDate?: string;
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No library action was prepared or recorded.";
+            const isCommit = args.action === "COMMIT_LOAN" || args.action === "COMMIT_RETURN";
+            if (isCommit) {
+              const pending = pendingWriteApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared library approval. Nothing was changed.";
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the library action. Nothing was changed.";
+              pendingWriteApproval.current = null;
+            } else {
+              pendingWriteApproval.current = null;
+              pendingApproval.current = null;
+            }
+            try {
+              const response = await fetch("/api/voice/library-circulation", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) {
+                const matches = Array.isArray(result.matches) ? " Possible matches: " + result.matches.map((m: {title?:string;author?:string;name?:string;role?:string;book?:string;borrower?:string}) => [m.title,m.author,m.name,m.role,m.book,m.borrower].filter(Boolean).join(" — ")).join("; ") : "";
+                return "The library action was not completed: " + (result.error || "The server rejected the request.") + matches;
+              }
+              if (isCommit) return result.message || "The approved library action was completed.";
+              if (!result.prepared || typeof result.approvalToken !== "string") return "The library action was not prepared. Nothing was changed.";
+              pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The library action could not be completed. Please check the Library page before retrying.";
+            }
+          },
           scholarship_report: async (args: {
             className?: string;
             termName?: string;
