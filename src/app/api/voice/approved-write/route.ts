@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { db } from "@/lib/db";
+import { sendPushToUser } from "@/lib/web-push";
 import { authorizeVoiceRequest, lagosToday } from "@/lib/voice-agent";
 import { createVoiceWriteApproval, verifyVoiceWriteApproval, type VoiceWritePayload } from "@/lib/voice-write-approval";
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
@@ -153,9 +154,10 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
           if(!assignments.classIds.includes(write.classId)) throw new Error("Your class assignment has changed.");
         }
         const ids=write.entries.map(e=>e.studentId);
-        const students=await tx.student.findMany({where:{id:{in:ids},classId:write.classId,status:"ACTIVE"},include:{guardians:{include:{parent:{include:{user:true}}}}}});
+        const students=await tx.student.findMany({where:{id:{in:ids},classId:write.classId,status:"ACTIVE"},include:{class:{select:{name:true}},guardians:{include:{parent:{include:{user:true}}}}}});
         if(students.length!==ids.length) throw new Error("Student/class membership changed. Nothing was recorded.");
         const alerts:{recipientEmail?:string|null;recipientPhone?:string|null;studentName:string;status:string;date:string;note?:string;forParent?:boolean;recipientUserId?:string}[]=[];
+        const pushAlerts:{userId:string;studentName:string;className:string;status:string}[]=[];
         for(const entry of write.entries) {
           const student=students.find(s=>s.id===entry.studentId)!;
           const previous=await tx.studentAttendance.findUnique({where:{studentId_date:{studentId:entry.studentId,date}},select:{status:true}});
@@ -164,9 +166,11 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
           if(changed && (entry.status==="ABSENT" || entry.status==="LATE")) {
             const label=entry.status==="ABSENT"?"absent":"late";
             const fullName=[student.firstName,student.otherName,student.lastName].filter(Boolean).join(" ");
+            const className=student.class?.name||"Class not assigned";
             const admins=await tx.user.findMany({where:{role:"ADMIN",isActive:true},select:{id:true,email:true}});
             for(const admin of admins) {
-              await tx.notification.create({data:{userId:admin.id,type:"ABSENCE_ALERT",title:"Student "+label+": "+fullName,message:fullName+" was marked "+label+" on "+write.date+(entry.note?". Note: "+entry.note:""),link:"/dashboard/attendance?date="+write.date}});
+              await tx.notification.create({data:{userId:admin.id,type:"ABSENCE_ALERT",title:"Student "+label+": "+fullName,message:fullName+" ("+className+") was marked "+label+" on "+write.date+(entry.note?". Note: "+entry.note:""),link:"/dashboard/attendance?date="+write.date}});
+              pushAlerts.push({userId:admin.id,studentName:fullName,className,status:label});
               if(entry.status==="ABSENT" && admin.email && !admin.email.toLowerCase().endsWith(".local")) alerts.push({recipientEmail:admin.email,recipientUserId:admin.id,studentName:fullName,status:label,date:write.date,note:entry.note});
             }
             for(const guardian of student.guardians) {
@@ -182,7 +186,7 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
           }
         }
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STUDENT_ATTENDANCE_MARKED",entity:"StudentAttendance",entityId:write.classId,meta:{date:write.date,count:write.entries.length,marker}}});
-        return {kind:write.kind,count:write.entries.length,alerts};
+        return {kind:write.kind,count:write.entries.length,alerts,pushAlerts};
       }
       if(write.kind==="STAFF_ATTENDANCE") {
         if(!["ADMIN","MANAGER"].includes(role)) throw new Error("Only administrators and managers can mark staff attendance.");
@@ -191,6 +195,7 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
         const ids=write.entries.map(e=>e.staffId);
         const staff=await tx.staff.findMany({where:{id:{in:ids}},include:{user:{select:{firstName:true,lastName:true}},attendance:{where:{date},select:{status:true}}}});
         if(staff.length!==ids.length) throw new Error("A staff record changed. Nothing was recorded.");
+        const pushAlerts:{userId:string;staffName:string;status:string}[]=[];
         for(const entry of write.entries) {
           const person=staff.find(s=>s.id===entry.staffId)!;
           const previous=person.attendance[0]?.status;
@@ -204,11 +209,14 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
             const name=person.user.firstName+" "+person.user.lastName;
             const label=entry.status==="ABSENT"?"absent":"late";
             const admins=await tx.user.findMany({where:{role:"ADMIN",isActive:true},select:{id:true}});
-            for(const admin of admins) await tx.notification.create({data:{userId:admin.id,type:"STAFF_ABSENCE_ALERT",title:"Staff "+label+": "+name,message:name+" was marked "+label+" on "+write.date+".",link:"/dashboard/attendance?tab=staff&date="+write.date}});
+            for(const admin of admins) {
+              await tx.notification.create({data:{userId:admin.id,type:"STAFF_ABSENCE_ALERT",title:"Staff "+label+": "+name,message:name+" was marked "+label+" on "+write.date+".",link:"/dashboard/attendance?tab=staff&date="+write.date}});
+              pushAlerts.push({userId:admin.id,staffName:name,status:label});
+            }
           }
         }
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STAFF_ATTENDANCE_MARKED",entity:"StaffAttendance",entityId:write.date,meta:{count:write.entries.length,marker}}});
-        return {kind:write.kind,count:write.entries.length,alerts:[]};
+        return {kind:write.kind,count:write.entries.length,alerts:[],pushAlerts};
       }
       if(!["ADMIN","MANAGER","TEACHER"].includes(role)) throw new Error("Your role can no longer enter results.");
       const exam=await tx.exam.findUnique({where:{id:write.examId},select:{id:true,name:true,isPublished:true}});
@@ -233,7 +241,13 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
       await tx.auditLog.create({data:{actorId:userId,action:"VOICE_EXAM_RESULTS_SAVED",entity:"ExamResult",entityId:write.examId,meta:{classId:write.classId,count:write.entries.length,marker}}});
       return {kind:write.kind,count:write.entries.length,exam:exam.name,alerts:[]};
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
-    if(result.kind==="STUDENT_ATTENDANCE") for(const alert of result.alerts) notifyAbsence(alert).catch(error=>console.error("[voice-attendance-notification] failed",error));
+    if(result.kind==="STUDENT_ATTENDANCE") {
+      for(const alert of result.alerts) notifyAbsence(alert).catch(error=>console.error("[voice-attendance-notification] failed",error));
+      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Student "+alert.status+": "+alert.studentName,body:alert.studentName+", "+alert.className+", was marked "+alert.status+" on "+approval.write.date+".",url:"/dashboard/attendance?date="+approval.write.date,tag:"voice-student-attendance-"+alert.studentName+"-"+approval.write.date}).catch(error=>console.error("[voice-attendance-push] failed",error));
+    }
+    if(result.kind==="STAFF_ATTENDANCE") {
+      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Staff "+alert.status+": "+alert.staffName,body:alert.staffName+" was marked "+alert.status+" on "+approval.write.date+".",url:"/dashboard/attendance?tab=staff&date="+approval.write.date,tag:"voice-staff-attendance-"+alert.staffName+"-"+approval.write.date}).catch(error=>console.error("[voice-staff-push] failed",error));
+    }
     revalidatePath("/dashboard/attendance"); revalidatePath("/dashboard/exams"); revalidatePath("/dashboard/results"); revalidatePath("/dashboard/reports");
     return NextResponse.json({success:true,kind:result.kind,count:result.count,message:result.kind==="STUDENT_ATTENDANCE"?result.count+" student attendance records saved.":result.count+" examination scores saved for "+result.exam+"."});
   } catch(error) {
