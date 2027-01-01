@@ -15,7 +15,6 @@ type PaymentDraft = { invoiceId: string; amount: number; method: PaymentMethod; 
 type PendingApproval = { token: string; preparedAtUserTurn: number };
 type PendingWriteApproval = { token: string; preparedAtUserTurn: number };
 type PendingBroadcastApproval = { token: string; preparedAtUserTurn: number; readbackTerms: string[]; readbackText: string; readbackComplete: boolean };
-function normalizeVoiceText(value: string) { return value.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim(); }
 const EXACT_AFFIRMATIVES = new Set(["yes", "yes please", "go ahead", "that's correct", "that is correct", "correct", "proceed", "do it", "please proceed"]);
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
