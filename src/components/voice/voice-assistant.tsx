@@ -210,6 +210,56 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The payment request could not be completed. Please check the Fees page before trying again.";
             }
           },
+          work_hub_write: async (args: {
+            action: "PREPARE_CREATE_TASK" | "PREPARE_UPDATE_TASK_STATUS" | "COMMIT_WORK_HUB";
+            title?: string;
+            notes?: string;
+            priority?: "LOW" | "NORMAL" | "HIGH";
+            dueDate?: string;
+            projectName?: string;
+            assignee?: string;
+            status?: "TODO" | "DOING" | "DONE";
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No Work Hub changes were made.";
+            if (args.action === "COMMIT_WORK_HUB") {
+              const pending = pendingWriteApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared Work Hub approval. Nothing was changed.";
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the task. Nothing was changed.";
+              pendingWriteApproval.current = null;
+              try {
+                const response = await fetch("/api/voice/work-hub-write", {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                  body: JSON.stringify({ action: "COMMIT_WORK_HUB", approvalToken: args.approvalToken }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.success) return "The Work Hub action was not completed: " + (result.error || "The server rejected it.");
+                return result.message || "The approved Work Hub action was completed.";
+              } catch {
+                return "The Work Hub action could not be completed. Please check the Work Hub before trying again.";
+              }
+            }
+            if (args.action !== "PREPARE_CREATE_TASK" && args.action !== "PREPARE_UPDATE_TASK_STATUS") return "Choose create task or update task status.";
+            pendingWriteApproval.current = null;
+            pendingApproval.current = null;
+            try {
+              const response = await fetch("/api/voice/work-hub-write", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") {
+                const matches = Array.isArray(result.matches) ? " Matches: " + result.matches.map((item: { title: string; project: string; status: string }) => item.title + " (" + item.project + ", " + item.status + ")").join("; ") : "";
+                return "The Work Hub action was not prepared: " + (result.error || "The server rejected the request.") + matches;
+              }
+              pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The Work Hub action could not be validated. Nothing was changed.";
+            }
+          },
           approved_write: async (args: {
             action: "PREPARE_ATTENDANCE" | "PREPARE_STAFF_ATTENDANCE" | "PREPARE_RESULTS" | "PREPARE_ADMISSION" | "PREPARE_EXAM_PAYMENT" | "COMMIT" | "COMMIT_ADMISSION" | "COMMIT_EXAM_PAYMENT";
             className?: string;
