@@ -6,6 +6,7 @@ import { Mic, MicOff, X } from "lucide-react";
 import { Conversation } from "@elevenlabs/client";
 import { navItems } from "@/config/navigation";
 import { resolveVoicePage } from "@/lib/voice-pages";
+import { buildBroadcastReadbackTerms, hasCompleteBroadcastReadback, normalizeVoiceReadback } from "@/lib/voice-broadcast-readback";
 
 type Phase = "idle" | "starting" | "listening" | "speaking" | "error";
 type Line = { who: "you" | "assistant"; text: string };
@@ -381,21 +382,7 @@ export function VoiceAssistant({ role }: { role: string }) {
               const result = await response.json().catch(() => ({}));
               if (!response.ok) return "The school announcement was not prepared: " + (result.error || "The server rejected it.");
               if (!result.prepared || typeof result.approvalToken !== "string" || !result.readback) return "The announcement was not prepared. Nothing was sent.";
-              const roleLabels: Record<string, string> = {
-                ADMIN: "administrators", TEACHER: "teachers", STAFF: "staff",
-                STUDENT: "students", PARENT: "parents", LIBRARIAN: "librarians",
-                ACCOUNTANT: "accountants", MANAGER: "managers", REGISTRAR: "registrars",
-              };
-              const audience = Array.isArray(result.readback.recipientRoles)
-                ? result.readback.recipientRoles.map((role: string) => roleLabels[role] || role)
-                : [];
-              const terms = [
-                result.readback.category === "EMERGENCY" ? "emergency alert" : "announcement",
-                String(result.readback.title || ""),
-                String(result.readback.message || ""),
-                ...audience,
-                String(result.readback.recipientCount ?? ""),
-              ].map(normalizeVoiceText).filter(Boolean);
+              const terms = buildBroadcastReadbackTerms(result.readback);
               pendingBroadcastApproval.current = {
                 token: result.approvalToken,
                 preparedAtUserTurn: userTurnCount.current,
@@ -580,8 +567,8 @@ export function VoiceAssistant({ role }: { role: string }) {
           if (message.role === "assistant") {
             const pendingBroadcast = pendingBroadcastApproval.current;
             if (pendingBroadcast && !pendingBroadcast.readbackComplete) {
-              pendingBroadcast.readbackText = normalizeVoiceText(pendingBroadcast.readbackText + " " + message.message);
-              pendingBroadcast.readbackComplete = pendingBroadcast.readbackTerms.every((term) => pendingBroadcast.readbackText.includes(term));
+              pendingBroadcast.readbackText = normalizeVoiceReadback(pendingBroadcast.readbackText + " " + message.message);
+              pendingBroadcast.readbackComplete = hasCompleteBroadcastReadback(pendingBroadcast.readbackTerms, pendingBroadcast.readbackText);
             }
           }
           setLines((previous) => [...previous, { who, text: message.message } as Line].slice(-6));
