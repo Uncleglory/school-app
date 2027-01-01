@@ -8,6 +8,7 @@ import { createVoiceWriteApproval, verifyVoiceWriteApproval, type VoiceWritePayl
 import { getTeacherAssignments, teacherHasSubjectAssignment } from "@/server/teacher-access";
 import { gradeFor } from "@/lib/quick-mark";
 import { revalidatePath } from "next/cache";
+import { notifyAbsence } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 const attendanceSchema = z.object({
@@ -111,6 +112,8 @@ async function commitWrite(userId: string, role: string, sessionToken: string, t
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${approval.nonce}))`;
       const used = await tx.auditLog.findFirst({ where: { action: "VOICE_WRITE_APPROVAL_USED", meta: { path: ["marker"], equals: marker } }, select: { id: true } });
       if (used) throw new Error("This approval has already been used. Nothing else was changed.");
+      await tx.auditLog.create({data:{actorId:userId,action:"VOICE_WRITE_APPROVAL_USED",entity:"VoiceWriteApproval",entityId:approval.nonce,meta:{marker}}});
+      const alerts: {recipientEmail?:string|null;recipientPhone?:string|null;studentName:string;status:string;date:string;note?:string;forParent?:boolean;recipientUserId?:string}[] = [];
       const write = approval.write;
       if (write.kind === "STUDENT_ATTENDANCE") {
         if (!["ADMIN","MANAGER","REGISTRAR","TEACHER"].includes(role)) throw new Error("Your role can no longer mark attendance.");
@@ -138,14 +141,24 @@ async function commitWrite(userId: string, role: string, sessionToken: string, t
             const admins = await tx.user.findMany({where:{role:"ADMIN",isActive:true},select:{id:true,email:true}});
             for (const admin of admins) {
               await tx.notification.create({data:{userId:admin.id,type:"ABSENCE_ALERT",title:"Student "+label+": "+fullName,message:fullName+" was marked "+label+" on "+write.date+(entry.note ? ". Note: "+entry.note : ""),link:"/dashboard/attendance?date="+write.date}});
+              if (entry.status === "ABSENT" && admin.email && !admin.email.toLowerCase().endsWith(".local")) alerts.push({recipientEmail:admin.email,recipientUserId:admin.id,studentName:fullName,status:label,date:write.date,note:entry.note});
             }
             for (const guardian of student.guardians) {
               await tx.notification.create({data:{userId:guardian.parent.userId,type:"ABSENCE_ALERT",title:"Your child was marked "+label,message:fullName+" was marked "+label+" on "+write.date+(entry.note ? ". Note: "+entry.note : ""),link:"/dashboard/attendance?date="+write.date}});
+              alerts.push({recipientEmail:guardian.parent.user.email,recipientPhone:guardian.parent.user.phone,recipientUserId:guardian.parent.userId,studentName:fullName,status:label,date:write.date,note:entry.note,forParent:true});
+            }
+            const accountEmails = new Set(student.guardians.map(g=>g.parent.user.email.toLowerCase()));
+            const accountPhones = new Set(student.guardians.map(g=>(g.parent.user.phone || "").replace(/\\D/g,"").slice(-10)).filter(Boolean));
+            const directEmail = student.parentEmail?.trim().toLowerCase() || null;
+            const directPhone = student.parentPhone?.trim() || null;
+            const phoneDigits = (directPhone || "").replace(/\\D/g,"").slice(-10);
+            if ((directEmail && !accountEmails.has(directEmail)) || (directPhone && !accountPhones.has(phoneDigits))) {
+              alerts.push({recipientEmail:directEmail && !accountEmails.has(directEmail) ? directEmail : null,recipientPhone:directPhone && !accountPhones.has(phoneDigits) ? directPhone : null,studentName:fullName,status:label,date:write.date,note:entry.note,forParent:true});
             }
           }
         }
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STUDENT_ATTENDANCE_MARKED",entity:"StudentAttendance",entityId:write.classId,meta:{date:write.date,count:write.entries.length,marker}}});
-        return {kind:write.kind,count:write.entries.length};
+        return {kind:write.kind,count:write.entries.length,alerts};
       }
       if (!["ADMIN","MANAGER","TEACHER"].includes(role)) throw new Error("Your role can no longer enter results.");
       const exam = await tx.exam.findUnique({where:{id:write.examId},select:{id:true,name:true,isPublished:true}});
@@ -172,11 +185,16 @@ async function commitWrite(userId: string, role: string, sessionToken: string, t
         resultIds.push(entry.studentId+":"+entry.subjectId);
       }
       await tx.auditLog.create({data:{actorId:userId,action:"VOICE_EXAM_RESULTS_SAVED",entity:"ExamResult",entityId:write.examId,meta:{classId:write.classId,count:resultIds.length,marker}}});
-      return {kind:write.kind,count:resultIds.length,exam:exam.name};
+      return {kind:write.kind,count:resultIds.length,exam:exam.name,alerts:[]};
     }
     ,{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    if (result.kind === "STUDENT_ATTENDANCE") {
+      for (const alert of result.alerts) {
+        notifyAbsence(alert).catch((error) => console.error("[voice-attendance-notification] failed", error));
+      }
+    }
     revalidatePath("/dashboard/attendance"); revalidatePath("/dashboard/exams"); revalidatePath("/dashboard/results"); revalidatePath("/dashboard/reports");
-    return NextResponse.json({success:true,...result,message:result.kind==="STUDENT_ATTENDANCE" ? result.count+" student attendance records saved." : result.count+" examination scores saved for "+result.exam+"."});
+    return NextResponse.json({success:true,kind:result.kind,count:result.count,message:result.kind==="STUDENT_ATTENDANCE" ? result.count+" student attendance records saved." : result.count+" examination scores saved for "+result.exam+"."});
   } catch (error) {
     console.error("[voice] approved write failed",error);
     return bad(error instanceof Error ? error.message : "The approved action failed. Check the School Hub before retrying.",409);
