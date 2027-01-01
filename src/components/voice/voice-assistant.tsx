@@ -337,6 +337,41 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The library action could not be completed. Please check the Library page before retrying.";
             }
           },
+          school_broadcast: async (args: {
+            action: "PREPARE" | "COMMIT";
+            category?: "ANNOUNCEMENTS" | "EMERGENCY";
+            title?: string;
+            message?: string;
+            recipientRoles?: Array<"ADMIN" | "TEACHER" | "STAFF" | "STUDENT" | "PARENT" | "LIBRARIAN" | "ACCOUNTANT" | "MANAGER" | "REGISTRAR">;
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No announcement was sent.";
+            if (args.action === "COMMIT") {
+              const pending = pendingWriteApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared announcement approval. Nothing was sent.";
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the announcement and audience. Nothing was sent.";
+              pendingWriteApproval.current = null;
+            } else {
+              if (args.action !== "PREPARE") return "Choose prepare or commit.";
+              pendingWriteApproval.current = null;
+              pendingApproval.current = null;
+            }
+            try {
+              const response = await fetch("/api/voice/school-broadcast", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) return "The school announcement was not sent: " + (result.error || "The server rejected it.");
+              if (args.action === "COMMIT") return result.message || "The approved announcement was sent.";
+              if (!result.prepared || typeof result.approvalToken !== "string") return "The announcement was not prepared. Nothing was sent.";
+              pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The announcement could not be validated. Nothing was sent.";
+            }
+          },
           scholarship_report: async (args: {
             className?: string;
             termName?: string;
