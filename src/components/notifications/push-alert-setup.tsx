@@ -39,7 +39,7 @@ export function PushAlertSetup() {
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: Uint8Array.from(atob(configData.publicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)),
+          applicationServerKey: Uint8Array.from(atob(configData.publicKey.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - configData.publicKey.length % 4) % 4)), (c) => c.charCodeAt(0)),
         });
       }
       const saved = await fetch("/api/push/subscriptions", {
