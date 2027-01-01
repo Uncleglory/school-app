@@ -103,6 +103,7 @@ export function SpokenAlertListener() {
 
     const poll = async () => {
       if (stopped) return;
+      const pollStartedAt = new Date().toISOString();
       try {
         const response = await fetch(
           `/api/notifications/spoken-alerts?since=${encodeURIComponent(cursor.current)}`,
@@ -117,14 +118,12 @@ export function SpokenAlertListener() {
           queue.current.push(item);
         }
         if (items.length) {
-          const latest = items.reduce((value, item) => item.createdAt > value ? item.createdAt : value, cursor.current);
-          cursor.current = latest;
           if (spokenIds.current.size > 300) spokenIds.current = new Set(Array.from(spokenIds.current).slice(-150));
           void speakNext();
-        } else {
-          // Advance the cursor to avoid retrieving the same timestamp window repeatedly.
-          cursor.current = new Date().toISOString();
         }
+        // Use the request start time as the next cursor so an alert created while
+        // this request is in flight is picked up on the next poll, not skipped.
+        cursor.current = pollStartedAt;
       } catch {
         // A temporary network failure is silent; the next poll retries.
       }
