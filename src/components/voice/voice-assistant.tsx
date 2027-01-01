@@ -160,6 +160,7 @@ export function VoiceAssistant({ role }: { role: string }) {
           },
           prepare_payment: async (args: { payments: PaymentDraft[] }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No payment was prepared.";
+            pendingWriteApproval.current = null;
             if (!Array.isArray(args.payments) || args.payments.length < 1 || args.payments.length > 20) {
               return "Provide between one and twenty payments. Nothing was prepared.";
             }
@@ -239,6 +240,7 @@ export function VoiceAssistant({ role }: { role: string }) {
             if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose an attendance or examination-results preparation action.";
             if (!args.className || !Array.isArray(args.entries) || args.entries.length === 0) return "The class and complete student entries are required. Nothing was prepared.";
             pendingWriteApproval.current = null;
+            pendingApproval.current = null;
             try {
               const response = await fetch("/api/voice/approved-write", {
                 method: "POST",
