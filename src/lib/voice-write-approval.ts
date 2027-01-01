@@ -2,7 +2,8 @@ import crypto from "crypto";
 
 export type VoiceWritePayload =
   | { kind: "STUDENT_ATTENDANCE"; classId: string; date: string; entries: { studentId: string; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; note?: string }[] }
-  | { kind: "EXAM_RESULTS"; examId: string; classId: string; entries: { studentId: string; subjectId: string; score: number; remark?: string }[] };
+  | { kind: "EXAM_RESULTS"; examId: string; classId: string; entries: { studentId: string; subjectId: string; score: number; remark?: string }[] }
+  | { kind: "STAFF_ATTENDANCE"; date: string; entries: { staffId: string; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; checkIn?: string; checkOut?: string; note?: string }[] };
 
 type SignedPayload = { uid: string; sessionHash: string; exp: number; nonce: string; write: VoiceWritePayload };
 function key() {
