@@ -131,6 +131,7 @@ model User {
   student                        Student?
   parent                         Parent?
   notifications                  Notification[]
+  pushSubscriptions              PushSubscription[]
   notificationPreferences        NotificationPreference[]
   materials                      TeachingMaterial[]
   libraryItems                   LibraryItem[]
@@ -486,6 +487,21 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId, isRead])
+}
+
+
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 // External delivery audit trail. Recipient identifiers are hashed/masked;
