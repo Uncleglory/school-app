@@ -19,13 +19,17 @@ function cleanTitle(title: string) {
   return title.replace(/^\[(?:ANNOUNCEMENT|EMERGENCY)\]\s*/i, "");
 }
 
-function fallbackSpeak(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-NG";
-  utterance.rate = 0.92;
-  window.speechSynthesis.speak(utterance);
+function fallbackSpeak(text: string): Promise<void> {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
+  return new Promise((resolve) => {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-NG";
+    utterance.rate = 0.92;
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
 }
 
 export function SpokenAlertListener() {
@@ -79,14 +83,17 @@ export function SpokenAlertListener() {
       audio.onerror = () => {
         URL.revokeObjectURL(audioUrl);
         speaking.current = false;
-        fallbackSpeak(text);
-        window.setTimeout(() => void speakNext(), 1000);
+        void fallbackSpeak(text).finally(() => {
+          speaking.current = false;
+          void speakNext();
+        });
       };
       await audio.play();
     } catch {
-      speaking.current = false;
-      fallbackSpeak(text);
-      window.setTimeout(() => void speakNext(), 5000);
+      void fallbackSpeak(text).finally(() => {
+        speaking.current = false;
+        void speakNext();
+      });
     }
   }, [enabled]);
 
@@ -143,7 +150,7 @@ export function SpokenAlertListener() {
     }
     if (next) {
       // This user gesture unlocks browser audio playback on Chrome and installed PWAs.
-      fallbackSpeak("Glory Schools spoken alerts are now enabled.");
+      void fallbackSpeak("Glory Schools spoken alerts are now enabled.");
     } else {
       queue.current = [];
       window.speechSynthesis?.cancel();
