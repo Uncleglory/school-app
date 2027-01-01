@@ -13,7 +13,7 @@ const prepareSchema = z.discriminatedUnion("action", [
     title: z.string().trim().min(2).max(160),
     notes: z.string().trim().max(1000).optional(),
     priority: z.enum(["LOW", "NORMAL", "HIGH"]).default("NORMAL"),
-    dueDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     projectName: z.string().trim().min(1).max(120).optional(),
     assignee: z.string().trim().min(1).max(120).optional(),
   }),
@@ -27,7 +27,7 @@ const prepareSchema = z.discriminatedUnion("action", [
 const commitSchema = z.object({ action: z.literal("COMMIT_WORK_HUB"), approvalToken: z.string().min(40).max(8000) });
 type Prepared = { uid: string; sessionHash: string; exp: number; nonce: string; operation: "CREATE_TASK" | "UPDATE_TASK_STATUS"; data: Record<string, unknown> };
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, error: message }, { status });
-const norm = (value: string) => value.trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+const norm = (value: string) => value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
 function approvalKey() {
   const secret = process.env.AUTH_SECRET;
