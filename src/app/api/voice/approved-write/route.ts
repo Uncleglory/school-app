@@ -40,13 +40,15 @@ async function prepareAttendance(userId:string,role:string,input:z.infer<typeof 
   } else if(!["ADMIN","MANAGER","REGISTRAR"].includes(role)) return bad("Your role cannot mark student attendance.",403);
   const students=await db.student.findMany({where:{admissionNo:{in:admissionNos},classId:klass.id,status:"ACTIVE"},select:{id:true,admissionNo:true,firstName:true,lastName:true,otherName:true}});
   if(students.length!==admissionNos.length) return bad("One or more admission numbers do not match active students in "+klass.name+". Nothing was prepared.");
+  const existingRows=await db.studentAttendance.findMany({where:{studentId:{in:students.map(s=>s.id)},date:dateValue},select:{studentId:true,status:true}});
+  const existingByStudent=new Map(existingRows.map(row=>[row.studentId,row.status]));
   const entries=input.entries.map(e=>{
     const s=students.find(x=>x.admissionNo===e.admissionNo)!;
-    return {studentId:s.id,status:e.status,note:e.note,student:[s.firstName,s.otherName,s.lastName].filter(Boolean).join(" ")};
+    return {studentId:s.id,status:e.status,note:e.note,student:[s.firstName,s.otherName,s.lastName].filter(Boolean).join(" "),admissionNo:s.admissionNo,previousStatus:existingByStudent.get(s.id)??null};
   });
   const write:VoiceWritePayload={kind:"STUDENT_ATTENDANCE",classId:klass.id,date,entries:entries.map(e=>({studentId:e.studentId,status:e.status,note:e.note}))};
   return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
-    readback:{action:"mark student attendance",class:klass.name,date,count:entries.length,entries:entries.map(e=>({student:e.student,status:e.status,note:e.note||null}))},
+    readback:{action:"mark student attendance",class:klass.name,date,count:entries.length,entries:entries.map(e=>({student:e.student,admissionNo:e.admissionNo,previousStatus:e.previousStatus,willReplaceExisting:e.previousStatus!==null,status:e.status,note:e.note||null}))},
     confirmationInstruction:"Read the class, date, each student and attendance status aloud. Ask for a clear yes. Do not commit before confirmation."});
 }
 
