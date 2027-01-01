@@ -211,11 +211,11 @@ export function VoiceAssistant({ role }: { role: string }) {
             }
           },
           approved_write: async (args: {
-            action: "PREPARE_ATTENDANCE" | "PREPARE_RESULTS" | "COMMIT";
+            action: "PREPARE_ATTENDANCE" | "PREPARE_STAFF_ATTENDANCE" | "PREPARE_RESULTS" | "COMMIT";
             className?: string;
             date?: string;
             examName?: string;
-            entries?: { admissionNo: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; note?: string; remark?: string }[];
+            entries?: { admissionNo?: string; staffNo?: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; checkIn?: string; checkOut?: string; note?: string; remark?: string }[];
             approvalToken?: string;
           }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No changes were made.";
@@ -237,8 +237,8 @@ export function VoiceAssistant({ role }: { role: string }) {
                 return "The approved action could not be completed. Please check the relevant School Hub register before trying again.";
               }
             }
-            if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose an attendance or examination-results preparation action.";
-            if (!args.className || !Array.isArray(args.entries) || args.entries.length === 0) return "The class and complete student entries are required. Nothing was prepared.";
+            if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_STAFF_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose a student attendance, staff attendance or examination-results preparation action.";
+            if ((args.action !== "PREPARE_STAFF_ATTENDANCE" && !args.className) || !Array.isArray(args.entries) || args.entries.length === 0) return "The required class/staff register and complete entries are required. Nothing was prepared.";
             pendingWriteApproval.current = null;
             pendingApproval.current = null;
             try {
