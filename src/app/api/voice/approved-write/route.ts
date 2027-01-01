@@ -186,7 +186,7 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
           }
         }
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STUDENT_ATTENDANCE_MARKED",entity:"StudentAttendance",entityId:write.classId,meta:{date:write.date,count:write.entries.length,marker}}});
-        return {kind:write.kind,count:write.entries.length,alerts,pushAlerts};
+        return {kind:write.kind,count:write.entries.length,date:write.date,alerts,pushAlerts};
       }
       if(write.kind==="STAFF_ATTENDANCE") {
         if(!["ADMIN","MANAGER"].includes(role)) throw new Error("Only administrators and managers can mark staff attendance.");
@@ -216,7 +216,7 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
           }
         }
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STAFF_ATTENDANCE_MARKED",entity:"StaffAttendance",entityId:write.date,meta:{count:write.entries.length,marker}}});
-        return {kind:write.kind,count:write.entries.length,alerts:[],pushAlerts};
+        return {kind:write.kind,count:write.entries.length,date:write.date,alerts:[],pushAlerts};
       }
       if(!["ADMIN","MANAGER","TEACHER"].includes(role)) throw new Error("Your role can no longer enter results.");
       const exam=await tx.exam.findUnique({where:{id:write.examId},select:{id:true,name:true,isPublished:true}});
@@ -243,7 +243,7 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     if(result.kind==="STUDENT_ATTENDANCE") {
       for(const alert of result.alerts) notifyAbsence(alert).catch(error=>console.error("[voice-attendance-notification] failed",error));
-      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Student "+alert.status+": "+alert.studentName,body:alert.studentName+", "+alert.className+", was marked "+alert.status+" on "+approval.write.date+".",url:"/dashboard/attendance?date="+approval.write.date,tag:"voice-student-attendance-"+alert.studentName+"-"+approval.write.date}).catch(error=>console.error("[voice-attendance-push] failed",error));
+      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Student "+alert.status+": "+alert.studentName,body:alert.studentName+", "+alert.className+", was marked "+alert.status+" on "+result.date+".",url:"/dashboard/attendance?date="+approval.write.date,tag:"voice-student-attendance-"+alert.studentName+"-"+approval.write.date}).catch(error=>console.error("[voice-attendance-push] failed",error));
     }
     if(result.kind==="STAFF_ATTENDANCE") {
       for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Staff "+alert.status+": "+alert.staffName,body:alert.staffName+" was marked "+alert.status+" on "+approval.write.date+".",url:"/dashboard/attendance?tab=staff&date="+approval.write.date,tag:"voice-staff-attendance-"+alert.staffName+"-"+approval.write.date}).catch(error=>console.error("[voice-staff-push] failed",error));
