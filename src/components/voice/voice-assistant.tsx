@@ -260,6 +260,45 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The Work Hub action could not be validated. Nothing was changed.";
             }
           },
+          fee_invoice_admin: async (args: {
+            action: "PREPARE_UPDATE_INVOICE" | "PREPARE_REVOKE_SCHOLARSHIP" | "COMMIT_UPDATE_INVOICE" | "COMMIT_REVOKE_SCHOLARSHIP";
+            invoiceNumber?: string;
+            studentName?: string;
+            className?: string;
+            description?: string;
+            amount?: number;
+            issuedAt?: string;
+            dueDate?: string;
+            reason?: string;
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No fee record was changed.";
+            const isCommit = args.action === "COMMIT_UPDATE_INVOICE" || args.action === "COMMIT_REVOKE_SCHOLARSHIP";
+            if (isCommit) {
+              const pending = pendingWriteApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared fee approval. Nothing was changed.";
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the fee action. Nothing was changed.";
+              pendingWriteApproval.current = null;
+            } else {
+              pendingWriteApproval.current = null;
+              pendingApproval.current = null;
+            }
+            try {
+              const response = await fetch("/api/voice/fee-admin-write", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) return "The fee action was not completed: " + (result.error || "The server rejected the request.");
+              if (isCommit) return result.message || "The approved fee action was completed.";
+              if (!result.prepared || typeof result.approvalToken !== "string") return "The fee action was not prepared. Nothing was changed.";
+              pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+              return JSON.stringify(result);
+            } catch {
+              return "The fee action could not be completed. Please check the Fees page before retrying.";
+            }
+          },
           scholarship_report: async (args: {
             className?: string;
             termName?: string;
