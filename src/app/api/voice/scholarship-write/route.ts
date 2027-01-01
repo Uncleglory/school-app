@@ -15,7 +15,6 @@ const prepareSchema = z.object({
   reason: z.string().trim().min(3).max(300),
 });
 const commitSchema = z.object({ action: z.literal("COMMIT_SCHOLARSHIP"), approvalToken: z.string().min(30).max(12000) });
-const norm = (value: string) => value.trim().toLocaleLowerCase().replace(/\\s+/g, " ");
 
 export async function POST(req: Request) {
   const gate = await authorizeVoiceRequest(req, ["ADMIN"]);
@@ -72,7 +71,7 @@ export async function POST(req: Request) {
   const input = parsed.data;
   const candidates = await db.student.findMany({
     where: { status: "ACTIVE", ...(input.className ? { class: { name: { equals: input.className, mode: "insensitive" } } } : {}),
-      AND: input.studentName.trim().split(/\\s+/).map((token) => ({ OR: [
+      AND: input.studentName.trim().split(/\s+/).map((token) => ({ OR: [
         { firstName: { contains: token, mode: "insensitive" } }, { lastName: { contains: token, mode: "insensitive" } },
         { otherName: { contains: token, mode: "insensitive" } },
       ] })) },
