@@ -13,7 +13,7 @@ import { revalidatePath } from "next/cache";
 export const dynamic = "force-dynamic";
 const attendanceSchema = z.object({
   action:z.literal("PREPARE_ATTENDANCE"), className:z.string().trim().min(1).max(80),
-  date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   entries:z.array(z.object({admissionNo:z.string().trim().min(1).max(40),status:z.enum(["PRESENT","ABSENT","LATE","EXCUSED","HALF_DAY"]),note:z.string().max(300).optional()})).min(1).max(100),
 });
 const resultsSchema = z.object({
@@ -23,7 +23,7 @@ const resultsSchema = z.object({
 });
 const commitSchema=z.object({action:z.literal("COMMIT"),approvalToken:z.string().min(30).max(16000)});
 const bad=(message:string,status=400)=>NextResponse.json({success:false,error:message},{status});
-const norm=(s:string)=>s.trim().toLocaleLowerCase().replace(/\\s+/g," ");
+const norm=(s:string)=>s.trim().toLocaleLowerCase().replace(/\s+/g," ");
 const unique=(values:string[])=>new Set(values).size===values.length;
 
 async function prepareAttendance(userId:string,role:string,input:z.infer<typeof attendanceSchema>,sessionToken:string) {
@@ -140,10 +140,10 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
               alerts.push({recipientEmail:guardian.parent.user.email,recipientPhone:guardian.parent.user.phone,recipientUserId:guardian.parent.userId,studentName:fullName,status:label,date:write.date,note:entry.note,forParent:true});
             }
             const accountEmails=new Set(student.guardians.map(g=>g.parent.user.email.toLowerCase()));
-            const accountPhones=new Set(student.guardians.map(g=>(g.parent.user.phone||"").replace(/\\D/g,"").slice(-10)).filter(Boolean));
+            const accountPhones=new Set(student.guardians.map(g=>(g.parent.user.phone||"").replace(/\D/g,"").slice(-10)).filter(Boolean));
             const directEmail=student.parentEmail?.trim().toLowerCase()||null;
             const directPhone=student.parentPhone?.trim()||null;
-            const phoneDigits=(directPhone||"").replace(/\\D/g,"").slice(-10);
+            const phoneDigits=(directPhone||"").replace(/\D/g,"").slice(-10);
             if((directEmail&&!accountEmails.has(directEmail))||(directPhone&&!accountPhones.has(phoneDigits))) alerts.push({recipientEmail:directEmail&&!accountEmails.has(directEmail)?directEmail:null,recipientPhone:directPhone&&!accountPhones.has(phoneDigits)?directPhone:null,studentName:fullName,status:label,date:write.date,note:entry.note,forParent:true});
           }
         }
