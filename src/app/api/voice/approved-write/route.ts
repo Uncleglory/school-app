@@ -16,6 +16,17 @@ const attendanceSchema = z.object({
   date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   entries:z.array(z.object({admissionNo:z.string().trim().min(1).max(40),status:z.enum(["PRESENT","ABSENT","LATE","EXCUSED","HALF_DAY"]),note:z.string().max(300).optional()})).min(1).max(100),
 });
+const staffAttendanceSchema = z.object({
+  action:z.literal("PREPARE_STAFF_ATTENDANCE"),
+  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  entries:z.array(z.object({
+    staffNo:z.string().trim().min(1).max(40),
+    status:z.enum(["PRESENT","ABSENT","LATE","EXCUSED","HALF_DAY"]),
+    checkIn:z.string().datetime().optional(),
+    checkOut:z.string().datetime().optional(),
+    note:z.string().max(300).optional(),
+  })).min(1).max(100),
+});
 const resultsSchema = z.object({
   action:z.literal("PREPARE_RESULTS"), className:z.string().trim().min(1).max(80),
   examName:z.string().trim().min(1).max(120).optional(),
@@ -50,6 +61,27 @@ async function prepareAttendance(userId:string,role:string,input:z.infer<typeof 
   return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
     readback:{action:"mark student attendance",class:klass.name,date,count:entries.length,entries:entries.map(e=>({student:e.student,admissionNo:e.admissionNo,previousStatus:e.previousStatus,willReplaceExisting:e.previousStatus!==null,status:e.status,note:e.note||null}))},
     confirmationInstruction:"Read the class, date, each student and attendance status aloud. Ask for a clear yes. Do not commit before confirmation."});
+}
+
+async function prepareStaffAttendance(userId:string,role:string,input:z.infer<typeof staffAttendanceSchema>,sessionToken:string) {
+  if(!["ADMIN","MANAGER"].includes(role)) return bad("Only administrators and managers can mark staff attendance.",403);
+  const date=input.date ?? lagosToday().iso;
+  const dateValue=new Date(date+"T00:00:00.000Z");
+  if(Number.isNaN(dateValue.getTime()) || dateValue.toISOString().slice(0,10)!==date || dateValue.getTime()>Date.now()+86400000) return bad("Staff attendance date is invalid or in the future.");
+  const staffNos=input.entries.map(e=>e.staffNo);
+  if(!unique(staffNos)) return bad("A staff number appears more than once in this attendance batch.");
+  const staff=await db.staff.findMany({where:{staffNo:{in:staffNos}},select:{id:true,staffNo:true,position:true,user:{select:{firstName:true,lastName:true}}}});
+  if(staff.length!==staffNos.length) return bad("One or more staff numbers do not match the staff register.");
+  const existing=await db.staffAttendance.findMany({where:{staffId:{in:staff.map(s=>s.id)},date:dateValue},select:{staffId:true,status:true}});
+  const previousByStaff=new Map(existing.map(row=>[row.staffId,row.status]));
+  const entries=input.entries.map(e=>{
+    const s=staff.find(x=>x.staffNo===e.staffNo)!;
+    return {staffId:s.id,staffNo:s.staffNo,name:s.user.firstName+" "+s.user.lastName,position:s.position||"Staff",status:e.status,checkIn:e.checkIn,checkOut:e.checkOut,note:e.note,previousStatus:previousByStaff.get(s.id)??null};
+  });
+  const write:VoiceWritePayload={kind:"STAFF_ATTENDANCE",date,entries:entries.map(e=>({staffId:e.staffId,status:e.status,checkIn:e.checkIn,checkOut:e.checkOut,note:e.note}))};
+  return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
+    readback:{action:"mark staff attendance",date,count:entries.length,entries:entries.map(e=>({staff:e.name,staffNo:e.staffNo,position:e.position,previousStatus:e.previousStatus,willReplaceExisting:e.previousStatus!==null,status:e.status,checkIn:e.checkIn||null,checkOut:e.checkOut||null,note:e.note||null}))},
+    confirmationInstruction:"Read the date, staff names, staff numbers and attendance statuses aloud. Mention previous statuses where present. Ask for a clear yes before committing."});
 }
 
 async function prepareResults(userId:string,role:string,input:z.infer<typeof resultsSchema>,sessionToken:string) {
@@ -152,6 +184,32 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
         await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STUDENT_ATTENDANCE_MARKED",entity:"StudentAttendance",entityId:write.classId,meta:{date:write.date,count:write.entries.length,marker}}});
         return {kind:write.kind,count:write.entries.length,alerts};
       }
+      if(write.kind==="STAFF_ATTENDANCE") {
+        if(!["ADMIN","MANAGER"].includes(role)) throw new Error("Only administrators and managers can mark staff attendance.");
+        const date=new Date(write.date+"T00:00:00.000Z");
+        if(date.getTime()>Date.now()+86400000) throw new Error("Staff attendance date is in the future.");
+        const ids=write.entries.map(e=>e.staffId);
+        const staff=await tx.staff.findMany({where:{id:{in:ids}},include:{user:{select:{firstName:true,lastName:true}},attendance:{where:{date},select:{status:true}}}});
+        if(staff.length!==ids.length) throw new Error("A staff record changed. Nothing was recorded.");
+        for(const entry of write.entries) {
+          const person=staff.find(s=>s.id===entry.staffId)!;
+          const previous=person.attendance[0]?.status;
+          const changed=!previous || previous!==entry.status;
+          await tx.staffAttendance.upsert({
+            where:{staffId_date:{staffId:entry.staffId,date}},
+            update:{status:entry.status,note:entry.note||null,...(entry.checkIn?{checkIn:new Date(entry.checkIn)}:{}),...(entry.checkOut?{checkOut:new Date(entry.checkOut)}:{})},
+            create:{staffId:entry.staffId,date,status:entry.status,note:entry.note||null,checkIn:entry.checkIn?new Date(entry.checkIn):null,checkOut:entry.checkOut?new Date(entry.checkOut):null},
+          });
+          if(changed && (entry.status==="ABSENT" || entry.status==="LATE")) {
+            const name=person.user.firstName+" "+person.user.lastName;
+            const label=entry.status==="ABSENT"?"absent":"late";
+            const admins=await tx.user.findMany({where:{role:"ADMIN",isActive:true},select:{id:true}});
+            for(const admin of admins) await tx.notification.create({data:{userId:admin.id,type:"STAFF_ABSENCE_ALERT",title:"Staff "+label+": "+name,message:name+" was marked "+label+" on "+write.date+".",link:"/dashboard/attendance?tab=staff&date="+write.date}});
+          }
+        }
+        await tx.auditLog.create({data:{actorId:userId,action:"VOICE_STAFF_ATTENDANCE_MARKED",entity:"StaffAttendance",entityId:write.date,meta:{count:write.entries.length,marker}}});
+        return {kind:write.kind,count:write.entries.length,alerts:[]};
+      }
       if(!["ADMIN","MANAGER","TEACHER"].includes(role)) throw new Error("Your role can no longer enter results.");
       const exam=await tx.exam.findUnique({where:{id:write.examId},select:{id:true,name:true,isPublished:true}});
       if(!exam||exam.isPublished) throw new Error("Exam is missing or published. No scores were changed.");
@@ -198,6 +256,12 @@ export async function POST(req:Request) {
     const gate=await authorizeVoiceRequest(req,["ADMIN","MANAGER","REGISTRAR","TEACHER"]);
     if("error" in gate) return gate.error;
     return prepareAttendance(gate.caller.userId,gate.caller.role,attendance.data,sessionToken);
+  }
+  const staffAttendance=staffAttendanceSchema.safeParse(raw);
+  if(staffAttendance.success) {
+    const gate=await authorizeVoiceRequest(req,["ADMIN","MANAGER"]);
+    if("error" in gate) return gate.error;
+    return prepareStaffAttendance(gate.caller.userId,gate.caller.role,staffAttendance.data,sessionToken);
   }
   const results=resultsSchema.safeParse(raw);
   if(results.success) {
