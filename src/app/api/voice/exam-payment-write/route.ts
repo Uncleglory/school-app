@@ -44,8 +44,6 @@ const verify = (token: string, uid: string, session: string): Signed | null => {
 };
 const bad = (error: string, status = 400) => NextResponse.json({ success: false, error }, { status });
 const norm = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleUpperCase();
-const installmentField = (n: 1 | 2 | 3) => n === 1 ? "paid1" : n === 2 ? "paid2" : "paid3";
-const dateField = (n: 1 | 2 | 3) => n === 1 ? "paid1At" : n === 2 ? "paid2At" : "paid3At";
 
 async function prepare(input: Input, uid: string, session: string) {
   const candidates = await db.examRegistration.findMany({
@@ -86,13 +84,17 @@ async function commit(token: string, uid: string, role: string, session: string)
       if (used) throw new Error("This payment approval has already been used.");
       const row = await tx.examRegistration.findUnique({ where: { id: approval.data.registrationId } });
       if (!row || row.exam !== approval.data.exam || row.examYear !== approval.data.year || norm(row.candidateName) !== norm(approval.data.candidateName)) throw new Error("The candidate register changed. No payment was recorded.");
-      const field = installmentField(approval.data.installment);
-      const atField = dateField(approval.data.installment);
-      const current = row[field].toNumber();
+      const current = (approval.data.installment === 1 ? row.paid1 : approval.data.installment === 2 ? row.paid2 : row.paid3).toNumber();
       if (Math.abs(current - approval.data.previousAmount) > 0.001) throw new Error("That instalment has changed since preparation. Please check the register and prepare again.");
       const total = row.paid1.toNumber() + row.paid2.toNumber() + row.paid3.toNumber();
       if (total + approval.data.delta > row.amountDue.toNumber() + 0.001) throw new Error("The outstanding balance has changed. No payment was recorded.");
-      const updated = await tx.examRegistration.update({ where: { id: row.id }, data: { [field]: new Prisma.Decimal(approval.data.nextAmount), [atField]: new Date() } });
+      const now = new Date();
+      const nextValue = new Prisma.Decimal(approval.data.nextAmount);
+      const updated = approval.data.installment === 1
+        ? await tx.examRegistration.update({ where: { id: row.id }, data: { paid1: nextValue, paid1At: now } })
+        : approval.data.installment === 2
+          ? await tx.examRegistration.update({ where: { id: row.id }, data: { paid2: nextValue, paid2At: now } })
+          : await tx.examRegistration.update({ where: { id: row.id }, data: { paid3: nextValue, paid3At: now } });
       await tx.auditLog.create({ data: { actorId: uid, action: "VOICE_EXAM_PAYMENT_APPROVAL_USED", entity: "ExamRegistration", entityId: row.id, meta: { marker, exam: row.exam, year: row.examYear, installment: approval.data.installment, amount: approval.data.delta } } });
       return { updated, candidateName: row.candidateName, exam: row.exam, year: row.examYear, amount: approval.data.delta, totalPaid: updated.paid1.toNumber() + updated.paid2.toNumber() + updated.paid3.toNumber(), balance: Math.max(updated.amountDue.toNumber() - updated.paid1.toNumber() - updated.paid2.toNumber() - updated.paid3.toNumber(), 0) };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
