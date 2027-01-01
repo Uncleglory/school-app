@@ -44,7 +44,7 @@ async function prepareAttendance(userId:string,role:string,input:z.infer<typeof 
     const s=students.find(x=>x.admissionNo===e.admissionNo)!;
     return {studentId:s.id,status:e.status,note:e.note,student:[s.firstName,s.otherName,s.lastName].filter(Boolean).join(" ")};
   });
-  const write:VoiceWritePayload={kind:"STUDENT_ATTENDANCE",classId:klass.id,date,entries:entries.map(({student,...e})=>e)};
+  const write:VoiceWritePayload={kind:"STUDENT_ATTENDANCE",classId:klass.id,date,entries:entries.map(e=>({studentId:e.studentId,status:e.status,note:e.note}))};
   return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
     readback:{action:"mark student attendance",class:klass.name,date,count:entries.length,entries:entries.map(e=>({student:e.student,status:e.status,note:e.note||null}))},
     confirmationInstruction:"Read the class, date, each student and attendance status aloud. Ask for a clear yes. Do not commit before confirmation."});
@@ -87,7 +87,7 @@ async function prepareResults(userId:string,role:string,input:z.infer<typeof res
     if(subjectMatches.length!==1) return bad(subjectMatches.length>1?"The subject name is ambiguous.":"Subject "+e.subjectName+" is not assigned to "+klass.name+".");
     entries.push({studentId:student.id,subjectId:subjectMatches[0].id,score:e.score,remark:e.remark,student:[student.firstName,student.otherName,student.lastName].filter(Boolean).join(" "),subject:subjectMatches[0].name,admissionNo:student.admissionNo});
   }
-  const write:VoiceWritePayload={kind:"EXAM_RESULTS",examId:exam.id,classId:klass.id,entries:entries.map(({student,subject,admissionNo,...e})=>e)};
+  const write:VoiceWritePayload={kind:"EXAM_RESULTS",examId:exam.id,classId:klass.id,entries:entries.map(e=>({studentId:e.studentId,subjectId:e.subjectId,score:e.score,remark:e.remark}))};
   return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
     readback:{action:"enter examination results",exam:exam.name,term:exam.term?.name??"No term",academicYear:exam.academicYear.name,class:klass.name,count:entries.length,
       entries:entries.map(e=>({student:e.student,admissionNo:e.admissionNo,subject:e.subject,score:e.score,grade:gradeFor(e.score),remark:e.remark||null}))},
