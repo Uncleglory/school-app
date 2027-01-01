@@ -211,26 +211,28 @@ export function VoiceAssistant({ role }: { role: string }) {
             }
           },
           approved_write: async (args: {
-            action: "PREPARE_ATTENDANCE" | "PREPARE_STAFF_ATTENDANCE" | "PREPARE_RESULTS" | "PREPARE_ADMISSION" | "COMMIT" | "COMMIT_ADMISSION";
+            action: "PREPARE_ATTENDANCE" | "PREPARE_STAFF_ATTENDANCE" | "PREPARE_RESULTS" | "PREPARE_ADMISSION" | "PREPARE_EXAM_PAYMENT" | "COMMIT" | "COMMIT_ADMISSION" | "COMMIT_EXAM_PAYMENT";
             className?: string;
             date?: string;
             examName?: string;
             entries?: { admissionNo?: string; staffNo?: string; subjectName?: string; status?: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "HALF_DAY"; score?: number; checkIn?: string; checkOut?: string; note?: string; remark?: string }[];
             approvalToken?: string;
+            exam?: "WAEC" | "NECO" | "BECE" | "PRIMARY" | "NAPPS"; year?: string; candidateName?: string; examNumber?: string; installment?: 1 | 2 | 3; amount?: number;
             firstName?: string; lastName?: string; otherName?: string; gender?: "MALE" | "FEMALE" | "OTHER"; dateOfBirth?: string; parentName?: string; parentPhone?: string; parentEmail?: string; address?: string; admissionNo?: string;
           }) => {
             if (!sessionToken.current) return "The secure voice session has expired. No changes were made.";
-            if (args.action === "COMMIT" || args.action === "COMMIT_ADMISSION") {
+            if (args.action === "COMMIT" || args.action === "COMMIT_ADMISSION" || args.action === "COMMIT_EXAM_PAYMENT") {
               const pending = pendingWriteApproval.current;
               if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared approval. Nothing was changed.";
               if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the full action. Nothing was changed.";
               pendingWriteApproval.current = null;
               try {
                 const isAdmission = args.action === "COMMIT_ADMISSION";
-                const response = await fetch(isAdmission ? "/api/voice/admissions" : "/api/voice/approved-write", {
+                const isExamPayment = args.action === "COMMIT_EXAM_PAYMENT";
+                const response = await fetch(isAdmission ? "/api/voice/admissions" : isExamPayment ? "/api/voice/exam-payment-write" : "/api/voice/approved-write", {
                   method: "POST",
                   headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
-                  body: JSON.stringify(isAdmission ? { action: "COMMIT_ADMISSION", approvalToken: args.approvalToken } : { action: "COMMIT", approvalToken: args.approvalToken }),
+                  body: JSON.stringify(isAdmission ? { action: "COMMIT_ADMISSION", approvalToken: args.approvalToken } : isExamPayment ? { action: "COMMIT_EXAM_PAYMENT", approvalToken: args.approvalToken } : { action: "COMMIT", approvalToken: args.approvalToken }),
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok || !result.success) return "The action was not completed: " + (result.error || "The server rejected it.");
@@ -254,6 +256,23 @@ export function VoiceAssistant({ role }: { role: string }) {
                 return JSON.stringify(result);
               } catch {
                 return "The admission details could not be validated. Nothing was saved.";
+              }
+            }
+            if (args.action === "PREPARE_EXAM_PAYMENT") {
+              pendingWriteApproval.current = null;
+              pendingApproval.current = null;
+              try {
+                const response = await fetch("/api/voice/exam-payment-write", {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                  body: JSON.stringify(args),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.prepared || typeof result.approvalToken !== "string") return "Examination payment was not prepared: " + (result.error || "The server rejected the request.") + (result.matches ? " Matches: " + result.matches.map((item: {candidateName:string;className?:string|null;examNumber?:string|null}) => item.candidateName + " " + (item.className || "") + " " + (item.examNumber || "")).join("; ") : "");
+                pendingWriteApproval.current = { token: result.approvalToken, preparedAtUserTurn: userTurnCount.current };
+                return JSON.stringify(result);
+              } catch {
+                return "The examination payment could not be validated. Nothing was recorded.";
               }
             }
             if (args.action !== "PREPARE_ATTENDANCE" && args.action !== "PREPARE_STAFF_ATTENDANCE" && args.action !== "PREPARE_RESULTS") return "Choose a student admission, student attendance, staff attendance or examination-results preparation action.";
