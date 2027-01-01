@@ -87,10 +87,15 @@ async function prepareResults(userId:string,role:string,input:z.infer<typeof res
     if(subjectMatches.length!==1) return bad(subjectMatches.length>1?"The subject name is ambiguous.":"Subject "+e.subjectName+" is not assigned to "+klass.name+".");
     entries.push({studentId:student.id,subjectId:subjectMatches[0].id,score:e.score,remark:e.remark,student:[student.firstName,student.otherName,student.lastName].filter(Boolean).join(" "),subject:subjectMatches[0].name,admissionNo:student.admissionNo});
   }
+  const existingRows=await db.examResult.findMany({
+    where:{examId:exam.id,studentId:{in:[...new Set(entries.map(e=>e.studentId))]},subjectId:{in:[...new Set(entries.map(e=>e.subjectId))]}},
+    select:{studentId:true,subjectId:true,score:true,grade:true},
+  });
+  const existingByKey=new Map(existingRows.map(row=>[row.studentId+":"+row.subjectId,{score:row.score.toNumber(),grade:row.grade}]));
   const write:VoiceWritePayload={kind:"EXAM_RESULTS",examId:exam.id,classId:klass.id,entries:entries.map(e=>({studentId:e.studentId,subjectId:e.subjectId,score:e.score,remark:e.remark}))};
   return NextResponse.json({prepared:true,approvalToken:createVoiceWriteApproval(userId,sessionToken,write),expiresInSeconds:180,
     readback:{action:"enter examination results",exam:exam.name,term:exam.term?.name??"No term",academicYear:exam.academicYear.name,class:klass.name,count:entries.length,
-      entries:entries.map(e=>({student:e.student,admissionNo:e.admissionNo,subject:e.subject,score:e.score,grade:gradeFor(e.score),remark:e.remark||null}))},
+      entries:entries.map(e=>({student:e.student,admissionNo:e.admissionNo,subject:e.subject,previousScore:existingByKey.get(e.studentId+":"+e.subjectId)?.score??null,previousGrade:existingByKey.get(e.studentId+":"+e.subjectId)?.grade??null,willReplaceExisting:existingByKey.has(e.studentId+":"+e.subjectId),score:e.score,grade:gradeFor(e.score),remark:e.remark||null}))},
     confirmationInstruction:"Read the exam, term, academic year, class, each student, subject and score aloud. Ask for a clear yes. Do not commit before confirmation."});
 }
 
