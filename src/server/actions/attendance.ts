@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { AttendanceStatus, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { sendPushToUser } from "@/lib/web-push";
 
 // ─────────────────────────────────────────────
 // HELPERS — scope a teacher to their own class(es)
@@ -80,6 +81,7 @@ export async function markStudentAttendance(data: {
     include: {
       student: {
         include: {
+          class: { select: { name: true } },
           guardians: {
             include: {
               parent: {
@@ -95,6 +97,7 @@ export async function markStudentAttendance(data: {
   // ─── ALERTS (in-app + email + SMS) ───────────
   if (statusChanged && (data.status === "ABSENT" || data.status === "LATE")) {
     const studentName = `${record.student.firstName} ${record.student.lastName}`;
+    const className = record.student.class?.name || "Class not assigned";
     const statusLabel = data.status === "ABSENT" ? "absent" : "late";
 
     const { notifyAbsence } = await import("@/lib/notify");
@@ -111,10 +114,11 @@ export async function markStudentAttendance(data: {
           userId: admin.id,
           type: "ABSENCE_ALERT",
           title: `Student ${statusLabel}: ${studentName}`,
-          message: `${studentName} was marked ${statusLabel} on ${data.date}.${data.note ? ` Note: ${data.note}` : ""}`,
+          message: `${studentName} (${className}) was marked ${statusLabel} on ${data.date}.${data.note ? ` Note: ${data.note}` : ""}`,
           link: `/dashboard/attendance?date=${data.date}`,
         },
       });
+      void sendPushToUser(admin.id, { title: `Student ${statusLabel}: ${studentName}`, body: `${studentName}, ${className}, was marked ${statusLabel} on ${data.date}.`, url: `/dashboard/attendance?date=${data.date}`, tag: `student-attendance-${record.student.id}-${data.date}` }).catch((error) => console.error("[attendance-push] failed", error));
       // Immediate email-only alert to the proprietor/admin. The subject starts
       // with the school name so the administrator's phone automation can read it aloud.
       // This does not send an SMS or create a voice alert for parents.
@@ -305,6 +309,7 @@ export async function markStaffAttendance(data: {
           link: `/dashboard/attendance?tab=staff&date=${data.date}`,
         },
       });
+      void sendPushToUser(admin.id, { title: `Staff ${statusLabel}: ${staffName}`, body: `${staffName} (${record.staff.position || "Staff"}) was marked ${statusLabel} on ${data.date}.`, url: `/dashboard/attendance?tab=staff&date=${data.date}`, tag: `staff-attendance-${record.staff.id}-${data.date}` }).catch((error) => console.error("[staff-attendance-push] failed", error));
     }
   }
 

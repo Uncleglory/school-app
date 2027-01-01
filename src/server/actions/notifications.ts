@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { sendPushToUsers } from "@/lib/web-push";
 import { getNigeriaMonthStart, getSmsBudgetSnapshot } from "@/lib/sms-budget";
 import { NotificationType, Role, Prisma } from "@prisma/client";
 import {
@@ -218,6 +219,13 @@ export async function sendSchoolBroadcast(input: {
       },
     }),
   ]);
+
+  void sendPushToUsers(recipients.map((user) => user.id), {
+    title: prefix + " " + title,
+    body: message,
+    url: "/dashboard/notifications",
+    tag: input.category === "EMERGENCY" ? "glory-emergency" : "glory-announcement",
+  }).catch((error) => console.error("[school-broadcast-push] failed", error));
 
   console.info("[school-broadcast]", {
     category: input.category,
