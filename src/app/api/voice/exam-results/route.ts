@@ -139,7 +139,26 @@ export async function POST(req: Request) {
   const start = (filters.page - 1) * filters.pageSize;
   const selected = filtered.slice(start, start + filters.pageSize);
 
+  const classContext = filters.className
+    ? await db.class.findFirst({ where: { name: { equals: filters.className, mode: "insensitive" } }, select: { id: true, name: true } })
+    : null;
+  let availableSubjects = classContext
+    ? (await db.classSubject.findMany({ where: { classId: classContext.id }, include: { subject: { select: { name: true } } } })).map((item) => item.subject.name)
+    : [];
+  if (classContext && availableSubjects.length === 0 && gate.caller.role !== "TEACHER") {
+    availableSubjects = (await db.subject.findMany({ select: { name: true }, orderBy: { name: "asc" } })).map((item) => item.name);
+  }
+  if (classContext && teacherAssignments) {
+    availableSubjects = availableSubjects.filter((name) => {
+      const subject = classContext && classContext.id
+        ? null
+        : null;
+      return Boolean(subject);
+    });
+  }
+
   return NextResponse.json({
+    classContext: classContext ? { name: classContext.name, availableSubjects } : null,
     selectedExam: {
       name: selectedExam.name,
       term: selectedExam.term?.name ?? "No term",
