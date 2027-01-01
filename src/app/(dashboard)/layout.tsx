@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/header";
 import { InstallPrompt } from "@/components/layout/install-prompt";
 import { VoiceAssistant } from "@/components/voice/voice-assistant";
 import { SpokenAlertListener } from "@/components/notifications/spoken-alert-listener";
+import { PushAlertSetup } from "@/components/notifications/push-alert-setup";
 import { getSchoolSettings } from "@/server/actions/settings";
 
 export default async function DashboardLayout({
@@ -33,7 +34,10 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
-      {session.user.role === "ADMIN" && <SpokenAlertListener />}
+      {session.user.role === "ADMIN" && <>
+        <SpokenAlertListener />
+        <PushAlertSetup />
+      </>}
       {voiceEnabled && <VoiceAssistant role={session.user.role} />}
     </div>
   );
