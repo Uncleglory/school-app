@@ -27,7 +27,6 @@ const prepareSchema = z.discriminatedUnion("action", [
 const commitSchema = z.object({ action: z.literal("COMMIT_WORK_HUB"), approvalToken: z.string().min(40).max(8000) });
 type Prepared = { uid: string; sessionHash: string; exp: number; nonce: string; operation: "CREATE_TASK" | "UPDATE_TASK_STATUS"; data: Record<string, unknown> };
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, error: message }, { status });
-const norm = (value: string) => value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
 function approvalKey() {
   const secret = process.env.AUTH_SECRET;
