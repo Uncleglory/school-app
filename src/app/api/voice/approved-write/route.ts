@@ -243,10 +243,10 @@ async function commitWrite(userId:string,role:string,sessionToken:string,token:s
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     if(result.kind==="STUDENT_ATTENDANCE") {
       for(const alert of result.alerts) notifyAbsence(alert).catch(error=>console.error("[voice-attendance-notification] failed",error));
-      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Student "+alert.status+": "+alert.studentName,body:alert.studentName+", "+alert.className+", was marked "+alert.status+" on "+result.date+".",url:"/dashboard/attendance?date="+approval.write.date,tag:"voice-student-attendance-"+alert.studentName+"-"+approval.write.date}).catch(error=>console.error("[voice-attendance-push] failed",error));
+      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Student "+alert.status+": "+alert.studentName,body:alert.studentName+", "+alert.className+", was marked "+alert.status+" on "+result.date+".",url:"/dashboard/attendance?date="+result.date,tag:"voice-student-attendance-"+alert.studentName+"-"+result.date}).catch(error=>console.error("[voice-attendance-push] failed",error));
     }
     if(result.kind==="STAFF_ATTENDANCE") {
-      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Staff "+alert.status+": "+alert.staffName,body:alert.staffName+" was marked "+alert.status+" on "+approval.write.date+".",url:"/dashboard/attendance?tab=staff&date="+approval.write.date,tag:"voice-staff-attendance-"+alert.staffName+"-"+approval.write.date}).catch(error=>console.error("[voice-staff-push] failed",error));
+      for(const alert of result.pushAlerts) void sendPushToUser(alert.userId,{title:"Staff "+alert.status+": "+alert.staffName,body:alert.staffName+" was marked "+alert.status+" on "+result.date+".",url:"/dashboard/attendance?tab=staff&date="+result.date,tag:"voice-staff-attendance-"+alert.staffName+"-"+result.date}).catch(error=>console.error("[voice-staff-push] failed",error));
     }
     revalidatePath("/dashboard/attendance"); revalidatePath("/dashboard/exams"); revalidatePath("/dashboard/results"); revalidatePath("/dashboard/reports");
     return NextResponse.json({success:true,kind:result.kind,count:result.count,message:result.kind==="STUDENT_ATTENDANCE"?result.count+" student attendance records saved.":result.count+" examination scores saved for "+result.exam+"."});
