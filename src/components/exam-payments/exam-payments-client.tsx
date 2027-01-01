@@ -77,7 +77,7 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
     });
   };
 
-  const num = "h-9 w-24 px-2 text-right";
+  const num = "h-8 w-16 px-1 text-right text-xs sm:h-9 sm:w-24 sm:px-2 sm:text-sm";
   return (
     <tr className="border-b align-middle">
       <td className="py-2 pr-3">
@@ -89,11 +89,11 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
         />
         <div className="mt-1 text-xs text-muted-foreground">{r.className ?? ""}</div>
       </td>
-      <td className="py-2 pr-2">
+      <td className="py-1 pr-1">
         <Input className="h-9 w-28 px-2" value={examNumber} onChange={(e) => setExamNumber(e.target.value)} placeholder="Exam no." />
       </td>
       <td className="py-2 pr-2">
-        {(exam === "WAEC" || exam === "NECO") ? ( <div className="flex h-9 w-24 items-center justify-end rounded-md border bg-muted px-2 font-semibold">{formatCurrency(WAEC_NECO_TOTAL_FEE)}</div> ) : ( <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" /> )}
+        {(exam === "WAEC" || exam === "NECO") ? ( <div className="flex h-8 w-16 items-center justify-end rounded-md border bg-muted px-1 text-[10px] font-semibold sm:h-9 sm:w-24 sm:px-2 sm:text-sm">{formatCurrency(WAEC_NECO_TOTAL_FEE)}</div> ) : ( <Input className={num} inputMode="decimal" value={due} onChange={(e) => setDue(e.target.value)} placeholder="0" /> )}
         {(exam === "WAEC" || exam === "NECO") && (
           <div className="mt-1 min-w-36 text-[10px] leading-4 text-muted-foreground">
             Exam: {formatCurrency(breakdown.examFeeDue)} · Logistics: {formatCurrency(breakdown.logisticsDue)}
@@ -109,13 +109,13 @@ function Row({ r, exam }: { r: ExamRegRow; exam: string }) {
       <td className="py-2 pr-2">
         <Input className={num} inputMode="decimal" value={p3} onChange={(e) => setP3(e.target.value)} placeholder="0" />
       </td>
-      <td className="py-2 pr-3 text-right">{formatCurrency(paid)}</td>
+      <td className="whitespace-nowrap py-1 pr-1 text-right text-[10px] sm:py-2 sm:pr-3 sm:text-sm">{formatCurrency(paid)}</td>
       <td className="py-2 pr-3 text-right">{formatCurrency(balance)}</td>
       <td className="py-2 pr-3">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span>
       </td>
-      <td className="py-2 print:hidden">
-        <div className="flex items-center gap-2">
+      <td className="py-1 print:hidden">
+        <div className="flex items-center gap-1 sm:gap-2">
           <Button size="sm" onClick={save} disabled={pending}>
             {pending ? "…" : "Save"}
           </Button>
@@ -368,16 +368,16 @@ export function ExamPaymentsClient({
             <p className="text-sm text-muted-foreground">No candidates yet. Add one above.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-max text-[10px] sm:text-sm">
                 <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Name</th>
-                    <th className="py-2 pr-2 font-medium">Exam no.</th>
+                  <tr className="border-b text-left text-[10px] text-muted-foreground sm:text-sm">
+                    <th className="whitespace-nowrap py-1 pr-1 font-medium sm:py-2 sm:pr-3">Name</th>
+                    <th className="whitespace-nowrap py-1 pr-1 font-medium sm:py-2 sm:pr-2">Exam no.</th>
                     <th className="py-2 pr-2 font-medium">Total due</th>
                     <th className="py-2 pr-2 font-medium">1st</th>
                     <th className="py-2 pr-2 font-medium">2nd</th>
                     <th className="py-2 pr-2 font-medium">3rd</th>
-                    <th className="py-2 pr-3 text-right font-medium">Paid</th>
+                    <th className="whitespace-nowrap py-1 pr-1 text-right font-medium sm:py-2 sm:pr-3">Paid</th>
                     <th className="py-2 pr-3 text-right font-medium">Balance</th>
                     <th className="py-2 pr-3 font-medium">Status</th>
                     <th className="py-2 print:hidden" />
