@@ -106,7 +106,8 @@ export async function POST(req: Request) {
   const update = prepareUpdate.safeParse(raw);
   const revoke = prepareRevoke.safeParse(raw);
   if (!update.success && !revoke.success) return NextResponse.json({ error: "Provide the exact invoice number, student's full name and the details required for the requested fee action." }, { status: 400 });
-  const input = update.success ? update.data : revoke.data;
+  const input = update.success ? update.data : revoke.success ? revoke.data : null;
+  if (!input) return NextResponse.json({ error: "The fee action details are incomplete." }, { status: 400 });
   const invoice = await db.invoice.findUnique({
     where: { number: input.invoiceNumber },
     include: { student: { select: { firstName: true, otherName: true, lastName: true, admissionNo: true, class: { select: { name: true } } } } },
