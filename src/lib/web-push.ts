@@ -42,7 +42,7 @@ function vapidToken(audience: string, publicKey: Buffer, privateKey: Buffer) {
   return `${input}.${encode(signature)}`;
 }
 
-function encryptPayload(payload: PushPayload, userPublicKey: Buffer, authSecret: Buffer, vapidPublicKey: Buffer) {
+function encryptPayload(payload: PushPayload, userPublicKey: Buffer, authSecret: Buffer) {
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
   const serverPublicKey = ecdh.getPublicKey();
@@ -80,7 +80,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload) {
   await Promise.all(subscriptions.map(async (subscription) => {
     try {
       const endpoint = new URL(subscription.endpoint);
-      const body = encryptPayload(payload, decode(subscription.p256dh), decode(subscription.auth), publicKey);
+      const body = encryptPayload(payload, decode(subscription.p256dh), decode(subscription.auth));
       const token = vapidToken(endpoint.origin, publicKey, privateKey);
       const response = await fetch(subscription.endpoint, {
         method: "POST",
