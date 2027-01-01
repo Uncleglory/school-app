@@ -26,7 +26,7 @@ export function verifyVoiceWriteApproval(token: string, userId: string, sessionT
     const payload=JSON.parse(Buffer.from(encoded,"base64url").toString("utf8")) as SignedPayload;
     const sessionHash=crypto.createHash("sha256").update(sessionToken).digest("base64url");
     if (payload.uid!==userId || payload.sessionHash!==sessionHash || typeof payload.exp!=="number" || payload.exp*1000<Date.now() ||
-      typeof payload.nonce!=="string" || !payload.write || !["STUDENT_ATTENDANCE","EXAM_RESULTS"].includes(payload.write.kind)) return null;
+      typeof payload.nonce!=="string" || !payload.write || !["STUDENT_ATTENDANCE","STAFF_ATTENDANCE","EXAM_RESULTS"].includes(payload.write.kind)) return null;
     return payload;
   } catch { return null; }
 }
