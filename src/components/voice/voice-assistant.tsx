@@ -6,6 +6,7 @@ import { Mic, MicOff, X } from "lucide-react";
 import { Conversation } from "@elevenlabs/client";
 import { navItems } from "@/config/navigation";
 import { resolveVoicePage } from "@/lib/voice-pages";
+import { buildBroadcastReadbackTerms, hasCompleteBroadcastReadback, normalizeVoiceReadback } from "@/lib/voice-broadcast-readback";
 
 type Phase = "idle" | "starting" | "listening" | "speaking" | "error";
 type Line = { who: "you" | "assistant"; text: string };
@@ -13,6 +14,7 @@ type PaymentMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "MOBILE_MONEY" | "CHEQU
 type PaymentDraft = { invoiceId: string; amount: number; method: PaymentMethod; reference?: string };
 type PendingApproval = { token: string; preparedAtUserTurn: number };
 type PendingWriteApproval = { token: string; preparedAtUserTurn: number };
+type PendingBroadcastApproval = { token: string; preparedAtUserTurn: number; readbackTerms: string[]; readbackText: string; readbackComplete: boolean };
 const EXACT_AFFIRMATIVES = new Set(["yes", "yes please", "go ahead", "that's correct", "that is correct", "correct", "proceed", "do it", "please proceed"]);
 type Session = Awaited<ReturnType<typeof Conversation.startSession>>;
 
@@ -73,7 +75,7 @@ export function VoiceAssistant({ role }: { role: string }) {
   const userTurnCount = useRef(0);
   const lastUserTranscript = useRef("");
   const pendingApproval = useRef<PendingApproval | null>(null);
-  const pendingWriteApproval = useRef<PendingWriteApproval | null>(null);
+  const pendingWriteApproval = useRef<PendingWriteApproval | null>(null);\n  const pendingBroadcastApproval = useRef<PendingBroadcastApproval | null>(null);
 
   useEffect(() => {
     routerRef.current = router;
@@ -337,6 +339,65 @@ export function VoiceAssistant({ role }: { role: string }) {
               return "The library action could not be completed. Please check the Library page before retrying.";
             }
           },
+          school_broadcast: async (args: {
+            action: "PREPARE" | "COMMIT";
+            category?: "ANNOUNCEMENTS" | "EMERGENCY";
+            title?: string;
+            message?: string;
+            recipientRoles?: Array<"ADMIN" | "TEACHER" | "STAFF" | "STUDENT" | "PARENT" | "LIBRARIAN" | "ACCOUNTANT" | "MANAGER" | "REGISTRAR">;
+            approvalToken?: string;
+          }) => {
+            if (!sessionToken.current) return "The secure voice session has expired. No announcement was sent.";
+            if (args.action === "COMMIT") {
+              const pending = pendingBroadcastApproval.current;
+              if (!pending || !args.approvalToken || args.approvalToken !== pending.token) return "There is no matching prepared announcement approval. Nothing was sent.";
+              if (!pending.readbackComplete) {
+                pending.preparedAtUserTurn = userTurnCount.current;
+                return "I have not yet verified that I read back the complete announcement, audience and recipient count. Please read those details aloud first, then ask for a fresh spoken yes. Nothing was sent.";
+              }
+              if (userTurnCount.current <= pending.preparedAtUserTurn || !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) return "I did not receive a clear spoken yes after reading back the complete announcement and audience. Nothing was sent.";
+              pendingBroadcastApproval.current = null;
+              try {
+                const response = await fetch("/api/voice/school-broadcast", {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                  body: JSON.stringify({ action: "COMMIT", approvalToken: args.approvalToken }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) return "The announcement could not be confirmed as sent. Check the Notifications page before retrying: " + (result.error || "The server rejected the request.");
+                return result.message || "The approved announcement was sent.";
+              } catch {
+                return "The announcement status is unknown. Check the Notifications page before retrying.";
+              }
+            }
+            if (args.action !== "PREPARE") return "Choose prepare or commit.";
+            pendingBroadcastApproval.current = null;
+            try {
+              const response = await fetch("/api/voice/school-broadcast", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-voice-session": sessionToken.current },
+                body: JSON.stringify(args),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) return "The school announcement was not prepared: " + (result.error || "The server rejected it.");
+              if (!result.prepared || typeof result.approvalToken !== "string" || !result.readback) return "The announcement was not prepared. Nothing was sent.";
+              const terms = buildBroadcastReadbackTerms(result.readback);
+              pendingBroadcastApproval.current = {
+                token: result.approvalToken,
+                preparedAtUserTurn: userTurnCount.current,
+                readbackTerms: terms,
+                readbackText: "",
+                readbackComplete: false,
+              };
+              return JSON.stringify({
+                readback: result.readback,
+                confirmationInstruction: "Read the exact category, title, complete message, every recipient group and the total active recipient count aloud. Wait for the user's next spoken turn. Only a separate clear yes after this full readback authorises COMMIT. Never send before that yes.",
+                approvalToken: result.approvalToken,
+              });
+            } catch {
+              return "The announcement could not be prepared. Nothing was sent.";
+            }
+          },
           scholarship_report: async (args: {
             className?: string;
             termName?: string;
@@ -501,6 +562,13 @@ export function VoiceAssistant({ role }: { role: string }) {
             if (pending && userTurnCount.current > pending.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) pendingApproval.current = null;
             const pendingWrite = pendingWriteApproval.current;
             if (pendingWrite && userTurnCount.current > pendingWrite.preparedAtUserTurn && !EXACT_AFFIRMATIVES.has(lastUserTranscript.current)) pendingWriteApproval.current = null;
+          }
+          if (message.role === "assistant") {
+            const pendingBroadcast = pendingBroadcastApproval.current;
+            if (pendingBroadcast && !pendingBroadcast.readbackComplete) {
+              pendingBroadcast.readbackText = normalizeVoiceReadback(pendingBroadcast.readbackText + " " + message.message);
+              pendingBroadcast.readbackComplete = hasCompleteBroadcastReadback(pendingBroadcast.readbackTerms, pendingBroadcast.readbackText);
+            }
           }
           setLines((previous) => [...previous, { who, text: message.message } as Line].slice(-6));
         },
